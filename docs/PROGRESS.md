@@ -1,16 +1,16 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `0d5b027`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `77fa630`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
-| M1 Decisions | in progress | L04 done 70b5c9e; L09 running  |
+| M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
 | M2 App | in progress | L10 running  |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
 | M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
 | M5 Synthetic analysis | done | L11 done ad3bfd2 |
-| M6 Local release | in progress | L09 running ; L12 pending ; L13 pending  |
+| M6 Local release | in progress | L09 done 77fa630; L12 pending ; L13 pending  |
 
 ## Evidence
 
@@ -24,6 +24,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `0d
 - L08: 16 matching tests passed; gate still showed only 18 expected golden errors. No labeled pairs for precision or recall.
 - L04: all 309 tests passed including 22 golden cases (gate.py). No golden errors remain.
 - L11: 309 tests passed, including 37 evaluation cases. Replay uses 12 invented offers, not measured model performance.
+- L09: all 314 tests passed after fixing a four-day assertion that used the twenty-day threshold. Live loopback startup awaits acceptance.
 
 ## Blockers
 
@@ -39,7 +40,8 @@ Release B and real collection deferred under the run brief.
 - Matching never merges automatically: uncalibrated thresholds and contradictory links require a reviewer.
 - Authorized L01 clarification in docs/CONTRACTS.md: setup fees apply once at signing, not monthly. Shared assumptions respect observed bounds, cannot invent promotions and flag ambiguity only for unresolved matches. One over-limit leg proves failure; otherwise a missing leg remains unknown.
 - Count false affordability across every claimed fit. Regret needs complete verification and a single choice. Failed outputs count as wrong. Early ablations expose unknowns alongside known sums. Sensitivity uses endpoints rather than invented distributions.
+- Removed unused Beautiful Soup and require setuptools 77 for SPDX licensing. Rank stdout and help stay fixed; top-level usage now lists all commands.
 
 ## Next
 
-Commit verified L09, then inspect L10 and L14.
+Check L10 and L14, then run release docs and independent review together.
