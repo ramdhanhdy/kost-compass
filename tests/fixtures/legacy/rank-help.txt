@@ -1,0 +1,11 @@
+usage: kost-compass rank [-h] --input INPUT --target-lat TARGET_LAT
+                         --target-lon TARGET_LON --budget BUDGET
+                         [--max-distance MAX_DISTANCE]
+
+options:
+  -h, --help            show this help message and exit
+  --input INPUT
+  --target-lat TARGET_LAT
+  --target-lon TARGET_LON
+  --budget BUDGET
+  --max-distance MAX_DISTANCE
