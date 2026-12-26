@@ -34,11 +34,19 @@
 {%- endmacro %}
 
 {% macro picker(page, name, current) %}
+{% if real %}
+<form method="get" action="{{ pages[name][0] }}" class="room-picker">
+  {{ hidden(page.kept) }}
+  <label><span class="sr">Pilih kamar</span><select name="kamar">{% for offer_id in page.offers %}<option value="{{ offer_id }}" {% if offer_id == current %}selected{% endif %}>{{ offer_id }} · {{ names[offer_id] }}</option>{% endfor %}</select></label>
+  <button type="submit">Buka</button>
+</form>
+{% else %}
 <nav class="segmented" aria-label="Pilih kamar">
   {% for offer_id in page.offers %}
   <a href="{{ page.url(name, kamar=offer_id) }}" {% if offer_id == current %}aria-current="true"{% endif %}>Kamar {{ offer_id }}</a>
   {% endfor %}
 </nav>
+{% endif %}
 {% endmacro %}
 
 {# The track of the slider shows which room leads at each number of office days. #}

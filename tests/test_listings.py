@@ -1,0 +1,135 @@
+"""Collected listings: rows to offers, and the app over them. Every row here is invented."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from kost_compass.contracts import ContractError, verify_span
+from kost_compass.decision import sensitivity_grid
+from kost_compass.ingest.listings import bundle_from_row, read_listings
+from kost_compass.web import present
+from kost_compass.web.state import load_state, scenario_from_params
+
+
+def row(offer_id='X1', **changes):
+    return {'id': offer_id, 'source': 'mamikos', 'url': f'https://example.invalid/{offer_id}',
+            'observed_at': '2026-12-26T12:00:00+00:00', 'title': f'Kost Contoh {offer_id}', 'area': 'Tebet',
+            'lat': -6.23, 'lon': 106.85, 'precision': 'property', 'box': 'Rp1.500.000 /bulan', 'price_idr': 1_500_000,
+            'price_period': 'month', 'price_period_stated': True, 'from_price': False, 'promo_idr': None,
+            'minimum_months': None, 'gender': None, 'text': 'Kamar mandi dalam. Wifi.', 'also': []} | changes
+
+
+def charge(bundle, category):
+    return next((c for c in bundle.offer.charges if c.category == category), None)
+
+
+class RowTests(unittest.TestCase):
+    def test_every_claim_cites_its_text(self):
+        bundle = bundle_from_row(row(text='AC, wifi, listrik token. Deposit Rp500.000. Akses 24 jam. Parkir motor.'))
+        self.assertGreater(len(bundle.claims), 5)
+        for claim in bundle.claims:
+            self.assertEqual(verify_span(claim.evidence_ref, bundle.texts[0].text), claim.raw_value)
+
+    def test_electricity_wording(self):
+        for text, treatment, status in (
+                ('Daya listrik : 1300 VA (Token)', 'payable', 'unknown'),
+                ('Tidak termasuk listrik', 'payable', 'unknown'),
+                ('Termasuk internet/wifi, air, listrik', 'included', 'observed'),
+                ('Listrik dan air sudah termasuk', 'included', 'observed'),
+                ('Listrik token. Harga termasuk listrik.', 'payable', 'conflicting'),
+                ('listrik token, listrik untuk air free', 'payable', 'unknown')):
+            with self.subTest(text):
+                found = charge(bundle_from_row(row(text=text)), 'electricity')
+                self.assertEqual((found.treatment, found.status, found.amount_idr), (treatment, status, None))
+        self.assertIsNone(charge(bundle_from_row(row(text='Dekat halte.')), 'electricity'))
+
+    def test_deposit_amount_or_share_of_rent(self):
+        for text, amount, status in (('Deposit: 500rb', 500_000, 'observed'), ('Deposit sebesar 50% dari sewa', 750_000, 'inferred'),
+                                     ('Deposit sebesar biaya sewa bulanan', 1_500_000, 'inferred')):
+            with self.subTest(text):
+                found = charge(bundle_from_row(row(text=text)), 'deposit')
+                self.assertEqual((found.amount_idr, found.status), (amount, status))
+        self.assertIsNone(charge(bundle_from_row(row(text='Deposit: ...')), 'deposit'))
+
+    def test_guest_fee_is_not_rent(self):
+        bundle = bundle_from_row(row(text='Tamu menginap +100 Ribu/hari. Bisa BERDUA +500 Ribu.'))
+        self.assertEqual([c.amount_idr for c in bundle.offer.charges], [1_500_000])
+
+    def test_missing_price_stays_unknown(self):
+        rent = charge(bundle_from_row(row(box='Hubungi', price_idr=None)), 'rent')
+        self.assertEqual((rent.amount_idr, rent.status), (None, 'unknown'))
+
+    def test_period_not_stated_is_inferred(self):
+        self.assertEqual(charge(bundle_from_row(row(price_period_stated=False)), 'rent').status, 'inferred')
+
+    def test_bad_file_names_the_line(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'rows.jsonl'
+            path.write_text(json.dumps(row()) + '\n' + json.dumps(row()) + '\n', encoding='utf-8')
+            with self.assertRaisesRegex(ContractError, 'line 2'):
+                read_listings(path)
+
+
+class AppTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        try:
+            from fastapi.testclient import TestClient
+
+            from kost_compass.web.app import create_app
+        except ImportError as error:
+            raise unittest.SkipTest(f'web extra not installed: {error}')
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.path = Path(folder.name) / 'rows.jsonl'
+        rows = [row(f'X{n:02d}', price_idr=1_000_000 + n * 40_000, lat=-6.30 + n * 0.003, text='Listrik token.')
+                for n in range(24)]
+        rows += [row('Z01', area='Cilandak', gender='putra', title='Kost Lelaki', price_idr=900_000, source='pinhome'),
+                 row('Z02', box='Hubungi', price_idr=None)]
+        cls.path.write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
+        cls.client = TestClient(create_app(offline=False, listings=cls.path, hosts=None))
+
+    def get(self, url):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, url)
+        return response.text
+
+    def test_pages_open_and_carry_no_simulation_label(self):
+        for url in ('/', '/perubahan', '/biaya?kamar=X01', '/bukti?kamar=X01', '/evaluasi', '/?cari=tidakada'):
+            self.assertNotIn('Data simulasi', self.get(url))
+
+    def test_original_ad_is_linked(self):
+        self.assertIn('href="https://example.invalid/X01"', self.get('/bukti?kamar=X01'))
+
+    def test_filters(self):
+        self.assertNotIn('data-testid="row-Z01"', self.get('/?penghuni=perempuan'))
+        self.assertIn('data-testid="row-Z01"', self.get('/?penghuni=laki-laki'))
+        only = self.get('/?area=Cilandak')
+        self.assertEqual(only.count('data-testid="row-'), 1)
+
+    def test_long_list_is_cut_and_can_grow(self):
+        self.assertEqual(self.get('/').count('data-testid="row-'), 20)
+        self.assertEqual(self.get('/?tampil=40').count('data-testid="row-'), 26)
+
+    def test_room_without_price_needs_a_check(self):
+        self.assertIn('data-testid="row-Z02"', self.get('/?lihat=review'))
+        self.assertIn('data-testid="count-review">1<', self.get('/'))
+
+    def test_shared_electricity_estimate_changes_the_cost(self):
+        low, high = (self.client.get(f'/ekspor.json?listrik={n}').json()['eligible'] for n in (100_000, 300_000))
+        cost = [{r['offer_id']: r['recurring_idr'] for r in rows}['X01'] for rows in (low, high)]
+        self.assertEqual(cost[1] - cost[0], 200_000)
+
+    def test_leaders_match_the_full_grid(self):
+        state = load_state(False, None, self.path)
+        for pairs in ([], [('anggaran', '1700000')], [('tujuan', 'fastest_commute')], [('moda', 'motorcycle')]):
+            with self.subTest(pairs):
+                scenario = scenario_from_params(state.base_scenario(state.offers), pairs)
+                grid = sensitivity_grid(state.offers, scenario, office_days=present.DAYS)
+                full = {p.eligible[0] for p in grid if p.eligible}
+                self.assertLessEqual(full, present.leaders(state.offers, scenario))
+
+
+if __name__ == '__main__':
+    unittest.main()

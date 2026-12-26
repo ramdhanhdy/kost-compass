@@ -15,6 +15,7 @@
 <div class="room-head">
   <h2>{{ m.tile(offer_id, row.leads) }} {{ name }}</h2>
   {{ m.status(item.status.value) }}
+  {% if real %}<p>{% for s in row.sources %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">Buka iklan di {{ s.name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 </div>
 
 {% for text in view.texts %}

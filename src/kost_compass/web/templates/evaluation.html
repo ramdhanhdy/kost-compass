@@ -4,7 +4,8 @@
 {% block content %}
 <div class="pending" data-testid="pending">
   <h1>Menunggu evaluasi nyata</h1>
-  <p>Belum ada data iklan asli yang dikumpulkan atau dilabeli, jadi belum ada angka kinerja yang ditampilkan.</p>
+  {% if real %}<p>{{ page.total }} iklan asli sudah dimuat. Ketepatannya belum bisa dihitung karena belum ada jawaban pembanding yang diperiksa orang.</p>
+  {% else %}<p>Belum ada data iklan asli yang dimuat atau dilabeli, jadi belum ada angka kinerja yang ditampilkan.</p>{% endif %}
 </div>
 
 <div class="split">

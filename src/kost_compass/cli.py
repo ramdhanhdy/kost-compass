@@ -45,6 +45,14 @@ def _demo(args: argparse.Namespace) -> None:
     start('127.0.0.1', args.port, args.offline)
 
 
+def _app(args: argparse.Namespace) -> None:
+    from .web import start
+
+    if not args.listings.is_file():
+        raise ValueError(f'no listings at {args.listings}; use "demo" for the invented example')
+    start('127.0.0.1', args.port, False, args.listings)
+
+
 def _evaluate(args: argparse.Namespace) -> None:
     from .contracts import ReplayMissError
     from .evaluation import run_manifest
@@ -95,6 +103,12 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument('--offline', action='store_true', required=True, help='Use the demo files only')
     demo.add_argument('--port', type=_port, default=8000, help='Loopback port (default: %(default)s)')
     demo.set_defaults(run=_demo)
+
+    app = sub.add_parser('app', help='Serve the comparison app with collected listings on this computer')
+    app.add_argument('--listings', type=Path, default=Path('var/private/listings.jsonl'),
+                     help='Listing rows as JSON lines (default: %(default)s)')
+    app.add_argument('--port', type=_port, default=8000, help='Loopback port (default: %(default)s)')
+    app.set_defaults(run=_app)
 
     evaluate = sub.add_parser('evaluate', help='Replay a stored evaluation')
     evaluate.add_argument('--manifest', type=Path, required=True)

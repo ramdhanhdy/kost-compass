@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -16,9 +16,12 @@ from ..contracts import (
     CONTRACT_VERSION, AssumptionField, ContractError, DataKind, FieldError, OfferBundle, Scenario, Store,
     read_offers, read_scenario,
 )
+from ..ingest.listings import DESTINATIONS, SOURCES, read_listings
 from ..store import open_store
 
 LOCAL_STORE = Path('var/private/kost.sqlite')
+LISTINGS = Path('var/private/listings.jsonl')
+ELECTRICITY = 250_000  # shared starting estimate where an ad gives no amount; the renter can change it
 _DEMO = Path('examples/demo')
 
 # Page parameter -> scenario key, for the numbers. An empty value switches a limit off.
@@ -34,7 +37,8 @@ _CHOICES = {'moda': 'mode', 'tujuan': 'objective'}
 OVERRIDE = 'u.'  # u.<charge category>.<offer id> = rupiah per month
 # Plain digits, or dots that separate whole thousands. ``1.5`` is refused, never read as 15.
 _NUMBER = re.compile(r'[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+')
-SCENARIO_KEYS = (*_LIMITS, *_REQUIRED, *_CHOICES, 'wajib', 'tersedia')
+FILTERS = ('penghuni', 'area', 'sumber', 'cari')
+SCENARIO_KEYS = (*_LIMITS, *_REQUIRED, *_CHOICES, 'wajib', 'tersedia', 'kantor', 'listrik', *FILTERS)
 
 
 def is_state_key(key: str) -> bool:
@@ -53,10 +57,12 @@ class AppState:
     store: Store
     offline: bool
     demo_scenario: Scenario | None
+    listings: tuple[OfferBundle, ...] | None = None  # collected ads, read once
+    leaders: dict = field(default_factory=dict)  # moving the office-days control must not recompute these
 
     @property
     def offers(self) -> tuple[OfferBundle, ...]:
-        return self.store.list_offers()
+        return self.listings if self.listings is not None else self.store.list_offers()
 
     @property
     def data_kind(self) -> DataKind:
@@ -65,9 +71,11 @@ class AppState:
             return offers[0].data_kind
         return DataKind.SYNTHETIC if self.offline else DataKind.REAL
 
-    def base_scenario(self, offers: Sequence[OfferBundle]) -> Scenario:
+    def base_scenario(self, offers: Sequence[OfferBundle], params: Mapping[str, str] | None = None) -> Scenario:
         if self.demo_scenario is not None:
             return self.demo_scenario
+        if self.listings is not None:
+            return _listing_scenario(params or {})
         destination = next((r.destination_id for o in offers for r in o.routes), 'tujuan')
         return Scenario.from_dict({
             'contract_version': CONTRACT_VERSION, 'scenario_id': 'lokal', 'version': 1,
@@ -79,7 +87,51 @@ class AppState:
         })
 
 
-def load_state(offline: bool, store: Store | None = None) -> AppState:
+def _listing_scenario(params: Mapping[str, str]) -> Scenario:
+    key = params.get('kantor') if params.get('kantor') in DESTINATIONS else next(iter(DESTINATIONS))
+    label, lat, lon = DESTINATIONS[key]
+    # Whole hours, so the same question gives the same scenario and its cached answers hold.
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0).isoformat()
+    try:
+        electricity = _whole('listrik', params['listrik']) if params.get('listrik', '').strip() else ELECTRICITY
+    except ContractError:
+        electricity = ELECTRICITY
+    return Scenario.from_dict({
+        'contract_version': CONTRACT_VERSION, 'scenario_id': 'iklan', 'version': 1, 'data_kind': DataKind.REAL,
+        'as_of': now, 'stay_months': 6, 'office_days_per_month': 20,
+        'destination': {'destination_id': key, 'label': label, 'location': {
+            'location_id': f'kantor-{key}', 'lat': lat, 'lon': lon, 'precision': 'address', 'source': 'titik acuan'}},
+        'mode': 'ride_hailing', 'recurring_budget_idr': None, 'move_in_limit_idr': None, 'max_roundtrip_minutes': None,
+        'required_charges': ['rent', 'electricity', 'deposit'],
+        'assumptions': [{'assumption_id': 'listrik-bersama', 'offer_id': None, 'field': AssumptionField.CHARGE_AMOUNT,
+                         'key': 'electricity', 'value': electricity, 'created_at': now,
+                         'note': 'perkiraan listrik untuk iklan tanpa jumlah'}],
+    })
+
+
+def filtered(offers: Sequence[OfferBundle], params: Mapping[str, str]) -> tuple[OfferBundle, ...]:
+    """Offers in the chosen area and source whose name contains every search word."""
+    area, source = params.get('area', ''), params.get('sumber', '')
+    words = params.get('cari', '').casefold().split()
+    # An ad that names no one stays visible; only houses for the other gender go.
+    closed = {'perempuan': 'Kost putra', 'laki-laki': 'Kost putri'}.get(params.get('penghuni', ''))
+    return tuple(o for o in offers
+                 if not (closed and o.room_type and o.room_type.room_label.startswith(closed))
+                 and (not area or (o.property and o.property.area == area))
+                 and (not source or any(s.source_id == source for s in o.observations))
+                 and all(w in (o.property.display_name if o.property else o.offer_id).casefold() for w in words))
+
+
+def filter_choices(offers: Sequence[OfferBundle]) -> dict[str, dict[str, str]]:
+    areas = sorted({o.property.area for o in offers if o.property and o.property.area})
+    used = {s.source_id for o in offers for s in o.observations}
+    return {'penghuni': {'perempuan': 'Perempuan', 'laki-laki': 'Laki-laki'}, 'area': {a: a for a in areas}, 'sumber': {k: v for k, v in SOURCES.items() if k in used},
+            'kantor': {k: v[0] for k, v in DESTINATIONS.items()}}
+
+
+def load_state(offline: bool, store: Store | None = None, listings: Path | None = None) -> AppState:
+    if listings is not None:
+        return AppState(store if store is not None else open_store(), offline, None, read_listings(listings))
     scenario = None
     if offline:
         demo = _demo_dir()

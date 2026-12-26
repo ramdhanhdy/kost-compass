@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import mimetypes
 from collections.abc import Sequence
+from dataclasses import replace
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from urllib.parse import urlencode
@@ -20,10 +21,13 @@ from ..decision import compare_offers
 from . import present
 from .api import router
 from .errors import ApiError, body, field_views
-from .state import OVERRIDE, AppState, is_state_key, load_state, scenario_from_params
+from .state import (
+    FILTERS, OVERRIDE, AppState, filter_choices, filtered, is_state_key, load_state, scenario_from_params,
+)
 
 LOOPBACK_HOSTS = ('127.0.0.1', 'localhost', '::1')
 _HERE = Path(__file__).parent
+_SHOWN = 20  # rooms on the first page of a long list
 # Path, name and the short name for a phone.
 _PAGES = {
     'bandingkan': ('/', 'Bandingkan', 'Bandingkan'),
@@ -62,9 +66,14 @@ class _Page:
         self.state: AppState = request.app.state.kost
         self.pairs = request.query_params.multi_items()
         self.kept = [(k, v) for k, v in self.pairs if is_state_key(k)]
-        offers = self.state.offers
+        everything = self.state.offers
+        self.real = self.state.listings is not None
+        self.choices = filter_choices(everything) if self.real else None
+        params = dict(self.kept)
+        offers = filtered(everything, params) if self.real else everything
+        self.total, self.filtering = len(everything), any(params.get(k) for k in FILTERS)
         self.offers = {o.offer_id: o for o in offers}
-        base = self.state.base_scenario(offers)
+        base = self.state.base_scenario(offers, params)
         self.errors: list[dict] = []
         try:
             self.scenario = scenario_from_params(base, self.kept)
@@ -87,6 +96,18 @@ class _Page:
     def last(self, key: str, default: str = '') -> str:
         return dict(self.pairs).get(key, default)
 
+    def shortlist(self) -> tuple:
+        offers = tuple(self.offers.values())
+        if len(offers) <= present.FEW:
+            return offers
+        key = (replace(self.scenario, office_days_per_month=0).scenario_hash, tuple(self.offers))
+        cache = self.state.leaders
+        if key not in cache:
+            if len(cache) > 50:
+                cache.clear()
+            cache[key] = present.leaders(offers, self.scenario)
+        return present.shortlist(offers, self.result, cache[key])
+
     def chosen(self) -> str | None:
         """The offer named by ``kamar``, or the first in comparison order."""
         wanted = self.last('kamar')
@@ -100,7 +121,9 @@ class _Page:
         overrides = [(k, v) for k, v in self.kept if k.startswith(OVERRIDE) and v.strip()]
         return templates.TemplateResponse(self.request, template, {
             'page': self, 'pages': _PAGES, 'scenario': self.scenario, 'result': self.result,
-            'synthetic': self.result.data_kind == 'synthetic', 'errors': self.errors,
+            'synthetic': self.result.data_kind == 'synthetic', 'errors': self.errors, 'real': self.real,
+            'names': {i: present.offer_name(o) for i, o in self.offers.items()},
+            'modes': {k: v for k, v in present.MODES.items() if not self.real or k in ('ride_hailing', 'motorcycle')},
             'override_keys': [k for k, _ in overrides], **context,
         }, status_code=422 if self.errors else 200)
 
@@ -110,14 +133,15 @@ def _rows(page: _Page) -> list[dict]:
 
 
 def _row(page: _Page, offer_id: str) -> dict:
-    return next(r for r in _rows(page) if r['id'] == offer_id)
+    only = [a for a in present.assessments(page.result) if a.offer_id == offer_id]
+    return present.rows(page.result, page.offers, page.scenario, only)[0]
 
 
 def create_app(*, offline: bool = True, store: Store | None = None, token: str | None = None,
-               hosts: Sequence[str] | None = LOOPBACK_HOSTS) -> FastAPI:
+               hosts: Sequence[str] | None = LOOPBACK_HOSTS, listings: Path | None = None) -> FastAPI:
     """``token`` null disables import and review. ``hosts`` null accepts any Host header."""
     app = FastAPI(title='Kost Compass', docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.kost = load_state(offline, store)
+    app.state.kost = load_state(offline, store, listings)
     app.state.token = token
     app.mount('/static', StaticFiles(directory=_HERE / 'static'), name='static')
     app.include_router(router)
@@ -169,13 +193,23 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
     def compare_page(request: Request) -> Response:
         page = _Page(request, 'bandingkan')
         counts = {
-            'eligible': len(page.result.eligible) + len(page.result.unranked),
-            'review': len(page.result.review), 'excluded': len(page.result.excluded),
+            'eligible': len(page.result.eligible) + (0 if page.real else len(page.result.unranked)),
+            'review': len(page.result.review) + (len(page.result.unranked) if page.real else 0), 'excluded': len(page.result.excluded),
         }
-        return page.render('compare.html', rows=_rows(page), counts=counts,
+        shown = present.assessments(page.result)
+        view = page.last('lihat')
+        if view in counts:
+            shown = {'eligible': page.result.eligible, 'review': (*page.result.unranked, *page.result.review),
+                     'excluded': page.result.excluded}[view]
+        matching = len(shown)
+        more = page.last('tampil')
+        if page.real:
+            shown = shown[:min(int(more), 500) if more.isdecimal() and len(more) < 5 else _SHOWN]
+        return page.render('compare.html', rows=present.rows(page.result, page.offers, page.scenario, shown),
+                           counts=counts, view=view, matching=matching, next_count=len(shown) + _SHOWN,
                            verdict=present.verdict(page.result, page.scenario),
-                           strip=present.attendance(tuple(page.offers.values()), page.scenario),
-                           places=present.locations(page.result, page.offers),
+                           strip=present.attendance(page.shortlist(), page.scenario),
+                           places=present.locations(page.result, page.offers, shown),
                            show_pareto=page.last('pareto') == '1', dominated=present.pareto(page.result))
 
     @app.get('/banding')
@@ -204,15 +238,17 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
     @app.get('/perubahan')
     def change_page(request: Request) -> Response:
         page = _Page(request, 'perubahan')
-        offers = tuple(page.offers.values())
-        view = present.changes(offers, page.scenario, page.result)
-        unknown = [(a, present.editable_costs(a, page.scenario)) for a in present.assessments(page.result)]
+        offers = page.shortlist()
+        result = compare_offers(offers, page.scenario)
+        view = present.changes(offers, page.scenario, result)
+        unknown = [(a, present.editable_costs(a, page.scenario)) for a in present.assessments(result)]
         previous = page.last('sebelum')
         return page.render(
-            'changes.html', view=view, rows=_rows(page),
+            'changes.html', view=view, result=result,
+            rows=present.rows(result, page.offers, page.scenario),
             previous=int(previous) if previous.isdecimal() and int(previous) in present.DAYS
             and int(previous) != page.scenario.office_days_per_month else None,
-            editable=[(a.offer_id, costs) for a, costs in unknown if costs])
+            editable=[] if page.real else [(a.offer_id, costs) for a, costs in unknown if costs])
 
     @app.get('/bukti')
     def evidence_page(request: Request) -> Response:

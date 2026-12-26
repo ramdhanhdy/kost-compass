@@ -22,6 +22,7 @@ from ..contracts import (
 )
 from ..decision import attendance_tie, compare_offers, sensitivity_grid, unknown_cost_threshold
 from ..evidence.reconcile import reconcile
+from ..ingest.listings import SOURCES
 
 WIB = timezone(timedelta(hours=7), 'WIB')
 
@@ -161,13 +162,67 @@ def _meter(item: Assessment, scale: int, budget: int | None) -> dict:
     }
 
 
-def rows(result: ComparisonResult, offers: dict[str, OfferBundle], scenario: Scenario) -> list[dict]:
+def leaders(offers: Sequence[OfferBundle], scenario: Scenario) -> frozenset[str]:
+    """Every offer that ranks first at some number of office days.
+
+    Cost is a straight line in office days, so both ends give it for every day. Only the budget
+    depends on the day, and the cheapest offer is the last one a budget removes.
+    """
+    ends = []
+    for days in (DAYS[0], DAYS[-1]):
+        varied = replace(scenario, office_days_per_month=days, office_days_by_month=None, recurring_budget_idr=None)
+        ends.append({a.offer_id: _objective(a, scenario) for a in compare_offers(offers, varied).eligible})
+    lines = [(i, low, ends[1][i]) for i, low in ends[0].items() if ends[1].get(i) is not None and low is not None]
+    if not lines:
+        return frozenset()
+    last = DAYS[-1]
+    found = set()
+    for day in DAYS:
+        at = {i: low * (last - day) + high * day for i, low, high in lines}
+        best = min(at.values())
+        found.update([i for i, value in at.items() if value == best][:FEW])  # the engine breaks ties
+    return frozenset(found)
+
+
+def _objective(item: Assessment, scenario: Scenario) -> int | None:
+    if scenario.objective == Objective.RECURRING:
+        return item.recurring_idr
+    if scenario.objective == Objective.HORIZON_AVERAGE:
+        return None if item.horizon_total_idr is None else item.horizon_total_idr + (item.beyond_stay_idr or 0)
+    return item.commute.roundtrip_minutes
+
+
+FEW = 8  # up to this many offers, every page shows all of them
+
+
+def shortlist(offers: Sequence[OfferBundle], result: ComparisonResult, first: frozenset[str],
+              extra: int = 4) -> tuple[OfferBundle, ...]:
+    """The offers worth drawing: every leader and the next few now. A line per offer is readable for a handful."""
+    if len(offers) <= FEW:
+        return tuple(offers)
+    order = [a.offer_id for a in assessments(result) if a.offer_id not in first]
+    keep = first | set(order[:extra])
+    return tuple(o for o in offers if o.offer_id in keep)
+
+
+def sources(offer: OfferBundle) -> list[dict]:
+    """Where the ad can be opened."""
+    return [{'name': SOURCES.get(o.source_id, o.source_id), 'url': o.canonical_url}
+            for o in offer.observations if o.canonical_url and o.canonical_url.startswith('https://')]
+
+
+def rows(result: ComparisonResult, offers: dict[str, OfferBundle], scenario: Scenario,
+         only: Sequence[Assessment] | None = None) -> list[dict]:
     budget = scenario.recurring_budget_idr
     everyone = assessments(result)
+    real = result.data_kind == 'real'
     scale = max([a.recurring_known_min_idr for a in everyone] + [budget or 0, 1])
     leader = result.eligible[0].offer_id if result.eligible else None
     built = []
+    wanted = None if only is None else {a.offer_id for a in only}
     for rank, item in enumerate(everyone, 1):
+        if wanted is not None and item.offer_id not in wanted:
+            continue
         offer = offers[item.offer_id]
         room = offer.room_type
         rent = next((c for c in offer.offer.charges if c.category == 'rent'), None)
@@ -182,8 +237,9 @@ def rows(result: ComparisonResult, offers: dict[str, OfferBundle], scenario: Sce
         main = reason(item)
         built.append({
             'id': item.offer_id, 'rank': rank, 'a': item, 'name': offer_name(offer),
+            'area': offer.property.area if offer.property else None, 'sources': sources(offer),
             'room': plain(room.room_label) if room else 'Kamar belum dipastikan',
-            'status': item.status.value, 'rent': rent.amount_idr if rent else None,
+            'status': 'review' if real and item in result.unranked else item.status.value, 'rent': rent.amount_idr if rent else None,
             'rent_interval': bool(rent) and rent.cadence == 'per_interval',
             'observed': when(observed), 'observed_sort': int(observed.timestamp()),
             'reason': main, 'missing': missing_items(item), 'limit': limit, 'leads': item.offer_id == leader,
@@ -218,10 +274,11 @@ def pareto(result: ComparisonResult) -> list[str]:
             f'selama masa tinggal dan {d.saves_minutes} menit per hari kerja.' for d in result.dominated]
 
 
-def locations(result: ComparisonResult, offers: dict[str, OfferBundle]) -> dict:
+def locations(result: ComparisonResult, offers: dict[str, OfferBundle],
+              only: Sequence[Assessment] | None = None) -> dict:
     """Table rows for every offer and, for those with coordinates, a schematic position."""
     table, placed = [], []
-    for item in assessments(result):
+    for item in assessments(result) if only is None else only:
         offer = offers[item.offer_id]
         place = offer.location
         table.append({

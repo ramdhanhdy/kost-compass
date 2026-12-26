@@ -41,6 +41,7 @@
   {% else %}
   <h1>Apa yang berubah?</h1>
   {% endif %}
+  {% if real and view.ids|length < page.offers|length %}<p class="muted">Digambar: {{ view.ids|length }} dari {{ page.offers|length }} kos, yaitu yang pernah termurah dan beberapa berikutnya.</p>{% endif %}
 </div>
 
 <div class="change">
@@ -55,7 +56,7 @@
       </div>
       <ol class="order" data-testid="order">
         {% for a in result.eligible + result.unranked %}
-        <li data-offer="{{ a.offer_id }}">{{ m.tile(a.offer_id, loop.first and result.eligible) }}<span data-n="{{ a.offer_id }}-recurring">{{ a.recurring_idr|rupiah }}</span><small>per bulan</small></li>
+        <li data-offer="{{ a.offer_id }}">{{ m.tile(a.offer_id, loop.first and result.eligible) }}<span data-n="{{ a.offer_id }}-recurring">{{ a.recurring_idr|rupiah }}</span><small>{% if real %}{{ names[a.offer_id] }}{% else %}per bulan{% endif %}</small></li>
         {% endfor %}
       </ol>
       {% if not (result.eligible or result.unranked) %}<p>Belum ada kamar yang sesuai pada jumlah hari ini.</p>{% endif %}
@@ -71,7 +72,8 @@
     {% for c in view.charts %}{{ drawing(c) }}{% else %}<p>Belum ada biaya lengkap yang bisa digambar.</p>{% endfor %}
     <figcaption>
       {% if view.charts and view.charts[0].leads %}<p>Garis tebal menandai kamar termurah pada jumlah hari itu.</p>{% endif %}
-      {% for t in view.ties %}
+      {% set turning = runs|map(attribute='id')|list %}
+      {% for t in view.ties if not real or (t.left in turning and t.right in turning) %}
       <p data-testid="tie">{{ t.left }} dan {{ t.right }} sama biaya bulanannya pada {{ t.label }} hari ke kantor.{% if t.below and t.above %} Di bawah itu {{ t.below }} lebih murah, di atasnya {{ t.above }}.{% endif %}</p>
       {% endfor %}
       {% for t in view.average_ties %}

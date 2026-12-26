@@ -5,7 +5,13 @@
 {% set v = verdict %}
 <div class="hero">
   <section id="jawaban" class="answer" data-live aria-live="polite">
-    {% if v.kind == 'lead' %}
+    {% if real and v.first %}
+    {% if v.faster %}
+    <h1>Tercepat <span class="key n">{{ v.first.commute.roundtrip_minutes }} menit</span> pulang-pergi</h1>
+    {% else %}
+    <h1>Termurah <span class="key n">{{ v.first.recurring_idr|rupiah }}</span> per bulan</h1>
+    {% endif %}
+    {% elif v.kind == 'lead' %}
     <h1>Kamar {{ v.first.offer_id }} lebih {{ 'cepat' if v.faster else 'hemat' }} <span class="key n">{% if v.faster %}{{ v.lead }} menit{% else %}{{ v.lead|rupiah }}{% endif %}</span> {{ v.unit }}</h1>
     {% elif v.kind == 'tie' %}
     <h1>Kamar {{ v.first.offer_id }} dan {{ v.second.offer_id }} sama {{ 'cepatnya' if v.faster else 'murahnya' }}</h1>
@@ -15,10 +21,13 @@
     <h1>Belum ada kamar yang lolos semua syarat</h1>
     <p>Alasan tiap kamar ada di bawah. Longgarkan syarat atau lengkapi biaya yang belum diketahui.</p>
     {% else %}
-    <h1>Belum ada kamar untuk dibandingkan</h1>
-    <p>Impor data kos untuk memulai.</p>
+    <h1>{% if page.filtering %}Tidak ada kos yang cocok{% else %}Belum ada kamar untuk dibandingkan{% endif %}</h1>
+    <p>{% if page.filtering %}Ubah area, situs, atau kata pencarian.{% else %}Impor data kos untuk memulai.{% endif %}</p>
     {% endif %}
-    {% if v.kind in ('lead', 'tie') %}
+    {% if real and v.first %}
+    <p class="winner"><a href="{{ page.url('bukti', kamar=v.first.offer_id) }}">{{ names[v.first.offer_id] }}</a></p>
+    <p>Sewa, listrik, dan perjalanan ke {{ scenario.destination.label }} {{ scenario.office_days_per_month }} hari per bulan. {% if v.second %}Berikutnya {{ names[v.second.offer_id] }}, {{ v.second.recurring_idr|rupiah }}.{% endif %}</p>
+    {% elif v.kind in ('lead', 'tie') %}
     <p>Kamar {{ v.first.offer_id }} {{ v.first.recurring_idr|rupiah }} per bulan, kamar {{ v.second.offer_id }} {{ v.second.recurring_idr|rupiah }}. Pulang-pergi {{ m.minutes(v.first.commute.roundtrip_minutes) }}, dibanding {{ m.minutes(v.second.commute.roundtrip_minutes) }}.</p>
     {% elif v.kind == 'only' %}
     <p>Biayanya {{ v.first.recurring_idr|rupiah }} per bulan, pulang-pergi {{ m.minutes(v.first.commute.roundtrip_minutes) }}.</p>
@@ -27,6 +36,19 @@
   {{ m.days_control(page, 'bandingkan', strip, scenario.office_days_per_month) }}
 </div>
 
+{% if real %}
+<form method="get" action="/" class="finder" aria-label="Saring iklan">
+  {{ m.hidden(page.hidden('kantor', 'penghuni', 'area', 'sumber', 'cari', 'listrik')) }}
+  {% for key, label, empty in [('kantor', 'Kantor', ''), ('penghuni', 'Penghuni', 'Semua'), ('area', 'Kecamatan', 'Semua'), ('sumber', 'Situs', 'Semua')] %}
+  <label>{{ label }}
+    <select name="{{ key }}">{% if empty %}<option value="">{{ empty }}</option>{% endif %}{% for value, text in page.choices[key].items() %}<option value="{{ value }}" {% if page.last(key) == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select>
+  </label>
+  {% endfor %}
+  <label>Nama kos<input type="text" name="cari" autocomplete="off" value="{{ page.last('cari') }}"></label>
+  <label>Listrik bila tak disebut (Rp)<input class="n" type="text" inputmode="numeric" autocomplete="off" name="listrik" value="{{ scenario.assumptions|selectattr('assumption_id', 'equalto', 'listrik-bersama')|map(attribute='value')|first|grouped }}"></label>
+  <button type="submit" class="primary">Terapkan</button>
+</form>
+{% endif %}
 <details class="assumptions" {% if errors %}open{% endif %}>
   <summary>
     <span class="summary-title">Syarat</span>
@@ -56,7 +78,7 @@
         <input class="n" type="number" name="menit" min="0" value="{{ scenario.max_roundtrip_minutes if scenario.max_roundtrip_minutes is not none else '' }}">
       </label>
       <label>Cara bepergian
-        <select name="moda">{% for value, label in MODES.items() %}<option value="{{ value }}" {% if scenario.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="moda">{% for value, label in modes.items() %}<option value="{{ value }}" {% if scenario.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       </label>
       <label>Urutkan menurut
         <select name="tujuan">{% for value, label in OBJECTIVES.items() %}<option value="{{ value }}" {% if scenario.objective == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
@@ -90,7 +112,7 @@
 
 <form method="get" action="/banding" id="pilih-form"></form>
 <div id="hasil" data-live>
-{% if rows %}
+{% if counts.eligible or counts.review or counts.excluded %}
 <div class="list-head">
   <ul class="counts" aria-label="Ringkasan">
     <li><span class="status eligible">{{ m.icon('eligible') }}<span class="n" data-testid="count-eligible">{{ counts.eligible }}</span> Sesuai</span></li>
@@ -99,6 +121,14 @@
   </ul>
   <p>Urutan: {{ OBJECTIVES[scenario.objective]|lower }}</p>
 </div>
+{% if real %}
+<nav class="segmented views" aria-label="Tampilkan">
+  {% for key, label in [('', 'Semua'), ('eligible', STATUS.eligible), ('review', STATUS.review), ('excluded', STATUS.excluded)] %}
+  <a href="{{ page.url('bandingkan', lihat=key) }}" {% if view == key %}aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<p class="muted source-note">{{ page.offers|length }} dari {{ page.total }} iklan, diambil 26 Desember 2026. Waktu dan ongkos perjalanan dihitung dari jarak.</p>
+{% endif %}
 {{ m.hidden(page.kept, 'pilih-form') }}
 <table class="offers" data-sortable data-testid="offers">
   <caption>Semua kamar, termasuk yang tidak sesuai. Nilai yang belum diketahui selalu paling bawah saat diurutkan.</caption>
@@ -122,7 +152,7 @@
       <td class="c-pick"><label class="hit"><input form="pilih-form" type="checkbox" name="pilih" value="{{ row.id }}" aria-label="Pilih kamar {{ row.id }} untuk dibandingkan"></label></td>
       <th scope="row" class="c-room" data-key="rank" data-v="{{ row.rank }}">
         {{ m.tile(row.id, row.leads) }}
-        <span class="name">{{ row.name }}<small>{{ row.room }}</small></span>
+        <span class="name">{{ row.name }}<small>{% if real %}{{ row.area or 'Area belum diketahui' }} · {{ row.room }}{% else %}{{ row.room }}{% endif %}</small></span>
       </th>
       <td class="c-status">{{ m.status(row.status) }}</td>
       <td class="c-monthly" data-label="Biaya bulanan biasa" data-key="recurring" data-v="{{ a.recurring_idr if a.recurring_idr is not none else '' }}">
@@ -147,6 +177,7 @@
           <div class="links">
             <a href="{{ page.url('biaya', kamar=row.id) }}">Rincian biaya<span class="sr"> kamar {{ row.id }}</span></a>
             <a href="{{ page.url('bukti', kamar=row.id) }}">Bukti<span class="sr"> kamar {{ row.id }}</span></a>
+            {% if real %}{% for s in row.sources %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">Iklan di {{ s.name }}</a>{% endfor %}{% endif %}
             {% for cost in row.editable %}{% set field = 'u.' ~ cost.category ~ '.' ~ row.id %}{% if field in override_keys %}
             <a href="{{ page.url('bandingkan', drop=[field]) }}">Hapus perkiraan {{ cost.label|lower }}</a>
             {% endif %}{% endfor %}
@@ -165,6 +196,9 @@
     {% endfor %}
   </tbody>
 </table>
+{% if rows|length < matching %}
+<p class="more"><a class="button" href="{{ page.url('bandingkan', tampil=next_count, lihat=view) }}#kamar-{{ rows[-1].id }}">Tampilkan lagi</a> <span class="muted">{{ rows|length }} dari {{ matching }}</span></p>
+{% endif %}
 <div class="below">
   {% if scenario.recurring_budget_idr is not none %}
   <p class="meter-key"><svg viewBox="0 0 2 14" aria-hidden="true"><rect width="2" height="14"/></svg> Garis tegak pada batang menandai anggaran {{ scenario.recurring_budget_idr|rupiah }}.</p>

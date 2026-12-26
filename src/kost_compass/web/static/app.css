@@ -448,3 +448,15 @@ pre { margin-top: 8px; padding: 12px 16px; border: 1px solid var(--line); border
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; animation: none !important; }
 }
+
+/* Collected listings: filters, longer IDs and long names */
+.finder { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: 16px; align-items: end; margin: 24px 0; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.views { margin: 16px 0 8px; max-width: 100%; overflow-x: auto; }
+.views a { white-space: nowrap; }
+.source-note { margin: 8px 0 16px; font-size: var(--small); }
+.more { display: flex; align-items: center; gap: 16px; margin: 16px 0; }
+.room-picker { display: flex; align-items: end; gap: 8px; min-width: 0; max-width: 100%; }
+.room-picker label { min-width: 0; flex: 1 1 360px; }
+.tile { min-width: 32px; width: auto; padding: 0 6px; }
+@media (max-width: 760px) { .finder { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; } .finder button { grid-column: 1 / -1; } .room-picker { width: 100%; } }
+.answer .winner { margin-top: 16px; font-size: var(--large); font-weight: 600; color: var(--ink); }

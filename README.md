@@ -36,6 +36,8 @@ Open <http://127.0.0.1:8000/> and stop the server with Ctrl+C. `--port N` change
 
 This release was built and tested on Windows with Python 3.12. The Linux and macOS commands have not been run. The browser tests use an installed Google Chrome and are skipped without it.
 
+To use collected listings instead of the demo, put them in `var/private/listings.jsonl` (one JSON object per line; `src/kost_compass/ingest/listings.py` describes the fields) and run `kost-compass app`. That folder is ignored by Git, and no real listing is part of this repository.
+
 The command line works without the web extra (`python -m pip install -e .`):
 
 ```bash
