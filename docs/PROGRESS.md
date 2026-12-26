@@ -1,14 +1,14 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `5023a3d`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `bc55864`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d; L02 done 24e896b |
 | M1 Decisions | in progress | L04 running ; L09 pending  |
 | M2 App | pending | L10 pending  |
-| M3 Evidence | in progress | L03 done 7d89309; L05 running ; L06 running ; L07 running  |
-| M4 Synthetic pilot only | pending | L08 pending ; L14 pending  |
+| M3 Evidence | in progress | L03 done 7d89309; L05 done bc55864; L06 running ; L07 running  |
+| M4 Synthetic pilot only | in progress | L08 running ; L14 pending  |
 | M5 Synthetic analysis | in progress | L11 running  |
 | M6 Local release | pending | L09 pending ; L12 pending ; L13 pending  |
 
@@ -18,6 +18,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `50
 - L02: 53 tests passed; 8 paths owned (gate.py tests and paths). Rank and rank help matched saved Windows output.
 - L03: 83 tests passed; 13 paths owned (gate.py). The 30 parser tests use invented text only. Omitted findings remain unknown.
 - L01: gate.py paths passed (25 paths). 123/141 tests passed; all 18 errors were golden comparisons awaiting L04. Golden file matched byte for byte.
+- L05: 12 storage tests passed; 153 total, only 18 expected golden errors (gate.py and discovery). Purging database rows does not erase private files.
 
 ## Blockers
 
@@ -31,4 +32,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Gate returned lanes; start L08 at the next free builder seat, L14 after L07, and L10 after L04.
+Gate L06, L07, L08, L04 and L11 on return. Prioritize L14 after L07; start L10 after L04 and L09 after L04 and L11.
