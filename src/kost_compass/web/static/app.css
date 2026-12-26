@@ -330,7 +330,8 @@ figcaption { margin-top: 16px; font-size: var(--small); color: var(--muted); }
 .trace { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; padding: 32px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .trace + .trace { margin-top: 16px; }
 blockquote { font-size: var(--figure); font-weight: 500; line-height: 1.6; letter-spacing: -.02em; white-space: pre-wrap; }
-blockquote a { text-decoration: none; }
+/* The padding makes each line of a cited span 44px high; the line height keeps neighbouring lines apart. */
+blockquote a { padding-block: 5px; text-decoration: none; }
 mark { padding: 2px 0; background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; box-shadow: inset 0 -2px var(--accent); transition: background-color var(--ease); }
 blockquote a:hover mark { background: color-mix(in srgb, var(--accent) 32%, transparent); }
 sup { margin-left: 4px; font-size: var(--small); font-weight: 600; line-height: 0; color: var(--accent-text); }
@@ -428,7 +429,9 @@ pre { margin-top: 8px; padding: 12px 16px; border: 1px solid var(--line); border
   .page-head { margin-bottom: 24px; }
   .page-head .segmented { width: 100%; }
   .page-head .segmented a { flex: 1; justify-content: center; padding: 0 8px; }
-  blockquote { font-size: var(--large); line-height: 1.8; }
+  .offers tbody .c-observed { font-size: var(--small); }
+  blockquote { font-size: var(--large); line-height: 2.2; }
+  blockquote a { padding-block: 10px; }
   .ledger, .ledger tbody, .ledger tfoot { display: block; }
   .ledger tfoot tr { display: flex; justify-content: space-between; align-items: baseline; }
   .ledger tbody tr { display: grid; grid-template-columns: 1fr auto; padding: 12px 0 4px; }

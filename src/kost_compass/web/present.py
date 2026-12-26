@@ -70,7 +70,7 @@ _VALUES = {
     'confirmed': 'berlaku', 'ineligible': 'tidak berlaku', 'unknown': 'belum diketahui',
     'available': 'tersedia', 'full': 'penuh',
 }
-_BAR_GROUPS = (('sewa', 'Sewa'), ('biaya', 'Biaya lain'), ('jalan', 'Perjalanan'))
+_BAR_GROUPS = (('sewa', 'Sewa'), ('biaya', 'Listrik dan lainnya'), ('jalan', 'Perjalanan'))
 ORIGINS = {
     'observed': 'Tercatat', 'assumed': 'Perkiraan', 'calculated': 'Dihitung', 'unknown': 'Belum diketahui',
 }
@@ -468,12 +468,20 @@ def _known_minimums(offers: Sequence[OfferBundle], scenario: Scenario) -> dict[s
 
 
 # name, width, height, left and right margin
-_CHART_SIZES = (('wide', 736, 424, 48, 72), ('narrow', 328, 340, 36, 56))
+_CHART_SIZES = (('wide', 736, 424, 66, 72), ('narrow', 328, 340, 54, 56))
 _STEPS = tuple(n * 10 ** e for e in range(3, 9) for n in (1, 2, 5))
 
 
 def _million(value: int) -> str:
     return f'{value / 1_000_000:.2f}'.rstrip('0').rstrip('.').replace('.', ',')
+
+
+def _spread(labels: Iterable[tuple[float, str, bool]]) -> list[dict]:
+    """Line names from top to bottom, moved down where they would overlap."""
+    placed: list[dict] = []
+    for y, offer_id, minimum in sorted(labels):
+        placed.append({'y': max(y, placed[-1]['y'] + 18) if placed else y, 'id': offer_id, 'minimum': minimum})
+    return placed
 
 
 def chart(size: tuple, costs: dict[str, list[int | None]], minimums: dict[str, list[int]], runs: Sequence[dict],
@@ -505,11 +513,8 @@ def chart(size: tuple, costs: dict[str, list[int | None]], minimums: dict[str, l
         days = [start, *(d for d in DAYS if start < d < end), end]
         return ' '.join(f'{x(d)},{y(at(line, d))}' for d in days)
 
-    labels = [[y(line[-1]), offer_id, False] for offer_id, line in complete.items()]
-    labels += [[y(line[-1]), offer_id, True] for offer_id, line in minimums.items()]
-    labels.sort()
-    for previous, label in pairwise(labels):
-        label[0] = max(label[0], previous[0] + 18)
+    ends = [(y(line[-1]), offer_id, False) for offer_id, line in complete.items()]
+    ends += [(y(line[-1]), offer_id, True) for offer_id, line in minimums.items()]
 
     leader = next((r['id'] for r in runs if r['first'] <= selected <= r['last']), None)
     dots = sorted(({'x': x(selected), 'y': y(line[selected]), 'text': format_idr(line[selected]), 'label': None,
@@ -533,7 +538,10 @@ def chart(size: tuple, costs: dict[str, list[int | None]], minimums: dict[str, l
         'areas': [{'x': round((x(r['start']) + x(r['end'])) / 2, 1), 'active': r['first'] <= selected <= r['last'],
                    'label': f'{r["id"]} termurah' if x(r['end']) - x(r['start']) > 80 else r['id']}
                   for r in runs if r['id'] and x(r['end']) - x(r['start']) > 16],
-        'labels': [{'y': py, 'id': i, 'minimum': m} for py, i, m in labels], 'label_x': right + 12,
+        # Names at both ends, so a crossing reads as two lines. The left ones sit between the scale and the plot.
+        'starts': _spread((y(line[0]), offer_id, False) for offer_id, line in complete.items()),
+        'start_x': left - 8, 'tick_x': left - 26,
+        'labels': _spread(ends), 'label_x': right + 12,
         'selected': selected, 'selected_x': x(selected), 'dots': dots,
         'xticks': [{'x': x(d), 'label': d} for d in range(0, 31, 5) if abs(d - selected) > 1],
         'yticks': [{'y': y(v), 'label': _million(v)} for v in range(ceil(low / step) * step, high + 1, step)],
@@ -586,6 +594,8 @@ def _segments(text: str, spans: Sequence[tuple[int, int, str]]) -> list[dict]:
 
 def evidence(offer: OfferBundle, item: Assessment, scenario: Scenario) -> dict:
     observed = {o.observation_id: o.observed_at for o in offer.observations}
+    facilities = {claim_id: FACILITIES[fact.facility.value]
+                  for fact in (offer.room_type.facilities if offer.room_type else ()) for claim_id in fact.claim_ids}
     views = {}
     for claim in reconcile(offer.claims):
         ref = claim.evidence_ref
@@ -595,7 +605,8 @@ def evidence(offer: OfferBundle, item: Assessment, scenario: Scenario) -> dict:
             source = f'{ref.document} {ref.pointer or f"baris {ref.row}, kolom {ref.column}"}'
             quote = None
         views[claim.claim_id] = {
-            'id': claim.claim_id, 'field': FIELDS.get(claim.field.value, claim.field.value), 'value': _value(claim),
+            'id': claim.claim_id, 'value': _value(claim),
+            'field': facilities.get(claim.claim_id) or FIELDS.get(claim.field.value, claim.field.value),
             'quote': quote, 'source': source, 'observed': when(observed[claim.observation_id]),
             'method': METHODS[claim.method.value], 'status': EVIDENCE_STATUS[claim.status.value],
             'conflict': claim.status == 'conflicting', 'confidence': claim.confidence,

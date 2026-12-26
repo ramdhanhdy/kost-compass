@@ -237,6 +237,9 @@ class ScreenTests(unittest.TestCase):
         self.assertEqual(groups(self.export(hari=4))['eligible'], ['A', 'B'])
         self.assertIn('Impas 10 hari', self.client.get('/perubahan').text)
 
+    def test_facility_evidence_names_the_facility(self):
+        self.assertIn('<th scope="row">Kamar mandi dalam</th>', self.client.get('/bukti?kamar=C').text)
+
     def test_override_and_reset(self):
         changed = self.export(**{'u.electricity.C': 150000})
         self.assertEqual(groups(changed)['eligible'], ['C', 'B', 'A'])

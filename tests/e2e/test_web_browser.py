@@ -131,6 +131,20 @@ class BrowserTests(unittest.TestCase):
         expect(page.get_by_test_id('source-text').locator('mark').first).to_be_visible()
         expect(page.get_by_test_id('unresolved')).to_contain_text('listrik')
 
+    def test_cited_spans_are_full_touch_targets_without_overlap(self):
+        for width in WIDTHS:
+            for room in 'ABC':
+                with self.subTest(width=width, room=room):
+                    page = self.open(f'/bukti?kamar={room}', width)
+                    # Each line of a wrapped span is its own target; its edges must belong to that span.
+                    lines = page.get_by_test_id('source-text').locator('a').evaluate_all('''links => links.flatMap(
+                        link => [...link.getClientRects()].map(r => ({height: r.height, own: [r.top + 1, r.bottom - 1]
+                            .every(y => link.contains(document.elementFromPoint(r.left + r.width / 2, y)))})))''')
+                    self.assertTrue(lines)
+                    for line in lines:
+                        self.assertGreaterEqual(round(line['height'], 1), 44)
+                        self.assertTrue(line['own'])
+
     def test_sorting_keeps_unknown_last_and_selection_is_limited(self):
         page = self.open('/')
         button = page.get_by_role('button', name='Biaya bulanan biasa')
