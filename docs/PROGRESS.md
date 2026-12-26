@@ -1,6 +1,6 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `ede1036`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `a191ed7`.
 
 | Milestone | State | Lanes |
 |---|---|---|
@@ -8,9 +8,9 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `ed
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
 | M2 App | done | L10 done 4c49f2f, bce53eb, dee260b, 22a28b5 |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
-| M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
+| M4 Synthetic pilot only | done | L08 done a238d79; L14 done a191ed7 |
 | M5 Synthetic analysis | done | L11 done ad3bfd2 |
-| M6 Local release | in progress | L09 done 77fa630; L12 pending ; L13 pending  |
+| M6 Local release | in progress | L09 done 77fa630; L12 running ; L13 running  |
 
 ## Evidence
 
@@ -31,10 +31,11 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `ed
 - Design: 359 tests, one pilot skip. L10 Chrome audit covered 29 states at four widths in both themes; three exports were byte-identical. Eleven screenshots inspected.
 - Independent design review: 31 browser/web tests passed. One ambiguous chart and four smaller presentation or touch-target issues sent for repair.
 - Design repair: 361 tests, one pilot skip. Both chart ends labeled, 44 px citation targets tested, electricity grouping, mobile dates and facility labels corrected.
+- L14: 361 tests passed, no skips. docs/experiments/scaledown-pilot.md: rent + period rules 46/49 vs ScaleDown 45/49; 30/188 ScaleDown attempts failed. USD 0.16527530 counted incl. reserves and trial; invoice unknown. Free Jev used no key.
 
 ## Blockers
 
-Real listing inputs and live connectors remain out of scope. Pilot access has not yet been tested.
+No real corpus, live connectors or human evaluation. Pilot intervals include zero; no evidence to replace rules.
 
 ## Deviations
 
@@ -54,4 +55,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Check the recovered L14 artifacts after the seat runtime limit. Do not repeat live requests. Dispatch L12 and L13 after pilot disposition.
+Check L12 release files and L13 review. Repair blockers and major findings once, recheck and run clean acceptance.
