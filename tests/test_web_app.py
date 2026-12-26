@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -110,6 +111,15 @@ class ApiTests(unittest.TestCase):
         health = self.client.get('/health').json()
         self.assertEqual((health['status'], health['offline'], health['data_kind']), ('ok', True, 'synthetic'))
         self.assertIn('Data simulasi', self.client.get('/').text)
+
+    def test_each_screen_names_the_simulation_exactly_once(self):
+        paths = ['/', '/?pareto=1', '/banding?pilih=A&pilih=B&pilih=C', '/perubahan', '/evaluasi',
+                 '/evaluasi?data=real']
+        paths += [f'/{screen}?kamar={offer}' for screen in ('biaya', 'bukti') for offer in 'ABC']
+        for path in paths:
+            with self.subTest(path=path):
+                visible = re.sub(r'<[^>]*>', ' ', self.client.get(path).text)
+                self.assertEqual(re.findall('simulasi', visible, re.IGNORECASE), ['simulasi'])
 
     def test_every_screen_answers_without_leaving_loopback(self):
         real_connect = socket.socket.connect

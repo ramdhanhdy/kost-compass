@@ -63,7 +63,7 @@
       <td data-label="Status">{{ line.status }}</td>
       <td data-label="Sumber">
         {% for claim in line.claims %}<a href="{{ page.url('bukti', kamar=offer_id) }}#{{ claim }}">bukti {{ loop.index }}</a> {% endfor %}
-        {% for a in line.assumptions %}<span class="assumed">perkiraan: {{ a.note or 'penyewa' }}</span>{% endfor %}
+        {% for note in line.assumptions %}<span class="assumed">perkiraan: {{ note }}</span>{% endfor %}
         {% if not line.claims and not line.assumptions %}{% if line.category == 'travel' %}hitungan rute{% else %}belum ada sumber{% endif %}{% endif %}
       </td>
     </tr>

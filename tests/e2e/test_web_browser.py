@@ -128,6 +128,8 @@ class BrowserTests(unittest.TestCase):
                 with self.subTest(screen=name, width=width):
                     page = self.open(path, width)
                     expect(page.get_by_test_id('data-simulasi')).to_be_visible()
+                    mentions = page.evaluate("document.body.textContent.match(/simulasi/gi).length")
+                    self.assertEqual(mentions, 1)
                     overflow = page.evaluate(
                         'document.documentElement.scrollWidth - document.documentElement.clientWidth')
                     self.assertEqual(overflow, 0)

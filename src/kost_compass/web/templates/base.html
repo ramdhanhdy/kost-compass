@@ -24,9 +24,6 @@
     {% endif %}
   </header>
   <main id="isi">
-    {% if synthetic %}
-    <p class="note">Semua kamar, harga, dan waktu tempuh di sini dibuat untuk contoh. Bukan iklan atau penawaran nyata.</p>
-    {% endif %}
     {% if errors %}
     <div class="alert" role="alert">
       <strong>Isian tidak dapat dipakai; hasil di bawah memakai skenario awal.</strong>
@@ -35,9 +32,10 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% if result %}
   <footer>
-    <p>Aplikasi lokal: tidak mengirim pesan dan tidak memanggil layanan luar. “Tersedia” di iklan bukan jaminan kamar masih kosong.</p>
-    {% if result %}<p class="hash">Sidik skenario: <code data-testid="scenario-hash">{{ result.scenario_hash }}</code></p>{% endif %}
+    <p class="hash">Sidik skenario: <code data-testid="scenario-hash">{{ result.scenario_hash }}</code></p>
   </footer>
+  {% endif %}
 </body>
 </html>

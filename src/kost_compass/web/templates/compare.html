@@ -154,7 +154,7 @@
         <th scope="row" data-label="Kamar">{{ p.id }} · {{ p.name }}</th>
         <td data-label="Area">{{ p.area }}</td>
         <td data-label="Ketelitian titik">{{ p.precision }}</td>
-        <td data-label="Garis lurus">{% if p.km is not none %}{{ '%.1f'|format(p.km) }} km (bukan jarak tempuh){% else %}Belum diketahui{% endif %}</td>
+        <td data-label="Garis lurus">{% if p.km is not none %}{{ '%.1f'|format(p.km) }} km{% else %}Belum diketahui{% endif %}</td>
         <td data-label="Pulang-pergi">{% if p.minutes is not none %}{{ p.minutes }} menit{% else %}Belum diketahui{% endif %}</td>
       </tr>
       {% endfor %}

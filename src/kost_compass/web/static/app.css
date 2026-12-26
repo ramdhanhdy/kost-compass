@@ -16,7 +16,7 @@ nav { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 nav a { padding: 8px 10px; border-radius: 6px; }
 nav a[aria-current] { background: var(--ink); color: #fff; }
 header nav { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.note, .hint, figcaption, small, .hash, body > footer { color: var(--muted); font-size: .875rem; }
+.hint, figcaption, small, .hash, body > footer { color: var(--muted); font-size: .875rem; }
 .hash code { overflow-wrap: anywhere; }
 small { display: block; font-weight: 400; }
 .alert { border-left: 5px solid var(--warn); background: #fff8e6; padding: 10px 14px; }

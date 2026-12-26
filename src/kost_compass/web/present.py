@@ -88,8 +88,13 @@ def current_observation(offer: OfferBundle):
     return next(o for o in offer.observations if o.observation_id == offer.offer.observation_id)
 
 
+def plain(text: str) -> str:
+    """Drop the per-item simulation tag of demo records; the page header already says it once."""
+    return text.removesuffix(' (simulasi)')
+
+
 def offer_name(offer: OfferBundle) -> str:
-    return offer.property.display_name if offer.property else offer.offer_id
+    return plain(offer.property.display_name) if offer.property else offer.offer_id
 
 
 def assessments(result: ComparisonResult) -> tuple[Assessment, ...]:
@@ -115,7 +120,7 @@ def rows(result: ComparisonResult, offers: dict[str, OfferBundle]) -> list[dict]
         observed = current_observation(offer).observed_at
         built.append({
             'id': item.offer_id, 'rank': rank, 'a': item, 'name': offer_name(offer),
-            'room': room.room_label if room else 'Kamar belum dipastikan',
+            'room': plain(room.room_label) if room else 'Kamar belum dipastikan',
             'status': item.status.value, 'rent': rent.amount_idr if rent else None,
             'rent_interval': bool(rent) and rent.cadence == 'per_interval',
             'observed': when(observed), 'observed_sort': int(observed.timestamp()),
@@ -137,7 +142,7 @@ def locations(result: ComparisonResult, offers: dict[str, OfferBundle]) -> dict:
         place = offer.location
         table.append({
             'id': item.offer_id, 'name': offer_name(offer),
-            'area': (offer.property.area if offer.property else None) or 'Belum diketahui',
+            'area': plain((offer.property and offer.property.area) or 'Belum diketahui'),
             'precision': PRECISION[place.precision.value] if place else 'Tidak ada titik',
             'km': item.commute.straight_line_km, 'minutes': item.commute.roundtrip_minutes,
         })
@@ -205,7 +210,7 @@ def line_views(lines: Sequence[LedgerLine], assumptions: dict[str, Assumption]) 
     return [{
         'category': line.category, 'label': CATEGORIES.get(line.category, line.category), 'amount': line.amount_idr,
         'status': EVIDENCE_STATUS[line.status.value], 'claims': line.claim_ids,
-        'assumptions': [assumptions[i] for i in line.assumption_ids if i in assumptions],
+        'assumptions': [plain(assumptions[i].note or 'penyewa') for i in line.assumption_ids if i in assumptions],
     } for line in lines]
 
 
@@ -418,4 +423,4 @@ def assumption_text(assumption: Assumption) -> str:
         what = f'{CATEGORIES.get(assumption.key, assumption.key)} {format_idr(assumption.value)} per bulan'
     else:
         what = f'{assumption.field.value}: {assumption.value}'
-    return f'{what} — {assumption.note or "perkiraan penyewa"}'
+    return f'{what} — {plain(assumption.note or "perkiraan penyewa")}'
