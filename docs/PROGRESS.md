@@ -1,14 +1,14 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `a238d79`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `70b5c9e`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d; L02 done 24e896b |
-| M1 Decisions | in progress | L04 running ; L09 pending  |
-| M2 App | pending | L10 pending  |
+| M1 Decisions | in progress | L04 done 70b5c9e; L09 pending  |
+| M2 App | in progress | L10 running  |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
-| M4 Synthetic pilot only | in progress | L08 done a238d79; L14 queued  |
+| M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
 | M5 Synthetic analysis | in progress | L11 running  |
 | M6 Local release | pending | L09 pending ; L12 pending ; L13 pending  |
 
@@ -22,6 +22,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `a2
 - L06: 21 ingest tests passed; 174 total, only 18 golden errors. All 7 site policies await review; no network transport. Redaction is pattern-based, not a privacy guarantee.
 - L07: 22 new evidence/provider tests passed with local fakes. Gate: 212 tests, only 18 expected golden errors.
 - L08: 16 matching tests passed; gate still showed only 18 expected golden errors. No labeled pairs for precision or recall.
+- L04: all 309 tests passed including 22 golden cases (gate.py). No golden errors remain.
 
 ## Blockers
 
@@ -35,7 +36,8 @@ Release B and real collection deferred under the run brief.
 - Source triage lives in ingest/policy.py to avoid package data and preserve the historical registry. Import helpers remain outside frozen v1.0.
 - L07 accepts a caller-supplied ScaleDown transport because only L14 may verify provider documentation online.
 - Matching never merges automatically: uncalibrated thresholds and contradictory links require a reviewer.
+- Authorized L01 clarification in docs/CONTRACTS.md: setup fees apply once at signing, not monthly. Shared assumptions respect observed bounds, cannot invent promotions and flag ambiguity only for unresolved matches. One over-limit leg proves failure; otherwise a missing leg remains unknown.
 
 ## Next
 
-Launch L14 when L04 or L11 frees a seat. Start L10 after L04 and L09 once both are committed.
+Gate L11 and start L09. Clarify contract wording. Inspect L10 and L14 on return.
