@@ -134,6 +134,18 @@ class AppTests(unittest.TestCase):
                 cited = [c for p in view['texts'][0]['cites'] for c in p['claims']]
                 self.assertEqual(sum(c['conflict'] for c in cited), clashes)
 
+    def test_travel_headline_names_rooms_and_whole_days(self):
+        rows = [row('N1', title='Kost Dekat', price_idr=1_500_000, lat=-6.226, lon=106.809, text='Listrik token.'),
+                row('J1', title='Kost Jauh', price_idr=1_000_000, lat=-6.33, lon=106.80, text='Listrik token.')]
+        from fastapi.testclient import TestClient
+
+        from kost_compass.web.app import create_app
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'rows.jsonl'
+            path.write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
+            page = TestClient(create_app(offline=False, listings=path, hosts=None)).get('/perubahan?tempat=scbd').text
+        self.assertRegex(page, r'<h1>Mulai \d+ hari bepergian per bulan, Kost Dekat termurah. Di bawah itu, Kost Jauh.</h1>')
+
     def test_original_ad_is_linked(self):
         self.assertIn('href="https://example.invalid/X01"', self.get('/bukti?kamar=X01'))
 

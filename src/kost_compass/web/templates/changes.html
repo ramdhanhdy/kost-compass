@@ -33,7 +33,7 @@
 {% set runs = view.runs %}
 <div class="page-head" id="jawaban" data-live aria-live="polite">
   {% if real and runs|length == 2 and runs[0].id and runs[1].id %}
-  <h1>Mulai {{ runs[1].start }} hari bepergian per bulan, {{ names[runs[1].id] }} termurah. Di bawah itu, {{ names[runs[0].id] }}.</h1>
+  <h1>Mulai {{ runs[1].start|round(0, 'ceil')|int }} hari bepergian per bulan, {{ names[runs[1].id] }} termurah. Di bawah itu, {{ names[runs[0].id] }}.</h1>
   {% elif real and runs|length == 1 and runs[0].id %}
   <h1>{{ names[runs[0].id] }} termurah berapa pun hari bepergian</h1>
   {% elif runs|length == 2 and runs[0].tie %}
