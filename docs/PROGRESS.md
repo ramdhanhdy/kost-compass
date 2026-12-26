@@ -1,6 +1,6 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `7d89309`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `927e28c`.
 
 | Milestone | State | Lanes |
 |---|---|---|
@@ -20,11 +20,12 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `7d
 
 ## Blockers
 
-No real inputs or live connector authorization. ScaleDown key absent at packaging; pilot access unverified.
+Real listing inputs and live connectors remain out of scope. Pilot access has not yet been tested.
 
 ## Deviations
 
 Release B and real collection deferred under the run brief.
+- Amendment 1 (26 Dec 2026): owner reports both credentials supplied. Only L14 may call ScaleDown and optionally Jev (TypeSafe), on the same invented pilot texts, with one combined USD 2.00 cap. Verify Jev endpoint ownership before use. No other lane may make outside calls. Credentials stay private.
 
 ## Next
 
