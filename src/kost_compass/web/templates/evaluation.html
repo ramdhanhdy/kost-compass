@@ -1,38 +1,55 @@
 {% extends "base.html" %}
+{% import "macros.html" as m with context %}
 {% block title %}Evaluasi · Kost Compass{% endblock %}
 {% block content %}
-<h1>Evaluasi</h1>
-<p class="alert" data-testid="pending"><strong>Menunggu evaluasi nyata.</strong> Belum ada data iklan asli yang dikumpulkan atau dilabeli, jadi belum ada angka kinerja yang ditampilkan.</p>
+<div class="pending" data-testid="pending">
+  <h1>Menunggu evaluasi nyata</h1>
+  <p>Belum ada data iklan asli yang dikumpulkan atau dilabeli, jadi belum ada angka kinerja yang ditampilkan.</p>
+</div>
 
-<nav class="picker" aria-label="Jenis bukti">
-  <a href="{{ page.url('evaluasi', data='synthetic') }}" {% if kind == 'synthetic' %}aria-current="true"{% endif %}>Data demo</a>
-  <a href="{{ page.url('evaluasi', data='real') }}" {% if kind == 'real' %}aria-current="true"{% endif %}>Data asli</a>
-</nav>
-
-<h2>Komposisi data yang dimuat</h2>
-{% if offers %}
-<dl class="facts">
-  <dt>Kamar</dt><dd>{{ offers }}</dd>
-  <dt>Klaim bukti</dt><dd>{{ claims }}</dd>
-  <dt>Sumber</dt><dd>{{ sources }}</dd>
-</dl>
-{% else %}
-<p data-testid="no-data">Tidak ada data {{ 'asli' if kind == 'real' else 'demo' }} yang dimuat.</p>
-{% endif %}
-
-<h2>Status pengukuran</h2>
-<table class="cards">
-  <thead><tr><th scope="col">Ukuran</th><th scope="col">Nilai</th></tr></thead>
-  <tbody>
-    {% for name in ['Ketepatan harga dan periode bayar', 'Cakupan jawaban', 'Biaya per iklan',
-      'Waktu putar ulang (replay)', 'Latensi layanan langsung', 'Pilihan penyewa'] %}
-    <tr><th scope="row" data-label="Ukuran">{{ name }}</th><td data-label="Nilai">Belum tersedia</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
-
-<h2>Status pengujian</h2>
-<p>Aplikasi tidak menjalankan atau menyimpan hasil tes, sehingga tidak menampilkan lulus atau gagal. Periksa sendiri dengan:</p>
-<pre><code>python -m unittest discover -s tests -v
-kost-compass evaluate --manifest examples/demo/replay.json --offline</code></pre>
+<div class="split">
+  <section>
+    <h2>Yang akan diukur</h2>
+    <table class="measures">
+      <thead class="sr"><tr><th scope="col">Ukuran</th><th scope="col">Nilai</th></tr></thead>
+      <tbody>
+        {% for name in [
+          'Ketepatan harga dan periode bayar',
+          'Cakupan jawaban',
+          'Biaya per iklan',
+          'Waktu putar ulang (replay)',
+          'Latensi layanan langsung',
+          'Pilihan penyewa'] %}
+        <tr><th scope="row">{{ name }}</th><td>Belum tersedia</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <div>
+    <section>
+      <div class="panel-head">
+        <h2>Data yang dimuat</h2>
+        <nav class="segmented" aria-label="Jenis bukti">
+          <a href="{{ page.url('evaluasi', data='synthetic') }}" {% if kind == 'synthetic' %}aria-current="true"{% endif %}>Data demo</a>
+          <a href="{{ page.url('evaluasi', data='real') }}" {% if kind == 'real' %}aria-current="true"{% endif %}>Data asli</a>
+        </nav>
+      </div>
+      {% if offers %}
+      <dl class="lines">
+        <div><dt>Kamar</dt><dd class="n">{{ offers }}</dd></div>
+        <div><dt>Klaim bukti</dt><dd class="n">{{ claims }}</dd></div>
+        <div><dt>Sumber</dt><dd class="n">{{ sources }}</dd></div>
+      </dl>
+      {% else %}
+      <p class="muted" data-testid="no-data">Tidak ada data {{ 'asli' if kind == 'real' else 'demo' }} yang dimuat.</p>
+      {% endif %}
+    </section>
+    <section>
+      <h2>Status pengujian</h2>
+      <p>Aplikasi tidak menyimpan hasil tes. Jalankan sendiri dari folder proyek:</p>
+      <pre tabindex="0"><code>python -m unittest discover -s tests -v</code></pre>
+      <pre tabindex="0"><code>kost-compass evaluate --manifest examples/demo/replay.json --offline</code></pre>
+    </section>
+  </div>
+</div>
 {% endblock %}

@@ -1,69 +1,97 @@
 {% extends "base.html" %}
-{% import "macros.html" as m %}
+{% import "macros.html" as m with context %}
 {% block title %}Bukti dan pertanyaan · Kost Compass{% endblock %}
+{% macro meta(c) -%}
+{{ c.method }} · {{ c.status }}{% if c.confidence is not none %} · keyakinan <span class="n">{{ '%.2f'|format(c.confidence) }}</span>{% endif %}
+{%- endmacro %}
 {% block content %}
-<h1>Bukti dan pertanyaan</h1>
 {% if not item %}
-<p class="alert">Belum ada kamar.</p>
+<section class="empty"><h1>Belum ada bukti</h1><p>Impor data kos untuk melihat teks sumber dan nilainya.</p></section>
 {% else %}
-{{ m.picker(page, 'bukti', offer_id) }}
-<h2>{{ offer_id }} · {{ name }} {{ m.status(item.status.value) }}</h2>
+<div class="page-head">
+  <h1>Bukti dan pertanyaan</h1>
+  {{ m.picker(page, 'bukti', offer_id) }}
+</div>
+<div class="room-head">
+  <h2>{{ m.tile(offer_id, row.leads) }} {{ name }}</h2>
+  {{ m.status(item.status.value) }}
+</div>
 
-<h3>Pertanyaan untuk pemilik kos</h3>
-{% if view.questions %}
-<p>Salin lalu kirim sendiri bila perlu.</p>
-<ul class="questions">
-  {% for q in view.questions %}
-  <li>
-    <strong>{{ q.action }}</strong>
-    <p id="q{{ loop.index }}">{{ q.question }}</p>
-    <button type="button" data-copy="q{{ loop.index }}">Salin</button>
-    <span role="status"></span>
-  </li>
-  {% endfor %}
-</ul>
-{% else %}
-<p>Tidak ada pertanyaan terbuka untuk skenario ini.</p>
-{% endif %}
-{% if item.budget_threshold_text %}<p class="threshold">{{ item.budget_threshold_text }}</p>{% endif %}
-
-<h3>Yang belum pasti</h3>
-<ul data-testid="unresolved">
-  {% for note in item.reasons %}<li>{{ note.message }}</li>{% endfor %}
-  {% if not item.reasons %}<li>Tidak ada untuk syarat yang aktif.</li>{% endif %}
-</ul>
-
-{% if view.assumptions %}
-<h3>Perkiraan penyewa (bukan bukti)</h3>
-<ul>{% for text in view.assumptions %}<li class="assumed">{{ text }}</li>{% endfor %}</ul>
-{% endif %}
-
-<h3>Teks sumber</h3>
 {% for text in view.texts %}
-<blockquote data-testid="source-text">
-  <p>{% for s in text.segments %}{% if s.claims %}<mark title="Dikutip sebagai bukti">{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>
-  <footer>Dicatat {{ text.observed }}</footer>
-</blockquote>
+<section class="trace">
+  <figure>
+    <blockquote data-testid="source-text">{% for p in text.pieces %}{% if p.claims %}<a href="#{{ p.claims[0].id }}"><mark>{{ p.text }}</mark><sup class="n">{{ p.number }}</sup></a>{% else %}{{ p.text }}{% endif %}{% endfor %}</blockquote>
+    <figcaption>Teks iklan, dicatat {{ text.observed }}</figcaption>
+  </figure>
+  <ol class="cites">
+    {% for p in text.cites %}
+    <li>
+      <span class="cite-number n" aria-hidden="true">{{ p.number }}</span>
+      <div>
+        {% for c in p.claims %}
+        <div class="claim{% if c.conflict %} conflict{% endif %}" id="{{ c.id }}">
+          <p class="claim-field">{{ c.field }}</p>
+          <p class="claim-value">{{ c.value|figures }}</p>
+          <p class="muted">{% if c.quote != p.text %}“{{ c.quote }}” · {% endif %}{{ meta(c) }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
 {% else %}
-<p>Tidak ada teks yang boleh ditampilkan untuk kamar ini.</p>
+<p class="notice">Tidak ada teks yang boleh ditampilkan untuk kamar ini.</p>
 {% endfor %}
 
-<h3>Klaim per bidang</h3>
-<table class="cards">
-  <thead><tr><th scope="col">Bidang</th><th scope="col">Nilai</th><th scope="col">Kutipan atau sumber</th><th scope="col">Cara</th><th scope="col">Waktu</th><th scope="col">Status</th></tr></thead>
+<div class="split">
+  <section id="pertanyaan">
+    <h2>Pertanyaan untuk pemilik kos</h2>
+    {% if view.questions %}
+    <ul class="questions">
+      {% for q in view.questions %}
+      <li>
+        <h3>{{ q.action }}</h3>
+        <p id="q{{ loop.index }}">{{ q.question }}</p>
+        <div class="actions"><button type="button" data-copy="q{{ loop.index }}">Salin pertanyaan</button><span role="status"></span></div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">Tidak ada pertanyaan terbuka untuk skenario ini.</p>
+    {% endif %}
+  </section>
+  <section>
+    <h2>Yang belum pasti</h2>
+    <ul class="thresholds" data-testid="unresolved">
+      {% for note in item.reasons %}<li>{{ note.message|figures }}</li>{% else %}<li>Tidak ada untuk syarat yang aktif.</li>{% endfor %}
+      {% if item.budget_threshold_text %}<li>{{ item.budget_threshold_text|figures }}</li>{% endif %}
+    </ul>
+    {% if view.assumptions %}
+    <h3>Perkiraan penyewa, bukan bukti</h3>
+    <ul class="thresholds">{% for text in view.assumptions %}<li>{{ text|figures }}</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+</div>
+
+{% if view.others %}
+<h2>Nilai dari data terstruktur</h2>
+<table class="plain">
+  <thead><tr><th scope="col">Bidang</th><th scope="col">Nilai</th><th scope="col">Sumber</th><th scope="col">Cara dan status</th><th scope="col">Waktu</th></tr></thead>
   <tbody>
-    {% for c in view.claims %}
-    <tr id="{{ c.id }}" {% if c.conflict %}class="conflict"{% endif %}>
-      <th scope="row" data-label="Bidang">{{ c.field }}</th>
-      <td data-label="Nilai">{{ c.value }}</td>
-      <td data-label="Sumber">{% if c.quote %}“{{ c.quote }}”{% else %}{{ c.source }}{% endif %}</td>
-      <td data-label="Cara">{{ c.method }}{% if c.confidence is not none %} (keyakinan {{ '%.2f'|format(c.confidence) }}){% endif %}</td>
-      <td data-label="Waktu">{{ c.observed }}</td>
-      <td data-label="Status">{{ c.status }}</td>
+    {% for c in view.others %}
+    <tr id="{{ c.id }}" class="claim{% if c.conflict %} conflict{% endif %}">
+      <th scope="row">{{ c.field }}</th>
+      <td data-label="Nilai">{{ c.value|figures }}</td>
+      <td data-label="Sumber" class="path">{% if c.quote %}“{{ c.quote }}”{% else %}<code>{{ c.source }}</code>{% endif %}</td>
+      <td data-label="Cara" class="meta">{{ meta(c) }}</td>
+      <td data-label="Waktu" class="meta">{{ c.observed }}</td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
-{% if not view.claims %}<p>Belum ada bukti tercatat.</p>{% endif %}
+{% elif not view.texts %}
+<p class="muted">Belum ada bukti tercatat.</p>
+{% endif %}
 {% endif %}
 {% endblock %}

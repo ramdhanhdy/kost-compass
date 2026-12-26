@@ -5,36 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Kost Compass{% endblock %}</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/theme.js"></script>
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+  {% import "macros.html" as shared %}
   <a class="skip" href="#isi">Langsung ke isi</a>
-  <header>
-    <div class="brand">
-      <strong>Kost Compass</strong>
-      {% if synthetic %}<span class="simulated" data-testid="data-simulasi">Data simulasi</span>{% endif %}
-    </div>
-    {% if pages %}
-    <nav aria-label="Layar">
-      {% for key, (path, label) in pages.items() %}
-      <a href="{{ page.url(key) }}" {% if page.name == key %}aria-current="page"{% endif %}>{{ label }}</a>
+  <header class="top">
+    <a class="brand" href="{{ page.url('bandingkan') if page else '/' }}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M17.4 6.6l-3.4 7.4-7.4 3.4 3.4-7.4z"/></svg>
+      Kost Compass
+    </a>
+    {% if synthetic %}<span class="simulated" data-testid="data-simulasi">Data simulasi</span>{% endif %}
+    <button type="button" class="theme" data-theme-toggle hidden>{{ shared.icon('theme') }}<span class="sr">Ganti tema</span></button>
+    <nav aria-label="Layar" id="layar" data-live>
+      {% for key, (path, label, short) in pages.items() %}
+      <a href="{{ page.url(key) if page else path }}" {% if page and page.name == key %}aria-current="page"{% endif %}><span class="full">{{ label }}</span><span class="short">{{ short }}</span></a>
       {% endfor %}
     </nav>
-    {% endif %}
   </header>
   <main id="isi">
     {% if errors %}
-    <div class="alert" role="alert">
-      <strong>Isian tidak dapat dipakai; hasil di bawah memakai skenario awal.</strong>
-      <ul>{% for e in errors %}<li><code>{{ e.path }}</code>: {{ e.message }}</li>{% endfor %}</ul>
+    <div class="notice" role="alert">
+      <p><strong>Isian tidak dapat dipakai.</strong> Hasil di bawah memakai skenario awal.</p>
+      <ul>{% for e in errors %}<li>{{ e.path|input_label }}: {{ e.message }}</li>{% endfor %}</ul>
     </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
   {% if result %}
-  <footer>
-    <p class="hash">Sidik skenario: <code data-testid="scenario-hash">{{ result.scenario_hash }}</code></p>
+  <footer class="bottom" id="sidik" data-live>
+    <p>Sidik skenario <code data-testid="scenario-hash">{{ result.scenario_hash }}</code></p>
   </footer>
   {% endif %}
 </body>

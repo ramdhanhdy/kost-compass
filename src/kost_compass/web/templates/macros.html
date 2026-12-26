@@ -1,5 +1,19 @@
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+  {%- if name == 'eligible' %}<path d="M3 8.5l3.2 3.2L13 4.8"/>
+  {%- elif name == 'review' %}<path d="M5.4 6a2.6 2.6 0 1 1 3.8 2.3c-.8.4-1.2.9-1.2 1.7M8 12.6v.1"/>
+  {%- elif name == 'excluded' %}<path d="M4 4l8 8M12 4l-8 8"/>
+  {%- elif name == 'undo' %}<path d="M6 3L3 6l3 3M3 6h6.5a3.5 3.5 0 0 1 0 7H6"/>
+  {%- elif name == 'theme' %}<circle cx="8" cy="8" r="5.5"/><path class="solid" d="M8 2.5a5.5 5.5 0 0 1 0 11z"/>
+  {%- endif %}</svg>
+{%- endmacro %}
+
 {% macro status(value) -%}
-<span class="status {{ value }}"><span aria-hidden="true">{{ STATUS_MARK[value] }}</span> {{ STATUS[value] }}</span>
+<span class="status {{ value }}">{{ icon(value) }}{{ STATUS[value] }}</span>
+{%- endmacro %}
+
+{% macro tile(offer_id, leads=false) -%}
+<span class="tile{% if leads %} leads{% endif %}">{{ offer_id }}</span>
 {%- endmacro %}
 
 {% macro money(total, known_min, missing='') -%}
@@ -11,16 +25,43 @@
 {%- endif -%}
 {%- endmacro %}
 
-{% macro hidden(pairs) -%}
-{% for key, value in pairs %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{% macro minutes(value) -%}
+{% if value is not none %}<span class="n">{{ value }} menit</span>{% else %}<span class="unknown">Belum diketahui</span>{% endif %}
+{%- endmacro %}
+
+{% macro hidden(pairs, form="") -%}
+{% for key, value in pairs %}<input type="hidden"{% if form %} form="{{ form }}"{% endif %} name="{{ key }}" value="{{ value }}">{% endfor %}
 {%- endmacro %}
 
 {% macro picker(page, name, current) %}
-<nav class="picker" aria-label="Pilih kamar">
+<nav class="segmented" aria-label="Pilih kamar">
   {% for offer_id in page.offers %}
   <a href="{{ page.url(name, kamar=offer_id) }}" {% if offer_id == current %}aria-current="true"{% endif %}>Kamar {{ offer_id }}</a>
   {% endfor %}
 </nav>
+{% endmacro %}
+
+{# The track of the slider shows which room leads at each number of office days. #}
+{% macro days_control(page, name, strip, selected, undo=false) %}
+<form method="get" action="{{ pages[name][0] }}" class="days" data-days>
+  {{ hidden(page.hidden('hari')) }}
+  {% if undo %}<input type="hidden" name="sebelum" value="{{ selected }}">{% endif %}
+  <div class="days-head">
+    <label for="hari">Hari ke kantor per bulan</label>
+    <output class="n" for="hari" data-testid="days">{{ selected }}</output>
+  </div>
+  <div class="dial">
+    <div id="lintasan" data-live>
+      <svg class="track" aria-hidden="true">
+        {% for run in strip %}<rect class="{% if run.active %}active{% endif %}{% if run.empty %} empty{% endif %}" x="{{ run.x }}" width="{{ run.width }}" y="0" height="6"/>{% endfor %}
+        {% for run in strip if run.label %}<text class="{% if run.active %}active{% endif %}" x="{{ run.x }}" y="36">{{ run.label }}</text>{% endfor %}
+      </svg>
+      <ul class="sr">{% for run in strip %}<li>{{ run.text }}</li>{% endfor %}</ul>
+    </div>
+    <input type="range" id="hari" name="hari" min="0" max="31" step="1" value="{{ selected }}">
+  </div>
+  <noscript><button type="submit">Hitung ulang</button></noscript>
+</form>
 {% endmacro %}
 
 {% macro cost_form(page, name, offer_id, cost, extra=()) %}
@@ -28,12 +69,22 @@
 <form method="get" action="{{ pages[name][0] }}" class="cost-form">
   {{ hidden(page.hidden(field)) }}
   {{ hidden(extra) }}
-  <label>Perkiraan {{ cost.label|lower }} kamar {{ offer_id }} per bulan (Rp)
-    <input type="number" name="{{ field }}" min="0" step="1" inputmode="numeric" value="{{ cost.value if cost.value is not none else '' }}">
-  </label>
-  <button type="submit">Pakai perkiraan</button>
-  {% if field in override_keys %}
-  <a class="button" data-testid="reset-{{ cost.category }}-{{ offer_id }}" href="{{ page.url(name, drop=[field], **dict(extra)) }}">Hapus perkiraan</a>
-  {% endif %}
+  <label for="{{ field }}">Perkiraan {{ cost.label|lower }} kamar {{ offer_id }} per bulan (Rp)</label>
+  <div class="field-row">
+    <input class="n" type="text" id="{{ field }}" name="{{ field }}" inputmode="numeric" autocomplete="off" value="{{ cost.value|grouped }}">
+    <button type="submit">Pakai perkiraan</button>
+    {% if field in override_keys %}
+    <a class="button" data-testid="reset-{{ cost.category }}-{{ offer_id }}" href="{{ page.url(name, drop=[field], **dict(extra)) }}">Hapus perkiraan</a>
+    {% endif %}
+  </div>
 </form>
+{% endmacro %}
+
+{# What would make a room with an unknown cost fit. #}
+{% macro limit(row) %}
+<div class="limit">
+  <p class="limit-line">{{ row.limit.label }} <strong class="n" data-n="{{ row.id }}-limit">{{ row.limit.amount }}</strong></p>
+  {% if row.limit.rival %}<p>{{ row.limit.rival|figures }}</p>{% endif %}
+  {{ caller() }}
+</div>
 {% endmacro %}

@@ -1,26 +1,32 @@
 {% extends "base.html" %}
-{% import "macros.html" as m %}
+{% import "macros.html" as m with context %}
 {% block title %}Kamar terpilih · Kost Compass{% endblock %}
 {% block content %}
-<h1>Kamar terpilih</h1>
-<p><a href="{{ page.url('bandingkan') }}">Kembali ke semua kamar</a></p>
 {% if too_few %}
-<p class="alert">Pilih dua atau tiga kamar untuk dibandingkan.</p>
+<section class="empty">
+  <h1>Pilih dua atau tiga kamar</h1>
+  <p>Centang kamar di daftar, lalu bandingkan lagi.</p>
+  <a class="button primary" href="{{ page.url('bandingkan') }}">Kembali ke semua kamar</a>
+</section>
 {% else %}
-{% if too_many %}<p class="alert">Hanya tiga kamar pertama yang ditampilkan.</p>{% endif %}
-<div class="columns">
+<div class="page-head">
+  <h1>Kamar terpilih</h1>
+  <a class="button" href="{{ page.url('bandingkan') }}">Kembali ke semua kamar</a>
+</div>
+{% if too_many %}<p class="notice">Hanya tiga kamar pertama yang ditampilkan.</p>{% endif %}
+<div class="side">
   {% for row in rows %}
   {% set a = row.a %}
-  <section class="card" data-testid="side-{{ row.id }}">
-    <h2>{{ row.id }} · {{ row.name }}</h2>
-    {{ m.status(row.status) }}
-    <dl>
-      <dt>Biaya bulanan biasa</dt><dd>{{ m.money(a.recurring_idr, a.recurring_known_min_idr, row.missing) }}</dd>
-      <dt>Uang awal</dt><dd>{{ m.money(a.due_at_signing_idr, a.due_at_signing_known_min_idr) }}</dd>
-      <dt>Total {{ a.stay_months }} bulan</dt><dd>{{ m.money(a.horizon_total_idr, a.horizon_known_min_idr) }}</dd>
-      <dt>Pulang-pergi</dt><dd>{% if a.commute.roundtrip_minutes is not none %}{{ a.commute.roundtrip_minutes }} menit{% else %}Belum diketahui{% endif %}</dd>
-      <dt>Alasan utama</dt><dd>{{ row.reason }}</dd>
+  <section data-testid="side-{{ row.id }}">
+    <h2>{{ m.tile(row.id, row.leads) }} {{ row.name }}</h2>
+    <p>{{ m.status(row.status) }}</p>
+    <dl class="lines">
+      <div><dt>Biaya bulanan biasa</dt><dd>{{ m.money(a.recurring_idr, a.recurring_known_min_idr, row.missing) }}</dd></div>
+      <div><dt>Uang awal</dt><dd>{{ m.money(a.due_at_signing_idr, a.due_at_signing_known_min_idr) }}</dd></div>
+      <div><dt>Total {{ a.stay_months }} bulan</dt><dd>{{ m.money(a.horizon_total_idr, a.horizon_known_min_idr) }}</dd></div>
+      <div><dt>Pulang-pergi</dt><dd>{{ m.minutes(a.commute.roundtrip_minutes) }}</dd></div>
     </dl>
+    <p class="muted">{{ row.reason|figures }}</p>
   </section>
   {% endfor %}
 </div>

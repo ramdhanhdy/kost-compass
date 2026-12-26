@@ -57,8 +57,8 @@ class BrowserTests(unittest.TestCase):
         cls.server.should_exit = True
         cls.thread.join(10)
 
-    def open(self, path: str, width: str = '1440'):
-        context = self.browser.new_context(viewport=WIDTHS[width], base_url=self.base)
+    def open(self, path: str, width: str = '1440', theme: str = 'dark'):
+        context = self.browser.new_context(viewport=WIDTHS[width], base_url=self.base, color_scheme=theme)
         self.addCleanup(context.close)
         page = context.new_page()
         self.outside, self.problems = [], []
@@ -86,6 +86,30 @@ class BrowserTests(unittest.TestCase):
         page.get_by_test_id('undo').click()
         expect(page.get_by_test_id('days')).to_have_text('20')
         self.assertEqual(self.order(page), ['B', 'A'])
+
+    def test_hero_slider_reranks_in_place_and_keeps_the_scenario(self):
+        page = self.open('/?anggaran=2900000')
+        rows = page.get_by_test_id('offers').locator('tbody tr')
+        page.get_by_label('Pilih kamar C').check()
+        for _ in range(16):
+            page.get_by_role('slider').press('ArrowLeft')
+        expect(page.get_by_role('heading', level=1)).to_have_text('Kamar A lebih hemat Rp120.000 per bulan')
+        expect(page.get_by_test_id('days')).to_have_text('4')
+        self.assertEqual(rows.evaluate_all('r => r.map(i => i.dataset.offer)'), ['A', 'B', 'C'])
+        expect(page.get_by_label('Pilih kamar C')).to_be_checked()
+        # The form and every link carry the new day and the earlier limits.
+        self.assertEqual(page.locator('.scenario input[name=hari]').input_value(), '4')
+        page.get_by_role('link', name='Rincian biaya', exact=True).click()
+        self.assertIn('anggaran=2900000', page.url)
+        self.assertIn('hari=4', page.url)
+
+    def test_theme_follows_the_system_until_it_is_switched(self):
+        page = self.open('/', theme='light')
+        scheme = 'getComputedStyle(document.documentElement).colorScheme'
+        self.assertEqual(page.evaluate(scheme), 'light')
+        page.get_by_role('button', name='Ganti tema').click()
+        page.reload()
+        self.assertEqual(page.evaluate(scheme), 'dark')
 
     def test_electricity_override_and_reset(self):
         page = self.open('/perubahan', '360')
@@ -135,6 +159,8 @@ class BrowserTests(unittest.TestCase):
                     self.assertEqual(overflow, 0)
                     if save:
                         page.screenshot(path=SHOTS / f'{name}-{width}.png', full_page=True)
+        if save:
+            self.open('/', theme='light').screenshot(path=SHOTS / 'bandingkan-1440-light.png', full_page=True)
 
 
 if __name__ == '__main__':

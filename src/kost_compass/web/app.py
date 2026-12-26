@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 from collections.abc import Sequence
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -23,13 +24,15 @@ from .state import OVERRIDE, AppState, is_state_key, load_state, scenario_from_p
 
 LOOPBACK_HOSTS = ('127.0.0.1', 'localhost', '::1')
 _HERE = Path(__file__).parent
+# Path, name and the short name for a phone.
 _PAGES = {
-    'bandingkan': ('/', 'Bandingkan kos'),
-    'biaya': ('/biaya', 'Rincian biaya'),
-    'perubahan': ('/perubahan', 'Apa yang berubah?'),
-    'bukti': ('/bukti', 'Bukti dan pertanyaan'),
-    'evaluasi': ('/evaluasi', 'Evaluasi'),
+    'bandingkan': ('/', 'Bandingkan', 'Bandingkan'),
+    'biaya': ('/biaya', 'Rincian biaya', 'Biaya'),
+    'perubahan': ('/perubahan', 'Apa yang berubah', 'Perubahan'),
+    'bukti': ('/bukti', 'Bukti & pertanyaan', 'Bukti'),
+    'evaluasi': ('/evaluasi', 'Evaluasi', 'Evaluasi'),
 }
+mimetypes.add_type('font/woff2', '.woff2')  # not in every system's table
 _HEADERS = {
     'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     'X-Content-Type-Options': 'nosniff',
@@ -37,8 +40,10 @@ _HEADERS = {
 }
 
 templates = Jinja2Templates(directory=_HERE / 'templates')
-templates.env.filters['rupiah'] = present.rupiah
-for _name in ('STATUS', 'STATUS_MARK', 'CATEGORIES', 'FACILITIES', 'MODES', 'OBJECTIVES'):
+templates.env.filters.update(
+    rupiah=lambda amount: present.figures(present.rupiah(amount)), figures=present.figures,
+    grouped=present.grouped, input_label=present.input_label)
+for _name in ('STATUS', 'ORIGINS', 'CATEGORIES', 'FACILITIES', 'MODES', 'OBJECTIVES'):
     templates.env.globals[_name] = getattr(present, _name)
 
 
@@ -101,7 +106,11 @@ class _Page:
 
 
 def _rows(page: _Page) -> list[dict]:
-    return present.rows(page.result, page.offers)
+    return present.rows(page.result, page.offers, page.scenario)
+
+
+def _row(page: _Page, offer_id: str) -> dict:
+    return next(r for r in _rows(page) if r['id'] == offer_id)
 
 
 def create_app(*, offline: bool = True, store: Store | None = None, token: str | None = None,
@@ -127,7 +136,9 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
         payload = body(code, fields)
         if request.url.path.startswith('/api/'):
             return JSONResponse(payload, status_code=status)
-        return templates.TemplateResponse(request, 'error.html', {'error': payload['error']}, status_code=status)
+        return templates.TemplateResponse(request, 'error.html', {
+            'error': payload['error'], 'pages': _PAGES, 'synthetic': app.state.kost.data_kind == 'synthetic',
+        }, status_code=status)
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):
@@ -162,6 +173,8 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
             'review': len(page.result.review), 'excluded': len(page.result.excluded),
         }
         return page.render('compare.html', rows=_rows(page), counts=counts,
+                           verdict=present.verdict(page.result, page.scenario),
+                           strip=present.attendance(tuple(page.offers.values()), page.scenario),
                            places=present.locations(page.result, page.offers),
                            show_pareto=page.last('pareto') == '1', dominated=present.pareto(page.result))
 
@@ -179,12 +192,13 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
         if offer_id is None:
             return page.render('cost.html', item=None, offer_id=None)
         item = next(a for a in present.assessments(page.result) if a.offer_id == offer_id)
-        assumed = {a.assumption_id: a for a in page.scenario.assumptions}
+        fare = item.commute.roundtrip_cost_idr
         return page.render(
             'cost.html', offer_id=offer_id, item=item, name=present.offer_name(page.offers[offer_id]),
+            row=_row(page, offer_id),
             columns=present.breakdown(item), promos=present.promo_notes(page.offers[offer_id]),
-            ordinary=present.line_views(item.ordinary_lines, assumed),
-            signing=present.line_views(item.signing_lines, assumed),
+            ordinary=present.line_views(item.ordinary_lines, page.scenario, fare),
+            signing=present.line_views(item.signing_lines, page.scenario),
             editable=present.editable_costs(item, page.scenario), missing=present.missing_items(item))
 
     @app.get('/perubahan')
@@ -196,8 +210,8 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
         previous = page.last('sebelum')
         return page.render(
             'changes.html', view=view, rows=_rows(page),
-            previous=previous if previous.isdigit() and int(previous) != page.scenario.office_days_per_month
-            else None,
+            previous=int(previous) if previous.isdecimal() and int(previous) in present.DAYS
+            and int(previous) != page.scenario.office_days_per_month else None,
             editable=[(a.offer_id, costs) for a, costs in unknown if costs])
 
     @app.get('/bukti')
@@ -209,6 +223,7 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
         item = next(a for a in present.assessments(page.result) if a.offer_id == offer_id)
         offer = page.offers[offer_id]
         return page.render('evidence.html', offer_id=offer_id, item=item, name=present.offer_name(offer),
+                           row=_row(page, offer_id),
                            view=present.evidence(offer, item, page.scenario))
 
     @app.get('/evaluasi')

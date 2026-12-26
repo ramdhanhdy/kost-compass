@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Tidak bisa dibuka · Kost Compass{% endblock %}
 {% block content %}
-<h1>Tidak bisa dibuka</h1>
-<p class="alert" role="alert">{{ error.message }} <code>{{ error.code }}</code></p>
-<p><a href="/">Kembali ke perbandingan</a></p>
+<section class="empty" role="alert">
+  <h1>Halaman ini tidak bisa dibuka</h1>
+  <p>{{ error.message }} <code>{{ error.code }}</code></p>
+  <a class="button primary" href="/">Kembali ke perbandingan</a>
+</section>
 {% endblock %}
