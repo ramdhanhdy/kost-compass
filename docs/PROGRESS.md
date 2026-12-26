@@ -1,6 +1,6 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `7c5be9a`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `5718e22`.
 
 | Milestone | State | Lanes |
 |---|---|---|
@@ -8,8 +8,8 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `7c
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
 | M2 App | in progress | L10 running 4c49f2f, bce53eb, dee260b, 22a28b5 |
 | M3 Evidence | in progress | L03 done 7d89309; L05 done bc55864, 7c5be9a; L06 running 4cf498b; L07 done 030bce3, d52545b |
-| M4 Synthetic pilot only | done | L08 done a238d79; L14 done a191ed7 |
-| M5 Synthetic analysis | in progress | L11 running ad3bfd2 |
+| M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running a191ed7 |
+| M5 Synthetic analysis | done | L11 done ad3bfd2, 5718e22 |
 | M6 Local release | in progress | L09 done 77fa630; L12 running fde1581; L13 done 83b37ae |
 
 ## Evidence
@@ -34,6 +34,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `7c
 - L14: 361 tests passed, no skips. docs/experiments/scaledown-pilot.md: rent + period rules 46/49 vs ScaleDown 45/49; 30/188 ScaleDown attempts failed. USD 0.16527530 counted incl. reserves and trial; invoice unknown. Free Jev used no key.
 - L12: 185 paths owned, 361 tests passed. Tracked var/ exclusion works without a clone-local rule. Replay manifest loads 3 + 9 offers.
 - L13: 361 tests passed on 3.12, but 3.11 failed on Fraction formatting. Review found 2 major and 8 minor issues. Independent ledger check: 0 mismatches in 6,000 offers.
+- Review repairs: gate passed all 370 tests after provider, purge and report fixes. Historical replies remain frozen.
 
 ## Blockers
 
