@@ -1,12 +1,12 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `5e49743`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `bce53eb`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
-| M2 App | in progress | L10 running 4c49f2f |
+| M2 App | in progress | L10 running 4c49f2f, bce53eb |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
 | M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
 | M5 Synthetic analysis | done | L11 done ad3bfd2 |
@@ -27,6 +27,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `5e
 - L09: all 314 tests passed after fixing a four-day assertion that used the twenty-day threshold. Live loopback startup awaits acceptance.
 - L10 first pass: 339 tests passed. Desktop and mobile screenshots inspected; commit held for startup credential handling.
 - L10 repair: 356 tests ran, 1 skipped, no failures. Chrome exercised 360 and 1440 px, override/reset and unknown evidence. Import and review default off; no token printed.
+- Amendment 2: 357 tests, one unpublished-pilot skip. Browser checks and ten refreshed screenshots cover one header label.
 
 ## Blockers
 
@@ -45,7 +46,8 @@ Release B and real collection deferred under the run brief.
 - Removed unused Beautiful Soup and require setuptools 77 for SPDX licensing. Rank stdout and help stay fixed; top-level usage now lists all commands.
 - Page URLs carry assumptions for reproducible reset. Import and review are loopback opt-in APIs, not screens. Missing coordinates use a table; no external map.
 - Amendment 2: one Data simulasi label in each screen header, no repeated notices. Evaluasi keeps one pending message. Machine markers stay. Explain invented demo data once near the top of each document.
+- Amendment 3: match the portfolio with local licensed fonts, dark and light themes and a new decision-first layout. Keep endpoints and calculations unchanged.
 
 ## Next
 
-Gate the L10 single-label revision and inspect all ten refreshed screenshots. L14 continues independently. Start L12 and L13 when both finish.
+Check the L10 design and 11 captures; commission independent design review after commit. L14 continues independently.
