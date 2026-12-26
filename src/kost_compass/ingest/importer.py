@@ -26,6 +26,7 @@ from ..contracts import (
     Route, RouteQuality, Sighting, SourcePolicy, Store, TravelMode, Treatment, Unit, CONTRACT_VERSION,
     canonical_json, file_digest, parse_json, text_digest,
 )
+from ..evidence.reconcile import governing, reconcile
 from .policy import USER_SOURCE, check_acquisition, check_fields, check_retention, default_policies
 from .redact import redact, redacted_text
 
@@ -86,6 +87,7 @@ _WORDS = {'included': Treatment.INCLUDED, 'free': Treatment.FREE, 'not_applicabl
 _YES_NO = {'yes': True, 'no': False, 'unknown': None}
 _DIGITS = re.compile(r'[0-9]{1,15}')
 _DECIMAL = re.compile(r'-?[0-9]{1,3}(?:\.[0-9]+)?')
+_RENT_FIELDS = {ChargeCategory.RENT: ClaimField.RENT_ORDINARY, ChargeCategory.PROMO_RENT: ClaimField.RENT_PROMO}
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,7 +199,12 @@ def _clean_url(row: _Row) -> str | None:
         row.fail('source_url', 'invalid_format', 'must be an http or https link without a login')
         return None
     # Query and fragment often carry tracking or session values.
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, '', ''))
+    clean = urlunsplit((parts.scheme, parts.netloc, parts.path, '', ''))
+    # A chat or profile link is a contact, not a listing page.
+    if redact(clean, keep_names=True).changed:
+        row.fail('source_url', 'private_data', 'looks like a contact, address or credential')
+        return None
+    return clean
 
 
 def _build(row: _Row, *, document: str, digest: str | None, number: int | None, method: ClaimMethod,
@@ -473,6 +480,7 @@ def _private_data(bundle: OfferBundle, path: str) -> list[FieldError]:
     found = [f'texts[{i}].text' for i, t in enumerate(bundle.texts) if redact(t.text).changed]
     labels = [(f'claims[{i}].raw_value', c.raw_value) for i, c in enumerate(bundle.claims)]
     labels += [(f'claims[{i}].normalized_value', c.normalized_value) for i, c in enumerate(bundle.claims)]
+    labels += [(f'observations[{i}].canonical_url', o.canonical_url) for i, o in enumerate(bundle.observations)]
     if bundle.property:
         labels += [('property.display_name', bundle.property.display_name), ('property.area', bundle.property.area)]
     if bundle.room_type:
@@ -482,6 +490,25 @@ def _private_data(bundle: OfferBundle, path: str) -> list[FieldError]:
     found += [where for where, value in labels
               if isinstance(value, str) and redact(value, keep_names=True).changed]
     return [FieldError(f'{path}.{where}', 'private_data', 'must be redacted before import') for where in found]
+
+
+def _contradicted(bundle: OfferBundle, path: str) -> list[FieldError]:
+    """A rent charge may not read as settled while the bundle's own claims disagree about it:
+    the comparison reads the charge, so the conflict would never reach review."""
+    room = bundle.room_type
+    subjects = {bundle.offer_id, room and room.room_type_id, bundle.property and bundle.property.property_id}
+    # One subject, so a claim on the room disagrees with a claim on the offer.
+    claims = reconcile([replace(c, subject_id=bundle.offer_id) for c in bundle.claims
+                        if c.field in _RENT_FIELDS.values() and c.subject_id in subjects
+                        and (type(c.normalized_value) is int or c.status == EvidenceStatus.CONFLICTING)])
+    label = room.room_label if room else None
+    return [FieldError(f'{path}.offer.charges[{i}].status', 'conflicting_evidence',
+                       'claims disagree about this rent; mark the charge conflicting with a null amount')
+            for i, charge in enumerate(bundle.offer.charges)
+            if charge.category in _RENT_FIELDS
+            and charge.status in (EvidenceStatus.OBSERVED, EvidenceStatus.INFERRED)
+            and any(c.status == EvidenceStatus.CONFLICTING
+                    for c in governing(claims, _RENT_FIELDS[charge.category], label))]
 
 
 class _Planner:
@@ -663,9 +690,9 @@ def plan_import(data: bytes, format: str, *, document: str, now: datetime, store
             except ContractError as error:
                 planner.errors.extend(error.under(path))
                 continue
-            private = _private_data(bundle, path)
-            if private:
-                planner.errors += private
+            refused_bundle = _private_data(bundle, path) + _contradicted(bundle, path)
+            if refused_bundle:
+                planner.errors += refused_bundle
                 continue
         else:
             row = _Row(record, path)

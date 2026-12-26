@@ -121,6 +121,35 @@ class ImportTests(unittest.TestCase):
         self.assertEqual([(e.path, e.code) for e in refused.errors],
                          [('line[1].property.area', 'private_data')])
 
+    def test_a_contact_link_is_refused_as_source_url_on_both_paths(self):
+        for url in ('https://wa.me/6281234567890', 'https://api.whatsapp.com/send?phone=6281234567890'):
+            with self.subTest(url=url):
+                row = plan(jsonl(dict(RECORD, source_url=url)))
+                self.assertEqual([(e.path, e.code) for e in row.errors],
+                                 [('line[1].source_url', 'private_data')])
+                self.assertEqual(row.bundles, ())
+
+                bundle = plan(jsonl(RECORD)).bundles[0].to_dict()
+                bundle['observations'][0]['canonical_url'] = url
+                full = plan(jsonl(bundle))
+                self.assertEqual([(e.path, e.code) for e in full.errors],
+                                 [('line[1].observations[0].canonical_url', 'private_data')])
+                self.assertEqual(full.bundles, ())
+
+    def test_a_bundle_with_two_rents_cannot_call_the_charge_observed(self):
+        bundle = plan(jsonl(RECORD)).bundles[0].to_dict()
+        first = next(c for c in bundle['claims'] if c['field'] == 'rent_ordinary')
+        bundle['claims'].append(dict(first, claim_id='clm-second-rent', normalized_value=2900000,
+                                     raw_value='2900000', subject_id=bundle['room_type']['room_type_id']))
+        index, rent = next((i, c) for i, c in enumerate(bundle['offer']['charges']) if c['category'] == 'rent')
+        refused = plan(jsonl(bundle))
+        self.assertEqual([(e.path, e.code) for e in refused.errors],
+                         [(f'line[1].offer.charges[{index}].status', 'conflicting_evidence')])
+        self.assertEqual(refused.bundles, ())
+
+        rent.update(status='conflicting', amount_idr=None)
+        self.assertEqual(plan(jsonl(bundle)).errors, ())
+
     def test_manual_entry_takes_an_annual_price_as_an_upfront_interval(self):
         result = manual_entry({'record_key': 'tahunan', 'data_kind': 'synthetic',
                                'rent_interval_idr': 18000000, 'billing_months': 12}, now=NOW)
