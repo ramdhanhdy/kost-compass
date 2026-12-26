@@ -1,16 +1,16 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `fde1581`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `83b37ae`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
-| M2 App | done | L10 done 4c49f2f, bce53eb, dee260b, 22a28b5 |
-| M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
+| M2 App | in progress | L10 running 4c49f2f, bce53eb, dee260b, 22a28b5 |
+| M3 Evidence | in progress | L03 done 7d89309; L05 running bc55864; L06 done 4cf498b; L07 running 030bce3 |
 | M4 Synthetic pilot only | done | L08 done a238d79; L14 done a191ed7 |
-| M5 Synthetic analysis | done | L11 done ad3bfd2 |
-| M6 Local release | in progress | L09 done 77fa630; L12 done fde1581; L13 running  |
+| M5 Synthetic analysis | in progress | L11 running ad3bfd2 |
+| M6 Local release | under review | L09 done 77fa630; L12 done fde1581; L13 done 83b37ae |
 
 ## Evidence
 
@@ -33,6 +33,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `fd
 - Design repair: 361 tests, one pilot skip. Both chart ends labeled, 44 px citation targets tested, electricity grouping, mobile dates and facility labels corrected.
 - L14: 361 tests passed, no skips. docs/experiments/scaledown-pilot.md: rent + period rules 46/49 vs ScaleDown 45/49; 30/188 ScaleDown attempts failed. USD 0.16527530 counted incl. reserves and trial; invoice unknown. Free Jev used no key.
 - L12: 185 paths owned, 361 tests passed. Tracked var/ exclusion works without a clone-local rule. Replay manifest loads 3 + 9 offers.
+- L13: 361 tests passed on 3.12, but 3.11 failed on Fraction formatting. Review found 2 major and 8 minor issues. Independent ledger check: 0 mismatches in 6,000 offers.
 
 ## Blockers
 
@@ -56,4 +57,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Inspect L13 review and route each major or blocker to its owner for a single repair round.
+Repair review findings in L10, L07, L05, L11, then L06 and L12 as seats free. L14 regenerates reports offline after L11. Recheck and accept.
