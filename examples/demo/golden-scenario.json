@@ -1,0 +1,20 @@
+{
+  "kind": "synthetic",
+  "scenario": {
+    "stay_months": 6,
+    "recurring_budget_idr": 2700000,
+    "move_in_limit_idr": 3500000,
+    "office_days_per_month": 20,
+    "max_roundtrip_minutes": 90,
+    "requires_private_bathroom": true
+  },
+  "offers": [
+    {"id":"A","rent_idr":1800000,"promo_idr":null,"promo_months":0,"deposit_idr":500000,"electricity_idr":200000,"other_monthly_idr":100000,"trip_idr":30000,"trip_minutes":80},
+    {"id":"B","rent_idr":2300000,"promo_idr":1900000,"promo_months":1,"deposit_idr":700000,"electricity_idr":0,"other_monthly_idr":0,"trip_idr":10000,"trip_minutes":30},
+    {"id":"C","rent_idr":2100000,"promo_idr":null,"promo_months":0,"deposit_idr":500000,"electricity_idr":null,"other_monthly_idr":0,"trip_idr":12000,"trip_minutes":40}
+  ],
+  "expected": [
+    {"days":20,"recurring_idr":{"A":2700000,"B":2500000,"C":null},"eligible_by_cost":["B","A"],"review":["C"],"c_max_electricity_idr":360000},
+    {"days":4,"recurring_idr":{"A":2220000,"B":2340000,"C":null},"eligible_by_cost":["A","B"],"review":["C"],"c_max_electricity_idr":552000}
+  ]
+}

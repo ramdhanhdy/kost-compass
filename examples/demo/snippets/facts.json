@@ -1,0 +1,29 @@
+{
+  "kind": "synthetic",
+  "note": "Data simulasi. Invented facts that the snippets leave out.",
+  "observed_at": "2026-12-26T03:00:00+00:00",
+  "offers": {
+    "A": {
+      "private_bathroom": true,
+      "deposit_refundable": true,
+      "billing_interval_months": 1,
+      "minimum_commitment_months": 1,
+      "advertised_availability": "available"
+    },
+    "B": {
+      "private_bathroom": true,
+      "deposit_refundable": true,
+      "billing_interval_months": 1,
+      "minimum_commitment_months": 1,
+      "advertised_availability": "available",
+      "promo_eligibility": "confirmed"
+    },
+    "C": {
+      "private_bathroom": true,
+      "deposit_refundable": true,
+      "billing_interval_months": 1,
+      "minimum_commitment_months": 1,
+      "advertised_availability": "available"
+    }
+  }
+}

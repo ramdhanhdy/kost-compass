@@ -1,0 +1,45 @@
+{
+  "contract_version": "1.0",
+  "scenario_id": "demo-office20",
+  "version": 1,
+  "data_kind": "synthetic",
+  "as_of": "2026-12-26T05:00:00+00:00",
+  "stay_months": 6,
+  "office_days_per_month": 20,
+  "destination": {
+    "destination_id": "office-demo",
+    "label": "Kantor contoh (simulasi)",
+    "location": null
+  },
+  "mode": "mixed",
+  "recurring_budget_idr": 2700000,
+  "move_in_limit_idr": 3500000,
+  "max_roundtrip_minutes": 90,
+  "must_have": [
+    "private_bathroom"
+  ],
+  "objective": "recurring",
+  "office_days_by_month": null,
+  "move_in_date": null,
+  "max_commitment_months": null,
+  "max_evidence_age_days": null,
+  "require_advertised_available": false,
+  "required_charges": [
+    "rent",
+    "deposit",
+    "electricity",
+    "other"
+  ],
+  "assumptions": [
+    {
+      "assumption_id": "asm-A-electricity",
+      "offer_id": "A",
+      "field": "charge.amount_idr",
+      "key": "electricity",
+      "value": 200000,
+      "created_at": "2026-12-26T03:00:00+00:00",
+      "note": "Perkiraan penyewa untuk listrik kamar A (simulasi)"
+    }
+  ],
+  "uncertainty": []
+}
