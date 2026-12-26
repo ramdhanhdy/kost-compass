@@ -9,8 +9,9 @@ import unittest
 from unittest import mock
 
 from kost_compass.contracts import (
-    Assumption, ContractError, DataKind, EvidenceResult, OfferBundle, ReplayMissError, ReviewDecision, Run,
-    StaleVersionError, TaskRequest, ProviderInfo, WorkState, read_offers, read_scenario, replay_key,
+    Assumption, Classification, ContractError, DataKind, EvidenceResult, OfferBundle, ReplayMissError,
+    ReviewDecision, Run, StaleVersionError, TaskRequest, ProviderInfo, WorkState, read_offers, read_scenario,
+    replay_key,
 )
 from kost_compass.store import migrations, open_store
 
@@ -157,6 +158,33 @@ class OfferTests(FileStoreCase):
             with self.assertRaises(ReplayMissError):
                 store.get_replay(result.replay_key)
             self.assertEqual(store.purge_observation('obs-C-1')['sightings'], 0)
+
+    def test_purge_finds_a_classification_under_another_input_id(self):
+        bundles = demo()
+
+        def classified(bundle, *questions):
+            request = TaskRequest(task='classify', input_id=f'request-{bundle.offer_id}', policy_scope='test',
+                                  text=bundle.texts[0], questions=questions)
+            base = cached_result(bundle)
+            return replace(base, task='classify', input_id=request.input_id,
+                           input_digest=request.input_digest, replay_key=replay_key(request, base.provider),
+                           classifications=tuple(
+                               Classification(field=q, label='unknown', confidence=None, probabilities=None,
+                                              review_required=True) for q in questions),
+                           review_required=True)
+
+        # A subset of the questions, not in their declared order.
+        purged = classified(bundles['C'], 'bathroom', 'electricity')
+        kept = classified(bundles['A'], 'bathroom', 'electricity')
+        with open_store() as store:
+            for bundle in (bundles['A'], bundles['C']):
+                store.record_sighting(bundle)
+            store.put_replay(purged)
+            store.put_replay(kept)
+            self.assertEqual(store.purge_observation('obs-C-1')['replays'], 1)
+            with self.assertRaises(ReplayMissError):
+                store.get_replay(purged.replay_key)
+            self.assertEqual(store.get_replay(kept.replay_key), kept)
 
 
 class UserStateTests(FileStoreCase):

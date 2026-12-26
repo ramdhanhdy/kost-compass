@@ -10,16 +10,17 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from itertools import permutations
 from pathlib import Path
 import sqlite3
 import threading
 from typing import Self
 
 from ..contracts import (
-    Assumption, ContractError, DataKind, ErrorCategory, EvidenceResult, EvidenceStatus, FieldError,
-    Observation, OfferBundle, OfferVersion, ReplayMissError, ResolutionEdge, ReviewDecision, Run,
-    Scenario, Sighting, SightingOutcome, SourcePolicy, StaleVersionError, WorkItem, WorkState,
-    canonical_json,
+    Assumption, ClassificationField, ContractError, DataKind, ErrorCategory, EvidenceResult,
+    EvidenceStatus, FieldError, Observation, OfferBundle, OfferVersion, RedactedText, ReplayMissError,
+    ResolutionEdge, ReviewDecision, Run, Scenario, Sighting, SightingOutcome, SourcePolicy,
+    StaleVersionError, Task, TaskRequest, WorkItem, WorkState, canonical_json,
 )
 from .migrations import MIGRATIONS
 
@@ -73,6 +74,19 @@ def _terms(offer: OfferVersion) -> str:
         'availability': [availability.state.value, status(availability.status)],
         'effective': [day and day.isoformat() for day in (offer.effective_from, offer.effective_to)],
     })
+
+
+def _classify_digests(text: RedactedText) -> Iterator[str]:
+    """The input digest of every possible classify request on this text.
+
+    A cached classification cites no text and may carry any input ID. Its digest
+    covers the text and the ordered question list, which the result does not keep.
+    """
+    request = TaskRequest(task=Task.CLASSIFY, input_id=text.text_id, policy_scope='purge', text=text,
+                          questions=tuple(ClassificationField))
+    for count in range(1, len(ClassificationField) + 1):
+        for questions in permutations(ClassificationField, count):
+            yield replace(request, questions=questions).input_digest
 
 
 def _numbered(bundle: OfferBundle, version: int, supersedes: int | None) -> OfferBundle:
@@ -247,7 +261,7 @@ class SqliteStore:
         """Delete an observation and everything derived from it.
 
         A stored bundle that carries the observation is deleted whole. Cached results
-        are found by the IDs and text digests they carry. Files named by
+        are found by the IDs, text digests and input digests they carry. Files named by
         ``private_artifact_ref`` or ``raw_artifact_ref`` are not the store's to delete.
         """
         with self._write() as db:
@@ -258,12 +272,14 @@ class SqliteStore:
             claim_ids: set[str] = set()
             text_ids: set[str] = set()
             digests: set[str] = set()
+            texts: dict[str, RedactedText] = {}
             for row in rows:
                 bundle = OfferBundle.from_json(row[3])
                 for text in bundle.texts:
                     if text.observation_id == observation_id:
                         text_ids.add(text.text_id)
                         digests.add(text.sha256)
+                        texts[text.sha256] = text
                 for claim in bundle.claims:
                     if claim.observation_id != observation_id:
                         continue
@@ -276,6 +292,7 @@ class SqliteStore:
                 not db.execute('SELECT 1 FROM sightings WHERE offer_id = ? AND version = ?', pair).fetchone()
                 for pair in {(row[1], row[2]) for row in rows})
 
+            classified = {digest for text in texts.values() for digest in _classify_digests(text)}
             replays = []
             for key, body in db.execute('SELECT replay_key, body FROM replays').fetchall():
                 result = EvidenceResult.from_json(body)
@@ -283,6 +300,7 @@ class SqliteStore:
                 cited = set(result.summary.claim_ids) if result.summary else set()
                 if (result.input_id in text_ids or result.input_id in claim_ids
                         or result.input_id == observation_id
+                        or result.input_digest in classified
                         or any(c.observation_id == observation_id for c in result.claims)
                         or any(r.text_id in text_ids or r.sha256 in digests for r in refs)
                         or cited & claim_ids):
