@@ -1,12 +1,12 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `4c49f2f`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `5e49743`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
-| M2 App | done | L10 done 4c49f2f |
+| M2 App | in progress | L10 running 4c49f2f |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
 | M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
 | M5 Synthetic analysis | done | L11 done ad3bfd2 |
@@ -44,7 +44,8 @@ Release B and real collection deferred under the run brief.
 - Count false affordability across every claimed fit. Regret needs complete verification and a single choice. Failed outputs count as wrong. Early ablations expose unknowns alongside known sums. Sensitivity uses endpoints rather than invented distributions.
 - Removed unused Beautiful Soup and require setuptools 77 for SPDX licensing. Rank stdout and help stay fixed; top-level usage now lists all commands.
 - Page URLs carry assumptions for reproducible reset. Import and review are loopback opt-in APIs, not screens. Missing coordinates use a table; no external map.
+- Amendment 2: one Data simulasi label in each screen header, no repeated notices. Evaluasi keeps one pending message. Machine markers stay. Explain invented demo data once near the top of each document.
 
 ## Next
 
-Inspect the L14 report, gate its offline tests and dispatch L12 and L13 together.
+Gate the L10 single-label revision and inspect all ten refreshed screenshots. L14 continues independently. Start L12 and L13 when both finish.
