@@ -97,6 +97,21 @@ class ReplayTests(Workspace):
                 rows = list(csv.reader(io.StringIO(data.decode('utf-8'))))
                 self.assertEqual({row[0] for row in rows[1:]}, {'synthetic'}, name)
 
+    def test_recorded_answers_on_invented_texts_are_not_called_simulated(self):
+        invented = self.run_it()
+        self.edit_manifest(lambda m: m.update(provider_runs='recorded'))
+        folder = self.demo / 'out'
+        recorded = self.run_it(folder)
+        self.assertEqual((recorded.data_kind, recorded.label),
+                         ('synthetic', 'Recorded provider answers on invented texts'))
+        for chart in recorded.charts.values():
+            svg = (folder / chart).read_text(encoding='utf-8')
+            self.assertIn(recorded.label, svg)
+            self.assertNotIn(invented.label, svg)
+        self.assertTrue(any('Every record is invented' in note for note in invented.limitations))
+        self.assertFalse(any('Every record is invented' in note for note in recorded.limitations))
+        self.assertTrue(any('nothing about real listings or renters' in note for note in recorded.limitations))
+
     def test_nothing_is_written_without_an_output_folder(self):
         before = sorted(self.demo.rglob('*'))
         report = self.run_it()

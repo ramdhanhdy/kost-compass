@@ -17,16 +17,21 @@ from .evidence import match_replay, score_evidence, score_pairs, score_summaries
 from .metrics import FEW_GROUPS, Bootstrap, unavailable
 from .ranking import score_decisions
 from .records import (
-    EvaluationCase, GoldRecord, InputRef, Manifest, PairRow, ReplayRow, Role, SplitManifest, SummaryCheck,
-    VerifiedOffer, problem,
+    EvaluationCase, GoldRecord, InputRef, Manifest, PairRow, ProviderRuns, ReplayRow, Role, SplitManifest,
+    SummaryCheck, VerifiedOffer, problem,
 )
 from .splits import SplitIndex, check_splits, normalized_text
 from .tables import Table
 
 R = TypeVar('R', bound=Record)
 
-LABELS = {DataKind.SYNTHETIC: 'Synthetic replay, not a measured result',
-          DataKind.REAL: 'Result on the real records named in the manifest'}
+
+def _label(manifest: Manifest) -> str:
+    if manifest.data_kind == DataKind.REAL:
+        return 'Result on the real records named in the manifest'
+    if manifest.provider_runs == ProviderRuns.RECORDED:
+        return 'Recorded provider answers on invented texts'
+    return 'Synthetic replay, not a measured result'
 
 
 def _decode(data: bytes, path: str) -> str:
@@ -181,8 +186,12 @@ def _metric_table(metrics: Sequence[Metric]) -> Table:
 def _limitations(manifest: Manifest, inputs: _Inputs, metrics: Sequence[Metric]) -> tuple[str, ...]:
     notes = list(manifest.limitations)
     if manifest.data_kind == DataKind.SYNTHETIC:
-        notes.append('Every record is invented. The numbers show that the calculation works and say nothing '
-                     'about real listings, providers or renters.')
+        if manifest.provider_runs == ProviderRuns.RECORDED:
+            notes.append('The provider answers are recorded; every other input is invented. The scores describe '
+                         'these answers to these texts and say nothing about real listings or renters.')
+        else:
+            notes.append('Every record is invented. The numbers show that the calculation works and say nothing '
+                         'about real listings, providers or renters.')
     groups = [m.groups for m in metrics if m.ci_low is not None and m.groups is not None]
     if groups and min(groups) < FEW_GROUPS:
         notes.append(f'Some intervals rest on only {min(groups)} property groups and are fragile. An interval of '
@@ -248,7 +257,7 @@ def run_manifest(manifest: Path, *, offline: bool, output_dir: Path | None = Non
     tables = [metric_table, _data_flow(inputs), *tables, _provenance(spec, digest, inputs)]
     report = EvaluationReport(
         contract_version=CONTRACT_VERSION, manifest_id=spec.manifest_id, manifest_digest=digest,
-        data_kind=spec.data_kind, label=LABELS[spec.data_kind], metrics=tuple(metrics), tables={}, charts={},
+        data_kind=spec.data_kind, label=_label(spec), metrics=tuple(metrics), tables={}, charts={},
         limitations=_limitations(spec, inputs, metrics))
     return report if output_dir is None else _write(report, [t for t in tables if t.rows], Path(output_dir))
 
