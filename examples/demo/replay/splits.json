@@ -1,0 +1,402 @@
+{
+  "split_version": "1",
+  "data_kind": "synthetic",
+  "frozen_at": "2026-12-26T03:00:00+00:00",
+  "grouping_rule": "One group per property. Reposts, versions and paraphrases stay with their property.",
+  "items": [
+    {
+      "item_id": "A",
+      "group_id": "group-A",
+      "property_id": "prop-A",
+      "split": "test",
+      "source_id": "synthetic-demo",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "B",
+      "group_id": "group-B",
+      "property_id": "prop-B",
+      "split": "test",
+      "source_id": "synthetic-demo",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "C",
+      "group_id": "group-C",
+      "property_id": "prop-C",
+      "split": "test",
+      "source_id": "synthetic-demo",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "D",
+      "group_id": "group-D",
+      "property_id": "prop-D",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "E",
+      "group_id": "group-E",
+      "property_id": "prop-E",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "F",
+      "group_id": "group-F",
+      "property_id": "prop-F",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "G",
+      "group_id": "group-G",
+      "property_id": "prop-G",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "H",
+      "group_id": "group-H",
+      "property_id": "prop-H",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "I",
+      "group_id": "group-I",
+      "property_id": "prop-I",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "J",
+      "group_id": "group-J",
+      "property_id": "prop-J",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "K",
+      "group_id": "group-K",
+      "property_id": "prop-K",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "L",
+      "group_id": "group-L",
+      "property_id": "prop-L",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-A-1",
+      "group_id": "group-A",
+      "property_id": "prop-A",
+      "split": "test",
+      "source_id": "synthetic-demo",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-B-1",
+      "group_id": "group-B",
+      "property_id": "prop-B",
+      "split": "test",
+      "source_id": "synthetic-demo",
+      "conditions": [
+        "promotion"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-C-1",
+      "group_id": "group-C",
+      "property_id": "prop-C",
+      "split": "test",
+      "source_id": "synthetic-demo",
+      "conditions": [
+        "missing_field"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-D-1",
+      "group_id": "group-D",
+      "property_id": "prop-D",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "abbreviation"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-E-1",
+      "group_id": "group-E",
+      "property_id": "prop-E",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-F-1",
+      "group_id": "group-F",
+      "property_id": "prop-F",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "annual_price"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-G-1",
+      "group_id": "group-G",
+      "property_id": "prop-G",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "negation"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-H-1",
+      "group_id": "group-H",
+      "property_id": "prop-H",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-I-1",
+      "group_id": "group-I",
+      "property_id": "prop-I",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "promotion",
+        "missing_field"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-J-1",
+      "group_id": "group-J",
+      "property_id": "prop-J",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "missing_field"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-K-1",
+      "group_id": "group-K",
+      "property_id": "prop-K",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-K-2",
+      "group_id": "group-K",
+      "property_id": "prop-K",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "repeated_property"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-L-1",
+      "group_id": "group-L",
+      "property_id": "prop-L",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "missing_field"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-L-2",
+      "group_id": "group-L",
+      "property_id": "prop-L",
+      "split": "test",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "repost"
+      ],
+      "excluded_reason": "repost of text-L-1"
+    },
+    {
+      "item_id": "text-M-1",
+      "group_id": "group-M",
+      "property_id": "prop-M",
+      "split": "challenge",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "contradiction"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-N-1",
+      "group_id": "group-N",
+      "property_id": "prop-N",
+      "split": "challenge",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "lower_bound"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-O-1",
+      "group_id": "group-O",
+      "property_id": "prop-O",
+      "split": "challenge",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "capped_electricity"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-P-1",
+      "group_id": "group-P",
+      "property_id": "prop-P",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-Q-1",
+      "group_id": "group-Q",
+      "property_id": "prop-Q",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-R-1",
+      "group_id": "group-R",
+      "property_id": "prop-R",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "promotion"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-S-1",
+      "group_id": "group-S",
+      "property_id": "prop-S",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "missing_field"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-T-1",
+      "group_id": "group-T",
+      "property_id": "prop-T",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-U-1",
+      "group_id": "group-U",
+      "property_id": "prop-U",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-V-1",
+      "group_id": "group-V",
+      "property_id": "prop-V",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "missing_field"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-W-1",
+      "group_id": "group-W",
+      "property_id": "prop-W",
+      "split": "development",
+      "source_id": "synthetic-replay",
+      "conditions": [
+        "promotion",
+        "missing_field"
+      ],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-pilot-1",
+      "group_id": "group-pilot-1",
+      "property_id": null,
+      "split": "pilot",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    },
+    {
+      "item_id": "text-pilot-2",
+      "group_id": "group-pilot-2",
+      "property_id": null,
+      "split": "pilot",
+      "source_id": "synthetic-replay",
+      "conditions": [],
+      "excluded_reason": null
+    }
+  ],
+  "links": [
+    {
+      "left_item_id": "text-L-1",
+      "right_item_id": "text-L-2",
+      "reason": "repost"
+    }
+  ]
+}
