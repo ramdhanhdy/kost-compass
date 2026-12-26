@@ -1,6 +1,6 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `22a28b5`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `ede1036`.
 
 | Milestone | State | Lanes |
 |---|---|---|
@@ -54,4 +54,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Gate L14 when the live pilot returns. Start L12 and L13 together using the reviewed screenshots.
+Check the recovered L14 artifacts after the seat runtime limit. Do not repeat live requests. Dispatch L12 and L13 after pilot disposition.
