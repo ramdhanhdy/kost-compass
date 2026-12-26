@@ -32,7 +32,11 @@
 {% block content %}
 {% set runs = view.runs %}
 <div class="page-head" id="jawaban" data-live aria-live="polite">
-  {% if runs|length == 2 and runs[0].tie %}
+  {% if real and runs|length == 2 and runs[0].id and runs[1].id %}
+  <h1>Mulai {{ runs[1].start }} hari bepergian per bulan, {{ names[runs[1].id] }} termurah. Di bawah itu, {{ names[runs[0].id] }}.</h1>
+  {% elif real and runs|length == 1 and runs[0].id %}
+  <h1>{{ names[runs[0].id] }} termurah berapa pun hari bepergian</h1>
+  {% elif runs|length == 2 and runs[0].tie %}
   <h1>Lebih dari {{ runs[0].tie.label }} hari bepergian, kamar {{ runs[1].id }} termurah. Kurang dari itu, kamar {{ runs[0].id }}.</h1>
   {% elif runs|length == 1 and runs[0].id %}
   <h1>Kamar {{ runs[0].id }} termurah berapa pun hari bepergian</h1>
@@ -74,10 +78,10 @@
       {% if view.charts and view.charts[0].leads %}<p>Garis tebal menandai kamar termurah pada jumlah hari itu.</p>{% endif %}
       {% set turning = runs|map(attribute='id')|list %}
       {% for t in view.ties if not real or (t.left in turning and t.right in turning) %}
-      <p data-testid="tie">{{ t.left }} dan {{ t.right }} sama biaya bulanannya pada {{ t.label }} hari bepergian.{% if t.below and t.above %} Di bawah itu {{ t.below }} lebih murah, di atasnya {{ t.above }}.{% endif %}</p>
+      <p data-testid="tie">{{ t.left }} dan {{ t.right }} sama biaya bulanannya pada {% if real %}sekitar {{ t.label.split(' ')[0] }}{% else %}{{ t.label }}{% endif %} hari bepergian.{% if t.below and t.above %} Di bawah itu {{ t.below }} lebih murah, di atasnya {{ t.above }}.{% endif %}</p>
       {% endfor %}
-      {% for t in view.average_ties %}
-      <p>Untuk rata-rata biaya selama {{ scenario.stay_months }} bulan, {{ t.left }} dan {{ t.right }} impas pada {{ t.label }} hari.</p>
+      {% for t in view.average_ties if not real or (t.left in turning and t.right in turning) %}
+      <p>Untuk rata-rata biaya selama {{ scenario.stay_months }} bulan, {{ t.left }} dan {{ t.right }} impas pada {% if real %}sekitar {{ t.label.split(' ')[0] }}{% else %}{{ t.label }}{% endif %} hari.</p>
       {% endfor %}
       {% if view.minimums and view.charts %}<p>Garis putus-putus {{ view.minimums|join(', ') }} adalah biaya minimum karena masih ada biaya yang belum diketahui.</p>{% endif %}
     </figcaption>

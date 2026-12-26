@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from kost_compass.contracts import ContractError, verify_span
-from kost_compass.decision import sensitivity_grid
+from kost_compass.decision import compare_offers, sensitivity_grid
 from kost_compass.ingest.listings import bundle_from_row, read_listings, shareable
 from kost_compass.web import present
 from kost_compass.web.state import load_state, scenario_from_params
@@ -123,6 +123,16 @@ class AppTests(unittest.TestCase):
         cost = [{r['offer_id']: r['recurring_idr'] for r in rows}['X01'] for rows in (none, some)]
         self.assertEqual(cost[0], 1_040_000 + 250_000)
         self.assertGreater(cost[1], cost[0])
+
+    def test_different_facilities_do_not_contradict_each_other(self):
+        for text, clashes in (('Kamar mandi dalam. Dapur. Wifi.', 0), ('Kamar mandi luar. Kamar mandi dalam. Dapur.', 2)):
+            with self.subTest(text):
+                offer = bundle_from_row(row(text=text))
+                scenario = load_state(False, None, self.path).base_scenario((offer,), {})
+                item = present.assessments(compare_offers((offer,), scenario))[0]
+                view = present.evidence(offer, item, scenario)
+                cited = [c for p in view['texts'][0]['cites'] for c in p['claims']]
+                self.assertEqual(sum(c['conflict'] for c in cited), clashes)
 
     def test_original_ad_is_linked(self):
         self.assertIn('href="https://example.invalid/X01"', self.get('/bukti?kamar=X01'))

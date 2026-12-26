@@ -658,7 +658,10 @@ def evidence(offer: OfferBundle, item: Assessment, scenario: Scenario) -> dict:
     facilities = {claim_id: FACILITIES[fact.facility.value]
                   for fact in (offer.room_type.facilities if offer.room_type else ()) for claim_id in fact.claim_ids}
     views = {}
-    for claim in reconcile(offer.claims):
+    # Every facility shares one claim field, so each is its own subject here: a kitchen cannot contradict a bathroom.
+    separate = [replace(c, subject_id=f'{c.subject_id}/{facilities[c.claim_id]}') if c.claim_id in facilities else c
+                for c in offer.claims]
+    for claim in reconcile(separate):
         ref = claim.evidence_ref
         if ref.kind == EvidenceKind.TEXT_SPAN:
             source, quote = 'teks iklan', ref.quote
