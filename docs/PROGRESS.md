@@ -1,6 +1,6 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `a191ed7`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `fde1581`.
 
 | Milestone | State | Lanes |
 |---|---|---|
@@ -10,7 +10,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `a1
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
 | M4 Synthetic pilot only | done | L08 done a238d79; L14 done a191ed7 |
 | M5 Synthetic analysis | done | L11 done ad3bfd2 |
-| M6 Local release | in progress | L09 done 77fa630; L12 running ; L13 running  |
+| M6 Local release | in progress | L09 done 77fa630; L12 done fde1581; L13 running  |
 
 ## Evidence
 
@@ -32,6 +32,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `a1
 - Independent design review: 31 browser/web tests passed. One ambiguous chart and four smaller presentation or touch-target issues sent for repair.
 - Design repair: 361 tests, one pilot skip. Both chart ends labeled, 44 px citation targets tested, electricity grouping, mobile dates and facility labels corrected.
 - L14: 361 tests passed, no skips. docs/experiments/scaledown-pilot.md: rent + period rules 46/49 vs ScaleDown 45/49; 30/188 ScaleDown attempts failed. USD 0.16527530 counted incl. reserves and trial; invoice unknown. Free Jev used no key.
+- L12: 185 paths owned, 361 tests passed. Tracked var/ exclusion works without a clone-local rule. Replay manifest loads 3 + 9 offers.
 
 ## Blockers
 
@@ -55,4 +56,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Check L12 release files and L13 review. Repair blockers and major findings once, recheck and run clean acceptance.
+Inspect L13 review and route each major or blocker to its owner for a single repair round.
