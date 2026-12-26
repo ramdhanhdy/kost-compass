@@ -4,7 +4,7 @@
 
 - The live app holds 189 rooms from 198 ads on five sites, collected once on 26 December 2026. It is not a complete or random sample of South Jakarta, so do not use it to estimate price levels.
 - Prices do not update, and nobody checked whether a room is still free.
-- The rules found no electricity amount in any of the 189 ads, and 108 do not mention electricity. Most monthly totals therefore rest on one shared estimate that has no source.
+- The rules found no electricity amount in any of the 189 ads, and for 99 they found no statement about who pays it. 85 of those ads never mention electricity. Most monthly totals therefore rest on one shared estimate that has no source.
 - No connector exists in this package. No site gave permission for collection, and the terms of some restrict copying; see [sources](SOURCES.md).
 - "Advertised available" repeats what a text says. It is not a vacancy check.
 

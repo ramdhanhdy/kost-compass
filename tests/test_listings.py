@@ -52,6 +52,58 @@ class RowTests(unittest.TestCase):
                 self.assertEqual((found.amount_idr, found.status), (amount, status))
         self.assertIsNone(charge(bundle_from_row(row(text='Deposit: ...')), 'deposit'))
 
+    def test_wordings_found_by_a_second_reader(self):
+        for text, treatment, status in (
+                ('Token masing-masing kamar', 'payable', 'unknown'),
+                ('Electricity not included', 'payable', 'unknown'),
+                ('Electricity included', 'included', 'observed'),
+                ('Listrik dan air: [Termasuk biaya sewa kamar]', 'included', 'observed')):
+            with self.subTest(text):
+                found = charge(bundle_from_row(row(text=text)), 'electricity')
+                self.assertEqual((found.treatment, found.status), (treatment, status))
+        for text in ('Listrik dan air: [Termasuk biaya sewa kamar/tidak]',  # template left unfilled
+                     'Listrik dan air: Termasuk sewa namun tdk bebas pemakaian'):
+            with self.subTest(text):
+                self.assertIsNone(charge(bundle_from_row(row(text=text)), 'electricity'))
+
+    def test_bathroom_wording(self):
+        for text, present in (('Km mandi DALAM tanpa air panas', True), ('Private bathroom', True),
+                              ('Kamar Mandi Terhubung', True), ('K.Mandi Luar', False),
+                              ('Kamar mandi dan dapur diluar', False), ('Kamar mandi disebelahnya (luar)', False),
+                              ('Kamar Mandi Dalam\n Tidak', False), ('kamar mandi dalam atau luar', None),
+                              ('Fasilitas umum: 2 kamar mandi', None)):
+            with self.subTest(text):
+                facts = {f.facility: f.present for f in bundle_from_row(row(text=text)).room_type.facilities}
+                self.assertEqual(facts.get('private_bathroom'), present)
+
+    def test_full_means_no_vacancy(self):
+        for text, state in (('FASILITAS KAMAR\nFull Size Bed 120x200 cm', 'unknown'), ('Kamar Full Furnished', 'unknown'),
+                            ('Kamar full AC', 'unknown'), ('Maaf, kamar penuh.', 'full'), ('Kamar sudah full', 'full'),
+                            ('Tersedia ruang jemur', 'unknown'), ('Bangunan baru tersedia 14 kamar', 'unknown'),
+                            ('Kamar kosong bisa diisi sendiri', 'unknown'), ('Tersedia 5 kamar kosong', 'available'),
+                            ('KAMAR ADA KOSONG SISA 2', 'available'), ('Ada satu Kamar Kost Kosong', 'available')):
+            with self.subTest(text):
+                self.assertEqual(bundle_from_row(row(text=text)).offer.availability.state, state)
+
+    def test_deposit_decimals_and_none(self):
+        for text, amount in (('Deposit: Rp1.5jt', 1_500_000), ('Deposit 1,25 juta', 1_250_000),
+                             ('Deposit (refundable) Rp 500.000', 500_000), ('Deposit: 0', 0),
+                             ('Deposit: (tidak ada)', 0),
+                             ('deposit/jaminan (1 x di awal kontrak) sebesar 100rb', 100_000)):
+            with self.subTest(text):
+                self.assertEqual(charge(bundle_from_row(row(text=text)), 'deposit').amount_idr, amount)
+        self.assertEqual(charge(bundle_from_row(row(text='Deposit (refundable) Rp 500.000')), 'deposit').refundable, 'refundable')
+
+    def test_longer_minimum_stay_in_the_text_wins(self):
+        box = 'Rp1.500.000 /bulan Minimum sewa 1 bulan'
+        for changes, months, status in (({'text': 'MIN KOS 3 BLN.'}, 3, 'observed'),
+                                        ({'text': 'Min. kos 3 bln.', 'box': box, 'minimum_months': 1}, 3, 'inferred'),
+                                        ({'text': 'AC.', 'box': box, 'minimum_months': 1}, 1, 'observed'),
+                                        ({'text': 'Diskon sewa min. 12 Bulan'}, None, 'unknown')):
+            with self.subTest(changes['text'], box='box' in changes):
+                found = bundle_from_row(row(**changes)).offer.minimum_commitment
+                self.assertEqual((found.months, found.status), (months, status))
+
     def test_guest_fee_is_not_rent(self):
         bundle = bundle_from_row(row(text='Tamu menginap +100 Ribu/hari. Bisa BERDUA +500 Ribu.'))
         self.assertEqual([c.amount_idr for c in bundle.offer.charges], [1_500_000])
@@ -110,6 +162,14 @@ class AppTests(unittest.TestCase):
     def test_pages_open_and_carry_no_simulation_label(self):
         for url in ('/', '/perubahan', '/perubahan?tempat=scbd', '/biaya?kamar=X01', '/bukti?kamar=X01', '/evaluasi', '/?cari=tidakada'):
             self.assertNotIn('Data simulasi', self.get(url))
+
+    def test_second_reader_result_shows_only_with_real_listings(self):
+        self.assertIn('data-testid="second-reader"', self.get('/evaluasi'))
+        from fastapi.testclient import TestClient
+
+        from kost_compass.web.app import create_app
+        demo = TestClient(create_app(offline=True))
+        self.assertNotIn('data-testid="second-reader"', demo.get('/evaluasi').text)
 
     def test_travel_counts_only_with_a_destination(self):
         plain = self.get('/?hari=20')

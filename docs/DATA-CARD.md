@@ -50,7 +50,7 @@ The published pilot sent only these texts to outside providers. A later run on r
 
 The sample is what the sites' South Jakarta pages showed that day. It is not representative. No site gave permission; publishing the reduced copy was the owner's decision. A kost name can include its owner's name.
 
-The redacted ad texts are also being sent to ScaleDown for a comparison with the rules. The run started on 26 December 2026, and no result is published. ScaleDown's retention period is not documented.
+The redacted ad texts were also sent to ScaleDown on 26 and 27 December 2026. The answers were used to find errors in the rules; see the [report](experiments/scaledown-real-ads.md). ScaleDown's retention period is not documented.
 
 The [earlier experiment](EXPERIMENT.md) used source-derived records that stayed local and are not published; `research/sources/` holds source status only. Source policies in `ingest/policy.py` mark all seven triaged websites as awaiting a recheck and grant no action. The collection for the live app was run outside this package and does not change those entries.
 

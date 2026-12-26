@@ -79,6 +79,8 @@ The only published accuracy results are from a pilot on 49 short Indonesian text
 
 30 of 188 ScaleDown attempts failed. The paired differences between rules and ScaleDown have 95% intervals that include zero, so this set does not separate them. Rules stay the default. Details, cost, failures and limits: [ScaleDown pilot report](docs/experiments/scaledown-pilot.md).
 
+ScaleDown also read the 198 real ads. Its disagreements exposed errors in the rules and led to corrected facts in 33 rooms. That run has no human labels, so it gives no accuracy figure: [second reader on real ads](docs/experiments/scaledown-real-ads.md).
+
 No accuracy result exists for real listings, renter preference or summary quality.
 
 ## Data

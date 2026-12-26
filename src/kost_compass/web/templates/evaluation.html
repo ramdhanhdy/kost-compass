@@ -8,6 +8,22 @@
   {% else %}<p>Belum ada data iklan asli yang dimuat atau dilabeli, jadi belum ada angka kinerja yang ditampilkan.</p>{% endif %}
 </div>
 
+{% if real %}
+<div class="split" data-testid="second-reader">
+  <section>
+  <h2>Pemeriksaan kedua dengan AI</h2>
+  <p>ScaleDown, layanan AI pembaca teks, membaca 198 iklan yang sama pada 26–27 Desember 2026. Jawabannya dipakai untuk mencari bagian yang salah dibaca aplikasi. Nilai baru hanya masuk kalau ada kutipan dari iklannya.</p>
+  <p class="muted">Ini bukan ukuran ketepatan: perbaikan dibuat dari iklan yang sama.</p>
+  </section>
+  <dl class="lines">
+    <div><dt>Kamar yang datanya diperbaiki</dt><dd class="n">33</dd></div>
+    <div><dt>Kamar dengan info listrik</dt><dd class="n">81 → 90</dd></div>
+    <div><dt>Kamar dengan info kamar mandi</dt><dd class="n">96 → 104</dd></div>
+    <div><dt>Kamar yang keliru ditandai penuh</dt><dd class="n">3 → 0</dd></div>
+  </dl>
+</div>
+{% endif %}
+
 <div class="split">
   <section>
     <h2>Yang akan diukur</h2>
@@ -21,7 +37,7 @@
           'Waktu putar ulang (replay)',
           'Latensi layanan langsung',
           'Pilihan penyewa'] %}
-        <tr><th scope="row">{{ name }}</th><td>Belum tersedia</td></tr>
+        <tr><th scope="row">{{ name }}</th><td>{{ {'Biaya per iklan': 'US$0,001', 'Latensi layanan langsung': '23–25 detik'}.get(name, 'Belum tersedia') if real else 'Belum tersedia' }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

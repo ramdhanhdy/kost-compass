@@ -16,7 +16,7 @@
 
 1. **A repeatable source.** Renter-supplied, licensed or otherwise cleared records, so prices can be refreshed.
 2. **Human labels.** A separate development pool and a frozen held-out set.
-3. **Measured comparison** on real text: rules, ScaleDown, Jev and a general model; blinded summary checks. A run of rules and ScaleDown on the collected ads has started; scoring it needs the labels in item 2.
+3. **Measured comparison** on real text: rules, ScaleDown, Jev and a general model; blinded summary checks. ScaleDown has read the collected ads and its answers were used to [correct the rules](experiments/scaledown-real-ads.md); scoring needs the labels in item 2, on ads the rules were not corrected on.
 4. **Connector** for one source with a documented basis. None exists today.
 5. **Routes and matching.** Verified travel times, and matching measured on labeled pairs.
 6. **Case study** with real denominators, uncertainty and failures.

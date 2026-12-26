@@ -53,8 +53,10 @@ class _Span:
 
 
 _FACILITIES = (
-    ('private_bathroom', True, r'(?:kamar|k\.?)\s*mandi\s*(?:di\s*)?dalam(?!\s*\n?\s*tidak)|\bkm\.?\s*dalam'),
-    ('private_bathroom', False, r'kamar\s*mandi\s*(?:di\s*)?(?:luar|bersama|sharing)|\bkm\.?\s*luar'),
+    ('private_bathroom', True, r'\b(?:kamar|kmr|km|k)\.?\s*mandi\s*(?:di\s*)?dalam\b(?!\s*tidak\b|\s*(?:atau|/)\s*(?:di\s*)?luar)'
+                               r'|\bkm\.?\s*dalam\b|\bprivate\s+bathroom\b|\bkamar\s*mandi\s*terhubung\b'),
+    ('private_bathroom', False, r'\b(?:kamar|kmr|km|k)\.?\s*mandi\s*(?:dan\s*dapur\s*)?(?:(?:di\s*)?(?:luar|bersama|sharing)\b|(?:di\s*)?sebelahnya\s*\(luar\)'
+                                r'|dalam\s*tidak\b)|\bkm\.?\s*luar\b'),
     ('air_conditioning', True, r'(?<![\w-])(?:full\s*)?AC(?![\w-])(?!\s*\n\s*Tidak)'),
     ('internet', True, r'\bwi-?fi\b(?!\s*\n\s*tidak)'),
     ('parking_motorcycle', True, r'\bparkir(?:an)?\s*motor\b|\bgarasi\s*motor\b'),
@@ -62,18 +64,29 @@ _FACILITIES = (
     ('kitchen', True, r'\bdapur\b'),
     ('access_24h', True, r'\b(?:akses|bebas)\s*24\s*jam\b'),
 )
+# One line of a form that several sites use. Text after "termasuk" can take it back, or show it was never filled in.
+_BOTH_IN = r'listrik\s*(?:dan|&)\s*air\s*:\s*\[?(?:sudah\s*)?termasuk\b(?![^\n]*(?:tidak|tdk|namun|tapi))'
 _ELECTRICITY_OUT = re.compile(
     r'(?:tidak|belum|tdk|blm)\s*(?:termasuk|include)\s*(?:biaya\s*)?listrik|(?:listrik|token)[^\n.]{0,25}?'
-    r'(?:sendiri|token|bayar|ditanggung|belum termasuk|tidak termasuk|terpisah)|token\s*listrik|\(token\)', re.I)
+    r'(?:sendiri|token|bayar|ditanggung|belum termasuk|tidak termasuk|terpisah)|token\s*listrik|\(token\)'
+    r'|\btoken\s*masing-masing|\belectricity\s+(?:is\s+)?not\s+included', re.I)
 _ELECTRICITY_IN = re.compile(
     r'(?<!tidak )(?<!belum )(?:sudah\s*)?(?:termasuk|include[ds]?|free|gratis)\s*(?:[\w/]+\s*[,&+]\s*){0,4}(?:dan\s*)?listrik\b'
-    r'|listrik(?!\s*untuk)[^\n.]{0,12}?(?<!tidak )(?<!belum )(?:sudah termasuk|gratis|free)', re.I)
+    r'|listrik(?!\s*untuk)[^\n.]{0,12}?(?<!tidak )(?<!belum )(?:sudah termasuk|gratis|free)'
+    r'|\belectricity\s+(?:is\s+)?included|' + _BOTH_IN, re.I)
 _WATER_IN = re.compile(
-    r'(?<!tidak )(?<!belum )(?:termasuk|include[ds]?|free|gratis)\s*(?:[\w/]+\s*[,&+]\s*){0,4}(?:dan\s*)?air\b(?!\s*panas)', re.I)
+    r'(?<!tidak )(?<!belum )(?:termasuk|include[ds]?|free|gratis)\s*(?:[\w/]+\s*[,&+]\s*){0,4}(?:dan\s*)?air\b(?!\s*panas)|' + _BOTH_IN, re.I)
 _DEPOSIT = re.compile(
-    r'deposit(?:\s*(?:sebesar|senilai|:))?\s*(?:rp\.?\s*)?(?P<n>\d(?:[\d.,]*\d)?)(?:\s*(?P<u>(?:juta|jt|ribu|rb|k)(?![a-z])|%))?', re.I)
+    r'deposit(?:/jaminan)?(?:\s*\([^)\n]{1,40}\))?(?:\s*(?:sebesar|senilai|:))?\s*(?:rp\.?\s*)?(?P<n>\d(?:[\d.,]*\d)?)(?:\s*(?P<u>(?:juta|jt|ribu|rb|k)(?![a-z])|%))?', re.I)
 _DEPOSIT_RENT = re.compile(r'deposit\s*(?:sebesar\s*)?(?:1\s*bulan|biaya\s*sewa\s*bulanan)', re.I)
-_FULL = re.compile(r'\bkamar\s*(?:full|penuh)\b', re.I)
+_DEPOSIT_NONE = re.compile(r'deposit\s*:?\s*(?:0(?![\d.,])|\(?tidak ada\)?)|\btanpa\s+deposit\b', re.I)
+_REFUNDABLE = re.compile(r'deposit\s*\(refundable\)', re.I)
+_MINIMUM = re.compile(r'(?<!diskon sewa )\bmin(?:imal|imum|\.)?\s*(?:kost?|sewa)?\s*(?P<n>\d{1,2})\s*(?:bulan|bln)\b', re.I)
+# "Full" also describes beds and furniture, so it must end the phrase.
+_FULL = re.compile(r'\bkamar[ \t]*(?:sudah[ \t]+|sedang[ \t]+)?(?:penuh|full(?=[ \t]*(?:[.,!)\n]|$)))', re.I)
+_VACANT = re.compile(
+    r'\b(?:ada|tersedia|sisa)[ \t]+(?:(?:\d+|satu|dua|tiga|empat|lima)[ \t]+)?kamar[ \t]+(?:kost?[ \t]+)?kosong\b'
+    r'|\bkamar[ \t]+ada[ \t]+(?:\d+[ \t]+)?kosong\b|\bhanya[ \t]+sisa[ \t]+\d+', re.I)
 
 
 def distances(row: Mapping[str, Any]) -> dict[str, float]:
@@ -99,7 +112,10 @@ def _amount(number: str, unit: str | None) -> int | None:
     unit = (unit or '').lower()
     try:
         if unit in ('juta', 'jt'):
-            return round(float(number.strip('.,').replace('.', '').replace(',', '.')) * 1_000_000)
+            number = number.strip('.,')
+            if not re.fullmatch(r'\d{1,3}\.\d{1,2}', number):  # "1.5jt" uses the dot as a decimal mark
+                number = number.replace('.', '').replace(',', '.')
+            return round(float(number) * 1_000_000)
         value = int(re.sub(r'\D', '', number))
     except ValueError:
         return None
@@ -175,6 +191,11 @@ class _Builder:
     def deposit(self, price: int | None) -> dict | None:
         terms = {'cadence': 'one_time', 'due_at': 'signing', 'refundable': 'unknown'}
         monthly = price if self.row['price_period'] == 'month' else None
+        if none := self.body(_DEPOSIT_NONE):
+            return self.charge('deposit', amount_idr=0, status='observed', **terms,
+                               claim_ids=[self.claim(ClaimField.DEPOSIT, none, 0, Unit.IDR)])
+        if self.body(_REFUNDABLE):
+            terms['refundable'] = 'refundable'
         found, amount, status = self.body(_DEPOSIT), None, 'observed'
         if found and found['u'] == '%':
             percent = int(re.sub(r'\D', '', found['n']) or 0)
@@ -235,10 +256,19 @@ class _Builder:
             if match:
                 commitment = {'months': row['minimum_months'], 'status': 'observed', 'claim_ids': [
                     self.claim(ClaimField.MINIMUM_COMMITMENT, match, row['minimum_months'], Unit.MONTHS)]}
-        full = self.body(_FULL)
-        availability = {'state': 'full', 'status': 'observed', 'claim_ids': [
-            self.claim(ClaimField.AVAILABILITY, full, 'full', Unit.LABEL)]} if full else {
-            'state': 'unknown', 'status': 'unknown'}
+        # A form's default minimum is often shorter than the one the owner wrote. Keep the longer, citing both.
+        written = self.body(_MINIMUM) if not commitment.get('claim_ids') else _MINIMUM.search(self.text, len(self.head))
+        if written and int(written['n']) > (commitment['months'] or 0):
+            months, ids = int(written['n']), list(commitment.get('claim_ids', ()))
+            status = 'inferred' if ids else 'observed'
+            commitment = {'months': months, 'status': status, 'claim_ids': [
+                *ids, self.claim(ClaimField.MINIMUM_COMMITMENT, written, months, Unit.MONTHS, status)]}
+        availability = {'state': 'unknown', 'status': 'unknown'}
+        for state, pattern in (('full', _FULL), ('available', _VACANT)):
+            if match := self.body(pattern):
+                availability = {'state': state, 'status': 'observed', 'claim_ids': [
+                    self.claim(ClaimField.AVAILABILITY, match, state, Unit.LABEL)]}
+                break
         place = f'loc-{self.id}' if row['lat'] is not None else None
         return OfferBundle.from_dict({
             'contract_version': CONTRACT_VERSION, 'data_kind': 'real',
