@@ -1,12 +1,12 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `7dba392`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `4c49f2f`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
-| M2 App | in progress | L10 running  |
+| M2 App | done | L10 done 4c49f2f |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
 | M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
 | M5 Synthetic analysis | done | L11 done ad3bfd2 |
@@ -26,6 +26,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `7d
 - L11: 309 tests passed, including 37 evaluation cases. Replay uses 12 invented offers, not measured model performance.
 - L09: all 314 tests passed after fixing a four-day assertion that used the twenty-day threshold. Live loopback startup awaits acceptance.
 - L10 first pass: 339 tests passed. Desktop and mobile screenshots inspected; commit held for startup credential handling.
+- L10 repair: 356 tests ran, 1 skipped, no failures. Chrome exercised 360 and 1440 px, override/reset and unknown evidence. Import and review default off; no token printed.
 
 ## Blockers
 
@@ -42,7 +43,8 @@ Release B and real collection deferred under the run brief.
 - Authorized L01 clarification in docs/CONTRACTS.md: setup fees apply once at signing, not monthly. Shared assumptions respect observed bounds, cannot invent promotions and flag ambiguity only for unresolved matches. One over-limit leg proves failure; otherwise a missing leg remains unknown.
 - Count false affordability across every claimed fit. Regret needs complete verification and a single choice. Failed outputs count as wrong. Early ablations expose unknowns alongside known sums. Sensitivity uses endpoints rather than invented distributions.
 - Removed unused Beautiful Soup and require setuptools 77 for SPDX licensing. Rank stdout and help stay fixed; top-level usage now lists all commands.
+- Page URLs carry assumptions for reproducible reset. Import and review are loopback opt-in APIs, not screens. Missing coordinates use a table; no external map.
 
 ## Next
 
-Recheck L10 startup privacy repair and gate L14. Start L12 and L13 together after both resolve.
+Inspect the L14 report, gate its offline tests and dispatch L12 and L13 together.
