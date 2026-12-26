@@ -1,12 +1,12 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `87606ef`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `22a28b5`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
-| M2 App | in progress | L10 running 4c49f2f, bce53eb, dee260b |
+| M2 App | done | L10 done 4c49f2f, bce53eb, dee260b, 22a28b5 |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
 | M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
 | M5 Synthetic analysis | done | L11 done ad3bfd2 |
@@ -30,6 +30,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `87
 - Amendment 2: 357 tests, one unpublished-pilot skip. Browser checks and ten refreshed screenshots cover one header label.
 - Design: 359 tests, one pilot skip. L10 Chrome audit covered 29 states at four widths in both themes; three exports were byte-identical. Eleven screenshots inspected.
 - Independent design review: 31 browser/web tests passed. One ambiguous chart and four smaller presentation or touch-target issues sent for repair.
+- Design repair: 361 tests, one pilot skip. Both chart ends labeled, 44 px citation targets tested, electricity grouping, mobile dates and facility labels corrected.
 
 ## Blockers
 
@@ -53,4 +54,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Check five design repairs and refreshed captures. Gate L14 when it returns; then dispatch L12 and L13.
+Gate L14 when the live pilot returns. Start L12 and L13 together using the reviewed screenshots.
