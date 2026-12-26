@@ -1,13 +1,13 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `5718e22`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `f472ebc`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
 | M2 App | in progress | L10 running 4c49f2f, bce53eb, dee260b, 22a28b5 |
-| M3 Evidence | in progress | L03 done 7d89309; L05 done bc55864, 7c5be9a; L06 running 4cf498b; L07 done 030bce3, d52545b |
+| M3 Evidence | done | L03 done 7d89309; L05 done bc55864, 7c5be9a; L06 done 4cf498b, f472ebc; L07 done 030bce3, d52545b |
 | M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running a191ed7 |
 | M5 Synthetic analysis | done | L11 done ad3bfd2, 5718e22 |
 | M6 Local release | in progress | L09 done 77fa630; L12 running fde1581; L13 done 83b37ae |
