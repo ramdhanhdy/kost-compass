@@ -96,9 +96,15 @@ Read it with `read_scenario(path)`. `examples/demo/office20.json` is a complete 
 An `Assumption` sets one value for this renter:
 
 - With an `offer_id` it replaces the value for that offer, whatever was observed.
-- With `offer_id` null it fills only values that are unresolved. An offer-specific assumption wins.
-- For `charge.*`, `key` is a charge ID or a category. A charge ID wins. A category that matches several charges is an error with code `ambiguous_assumption`.
-- An amount for a category with no charge creates a monthly charge due `during_month`. Rent is due at `signing`. A deposit is a one-time charge due at `signing` with unknown refundability.
+- With `offer_id` null it is shared: it fills only values that are unresolved. An offer-specific assumption wins.
+- A shared `charge.amount_idr` must lie within the charge's known minimum and maximum, limits included. Outside them it is not applied and the cost stays unresolved, so a shared guess cannot undercut an observed minimum. An offer-specific amount may replace the bounds.
+- For `charge.*`, `key` is a charge ID or a category. A charge ID wins. An offer-specific category that matches several charges is always an error with code `ambiguous_assumption`. A shared category that matches several is that error only when at least one of them is unresolved, before any assumption is applied, for the field being set; otherwise it has nothing to fill and is ignored.
+- A category with no charge record that is required or given an amount gets one charge, unknown until an amount is set. Its timing depends on the category:
+  - `rent`: monthly, first due at `signing`.
+  - `deposit`: one-time, due at `signing`, with unknown refundability.
+  - `setup_fee`: one-time, due at `signing`, not refundable. It counts in signing cash and once in the total for the stay, never in the recurring cost.
+  - `promo_rent`: only an offer-specific amount creates it, as monthly rent first due at `signing` with unknown eligibility and length. A shared amount, or listing it in `required_charges`, never creates a promotion. A shared amount can still fill an unresolved price of a promotion the offer has.
+  - Every other category: monthly, due `during_month`.
 - When no route matches, assumptions for all four `route.*` fields together form one with quality `user_estimate`. Fewer than four leave the commute unknown.
 - Assumptions about offers that are not being compared are ignored.
 
@@ -176,7 +182,7 @@ Rent billed per interval is divided exactly. Gates and sorting use the exact val
 | `commitment` | `max_commitment_months` is set, or a known term exceeds the stay | The term is the longer of minimum commitment and billing interval. If it exceeds the stay and no maximum was set, the outcome is `unknown` with `commitment_beyond_stay`: the renter must accept it. |
 | `facility` | listed in `must_have` | `present: false` fails, null is unknown |
 | `freshness` | `max_evidence_age_days` is set | Age of the current observation at `as_of`. A future observation is unknown. |
-| `commute_time` | `max_roundtrip_minutes` is set | Applies on any schedule with an office day. With no office days it passes without a route. A missing leg is unknown. |
+| `commute_time` | `max_roundtrip_minutes` is set | Applies on any schedule with an office day. With no office days it passes without a route. If one leg is missing and the known leg alone is above the limit, it fails, because the missing leg cannot be negative. Otherwise a missing leg is unknown. |
 | `availability` | `require_advertised_available` is true | Advertised `full` fails |
 
 The route is the one matching the scenario's destination and mode. If several match, the latest `retrieved_at` wins, then the lowest `route_id`. If none matches, travel cost is unknown unless the month has no office days. A `travel_pass` replaces the per-trip cost of the legs it covers. It is still owed in a month with no office days when `payable_at_zero_days` is true. `straight_line_km` is labeled context only.
