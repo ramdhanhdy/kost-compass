@@ -1,61 +1,32 @@
-# Release A progress
+# Release A — accepted locally
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `9bedd0d`.
+`build/release-a` · base `0c73e57` · last commit before this progress update `60e0711`. Demo and pilot inputs are invented. No push or deployment.
 
-| Milestone | State | Lanes |
+| Milestone | State | Completed lanes |
 |---|---|---|
-| M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
-| M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
-| M2 App | done | L10 done 4c49f2f, bce53eb, dee260b, 22a28b5, ea15b62 |
-| M3 Evidence | done | L03 done 7d89309; L05 done bc55864, 7c5be9a; L06 done 4cf498b, f472ebc; L07 done 030bce3, d52545b |
-| M4 Synthetic pilot only | done | L08 done a238d79; L14 done a191ed7, 9bedd0d |
-| M5 Synthetic analysis | done | L11 done ad3bfd2, 5718e22 |
-| M6 Local release | recheck pending | L09 done 77fa630; L12 done fde1581, 377b6dc; L13 done 83b37ae |
+| M0 Baseline | Done | L01 contracts and golden fixtures, L02 legacy regression |
+| M1 Decision | Done | L04 ledger, gates and sensitivity; L09 CLI |
+| M2 App | Done | L10 five Indonesian screens, keyboard controls, export, 11 screenshots |
+| M3 Evidence | Done | L03 rules, L05 SQLite, L06 local import, L07 evidence and replay |
+| M4 Pilot | Authorized part done | L08 reversible matching, L14 live provider pilot |
+| M5 Analysis | Fixture scope done | L11 grouped evaluation and offline tables |
+| M6 Local release | Accepted | L09 packaging, L12 documentation, L13 review and recheck |
 
 ## Evidence
 
-- Baseline: 14 tests passed in 3.717 s (run folder `baseline/unittest.txt`); rank output saved.
-- L02: 53 tests passed; 8 paths owned (gate.py tests and paths). Rank and rank help matched saved Windows output.
-- L03: 83 tests passed; 13 paths owned (gate.py). The 30 parser tests use invented text only. Omitted findings remain unknown.
-- L01: gate.py paths passed (25 paths). 123/141 tests passed; all 18 errors were golden comparisons awaiting L04. Golden file matched byte for byte.
-- L05: 12 storage tests passed; 153 total, only 18 expected golden errors (gate.py and discovery). Purging database rows does not erase private files.
-- L06: 21 ingest tests passed; 174 total, only 18 golden errors. All 7 site policies await review; no network transport. Redaction is pattern-based, not a privacy guarantee.
-- L07: 22 new evidence/provider tests passed with local fakes. Gate: 212 tests, only 18 expected golden errors.
-- L08: 16 matching tests passed; gate still showed only 18 expected golden errors. No labeled pairs for precision or recall.
-- L04: all 309 tests passed including 22 golden cases (gate.py). No golden errors remain.
-- L11: 309 tests passed, including 37 evaluation cases. Replay uses 12 invented offers, not measured model performance.
-- L09: all 314 tests passed after fixing a four-day assertion that used the twenty-day threshold. Live loopback startup awaits acceptance.
-- L10 first pass: 339 tests passed. Desktop and mobile screenshots inspected; commit held for startup credential handling.
-- L10 repair: 356 tests ran, 1 skipped, no failures. Chrome exercised 360 and 1440 px, override/reset and unknown evidence. Import and review default off; no token printed.
-- Amendment 2: 357 tests, one unpublished-pilot skip. Browser checks and ten refreshed screenshots cover one header label.
-- Design: 359 tests, one pilot skip. L10 Chrome audit covered 29 states at four widths in both themes; three exports were byte-identical. Eleven screenshots inspected.
-- Independent design review: 31 browser/web tests passed. One ambiguous chart and four smaller presentation or touch-target issues sent for repair.
-- Design repair: 361 tests, one pilot skip. Both chart ends labeled, 44 px citation targets tested, electricity grouping, mobile dates and facility labels corrected.
-- L14: 361 tests passed, no skips. docs/experiments/scaledown-pilot.md: rent + period rules 46/49 vs ScaleDown 45/49; 30/188 ScaleDown attempts failed. USD 0.16527530 counted incl. reserves and trial; invoice unknown. Free Jev used no key.
-- L12: 185 paths owned, 361 tests passed. Tracked var/ exclusion works without a clone-local rule. Replay manifest loads 3 + 9 offers.
-- L13: 361 tests passed on 3.12, but 3.11 failed on Fraction formatting. Review found 2 major and 8 minor issues. Independent ledger check: 0 mismatches in 6,000 offers.
-- Review repairs: gate passed all 370 tests after provider, purge and report fixes. Historical replies remain frozen.
+- Windows: baseline 14 tests. Final Python 3.11.6 and 3.12.6: 370 passed each. `gate.py accept` passed 12/12 checks, including 22 golden tests, unchanged rank output, offline replay, demo health and private-file rules. Run folder: `outputs/accept.json`, `outputs/unittest311.txt`.
+- At 20 office days B costs Rp2,500,000/month; at four days A wins at Rp2,220,000. C's electricity limits are Rp360,000 and Rp552,000. Unknown stays null.
+- [Pilot](experiments/scaledown-pilot.md): ordinary rent and period correct on 46/49 for rules and 45/49 for ScaleDown. Paired interval includes zero. 30/188 ScaleDown attempts failed. Trial and reserves included: USD 0.1653 counted against USD 2, not an invoice. Keep rules as default.
+- Chrome: 360 and 1440 px, both themes, keyboard, override and reset. Five design findings repaired. Release recheck: 10 resolved, none open. See [walkthrough](WALKTHROUGH.md).
 
-## Blockers
+## Deviations and decisions
 
-No real corpus, live connectors or human evaluation. Pilot intervals include zero; no evidence to replace rules.
+- Contract 1.0: review commitments beyond the stay without a limit; keep missing objectives unranked. Normalize file line endings for portable hashes. Split fixture round trips evenly; A's electricity is an assumption. Setup fees count once; shared estimates respect evidence and cannot invent promotions. An over-limit leg proves failure.
+- Policy data ships separately from the historical registry. No automatic merges. Import rejects inconsistent rent evidence; direct comparison trusts normalized charges. Reviews record decisions without changing offers.
+- Amendment 1 restricted live requests to L14. The free Jev endpoint used no credential. Replay preserves historical cost fields. Only new calls use corrected billing handling.
+- Amendments 2–3: one header label, local fonts and two themes. Light accent text is darker for contrast. Slider changes replace browser history; use the undo link. URL assumptions reset without mutating evidence. Missing coordinates use a table. Import and review are opt-in loopback APIs.
+- Evaluation counts all claimed fits, treats failed outputs as wrong, and withholds regret without verification. Early ablations show known sums and gaps. Sensitivity uses endpoints, not invented probabilities. Packaging drops unused Beautiful Soup and uses setuptools 77+ for SPDX.
 
-## Deviations
+## Blockers and next step
 
-Release B and real collection deferred under the run brief.
-- Amendment 1 (26 Dec 2026): owner reports both credentials supplied. Only L14 may call ScaleDown and optionally Jev (TypeSafe), on the same invented pilot texts, with one combined USD 2.00 cap. Verify Jev endpoint ownership before use. No other lane may make outside calls. Credentials stay private.
-- Commitments beyond the stay require review without a commitment limit. Unranked keeps eligible rows with no objective value visible. File digests normalize CRLF for portability. A’s electricity is a scenario assumption, not observed. Invented round trips split evenly because leg data is absent.
-- Source triage lives in ingest/policy.py to avoid package data and preserve the historical registry. Import helpers remain outside frozen v1.0.
-- L07 accepts a caller-supplied ScaleDown transport because only L14 may verify provider documentation online.
-- Matching never merges automatically: uncalibrated thresholds and contradictory links require a reviewer.
-- Authorized L01 clarification in docs/CONTRACTS.md: setup fees apply once at signing, not monthly. Shared assumptions respect observed bounds, cannot invent promotions and flag ambiguity only for unresolved matches. One over-limit leg proves failure; otherwise a missing leg remains unknown.
-- Count false affordability across every claimed fit. Regret needs complete verification and a single choice. Failed outputs count as wrong. Early ablations expose unknowns alongside known sums. Sensitivity uses endpoints rather than invented distributions.
-- Removed unused Beautiful Soup and require setuptools 77 for SPDX licensing. Rank stdout and help stay fixed; top-level usage now lists all commands.
-- Page URLs carry assumptions for reproducible reset. Import and review are loopback opt-in APIs, not screens. Missing coordinates use a table; no external map.
-- Amendment 2: one Data simulasi label in each screen header, no repeated notices. Evaluasi keeps one pending message. Machine markers stay. Explain invented demo data once near the top of each document.
-- Amendment 3: match the portfolio with local licensed fonts, dark and light themes and a new decision-first layout. Keep endpoints and calculations unchanged.
-- Slider updates replace browser history; use the change-page undo link. Limits collapse beside the answer. Chart retains crossings and dashed known minima. Light accent text is darker for contrast.
-
-## Next
-
-Recheck the ten review findings only and run Python 3.11 verification, then clean acceptance.
+No Release A blocker. Real data, site permissions, live connectors, human labels, real routes and Release B remain pending. No real-world accuracy claim. See [limitations](LIMITATIONS.md). Next: independently annotate the 12 stored summary packets for unsupported amounts and missing conflicts, without new calls. Reproduce locally with `kost-compass demo --offline` after the [editable install](../README.md).
