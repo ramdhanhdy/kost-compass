@@ -148,7 +148,7 @@ def reason(assessment: Assessment) -> str:
 
 
 def _percent(part: float, whole: float) -> str:
-    return f'{100 * part / whole:.2f}%'
+    return f'{float(100 * part / whole):.2f}%'  # Python 3.11 cannot format a Fraction
 
 
 def _meter(item: Assessment, scale: int, budget: int | None) -> dict:

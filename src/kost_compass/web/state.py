@@ -5,6 +5,7 @@ Changes live in the URL. They build a new ``Scenario``; stored offers are never 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -31,6 +32,8 @@ _LIMITS = {
 _REQUIRED = {'bulan': 'stay_months', 'hari': 'office_days_per_month'}
 _CHOICES = {'moda': 'mode', 'tujuan': 'objective'}
 OVERRIDE = 'u.'  # u.<charge category>.<offer id> = rupiah per month
+# Plain digits, or dots that separate whole thousands. ``1.5`` is refused, never read as 15.
+_NUMBER = re.compile(r'[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+')
 SCENARIO_KEYS = (*_LIMITS, *_REQUIRED, *_CHOICES, 'wajib', 'tersedia')
 
 
@@ -89,8 +92,9 @@ def load_state(offline: bool, store: Store | None = None) -> AppState:
 
 
 def _whole(key: str, text: str) -> int:
-    digits = text.strip().replace('.', '').removeprefix('Rp').strip()
-    if not (digits.isascii() and digits.isdigit() and len(digits) <= 12):
+    number = text.strip().removeprefix('Rp').strip()
+    digits = number.replace('.', '')
+    if not (_NUMBER.fullmatch(number) and len(digits) <= 12):
         raise ContractError([FieldError(key, 'invalid_number', 'must be a whole number')])
     return int(digits)
 

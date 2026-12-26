@@ -257,6 +257,17 @@ class ScreenTests(unittest.TestCase):
         self.assertIn('anggaran', response.text)
         self.assertEqual(self.client.get('/ekspor.json?hari=99').status_code, 422)
 
+    def test_dots_are_read_only_as_thousands_groups(self):
+        for key in ('anggaran', 'u.electricity.C', 'bulan'):
+            for text in ('1.5', '150.5', '1.2', '1500.000', '150.000.', '0.150'):
+                with self.subTest(key=key, text=text):
+                    response = self.client.get('/ekspor.json?' + urlencode({key: text}))
+                    self.assertEqual(response.status_code, 422, response.text)
+        for text in ('150.000', 'Rp150.000', '150000'):
+            with self.subTest(text=text):
+                changed = self.export(**{'u.electricity.C': text})
+                self.assertEqual(changed['eligible'][0]['recurring_idr'], 2490000)
+
     def test_unknown_room_is_not_found(self):
         self.assertEqual(self.client.get('/biaya?kamar=Z').status_code, 404)
 
