@@ -87,7 +87,7 @@ def shareable(row: Mapping[str, Any]) -> dict[str, Any]:
     phrases = sorted({(c.evidence_ref.start, c.raw_value) for c in bundle.claims if c.evidence_ref.start > head})
     lines = list(dict.fromkeys(re.sub(r'\s+', ' ', text).strip() for _, text in phrases))
     return {**row, 'text': '\n'.join(lines), 'excerpts': True, 'lat': None, 'lon': None, 'precision': 'unknown',
-            'km': distances(row), 'observed_at': row['observed_at'][:10] + 'T00:00:00+00:00'}
+            'km': distances(row)}
 
 
 def _amount(number: str, unit: str | None) -> int | None:
