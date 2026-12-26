@@ -12,7 +12,17 @@ dist/
 data/raw/
 data/private/
 artifacts/
+# Local inputs, private results, captures, logs and provider outputs
+var/
+captures/
+logs/
+*.har
 *.log
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
 # Full third-party audits may contain protected text; publish only summaries.
 research/sources/*
 !research/sources/source-registry.json

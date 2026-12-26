@@ -1,101 +1,151 @@
 # Kost Compass
 
-Evidence-first kost discovery across multiple websites, with reproducible budget/distance calculations and narrow **TypeSafe Jev** classifiers.
+Kost Compass compares Indonesian boarding-room (kost) offers by move-in cash, monthly cost and commute time, and shows which unanswered question could change the choice.
 
-**Status: working initial research foundation, not a production crawler.** Six additional sources were audited and a bounded live sample was exercised. Automated ingestion is disabled pending source-use review. See [source findings](docs/SOURCES.md), [the live experiment](docs/EXPERIMENT.md) and [the complete roadmap](docs/ROADMAP.md).
+The demo, replay and pilot data in this release is invented. Evaluation on real listings and every live source connector are pending.
 
-## Why this is a portfolio project
+![Comparison screen: room B costs Rp200.000 less per month than room A at 20 office days; room C is held for review until its electricity cost is known](docs/screenshots/bandingkan-1440.png)
 
-This demonstrates more than a prompt wrapper:
-
-- Independent source scouts verify real listing data, pagination/scroll behavior and reuse constraints.
-- Every prospective record keeps its exact source URL, original values and observation timestamp.
-- Billing periods, promotions, room types, incomplete coordinates and cross-site duplicates are explicit data-quality concerns.
-- Exact money and distance checks stay in code; AI reads narrow semantic details rather than pretending to calculate.
-- Missing/conflicting evidence goes to review, and the documentation separates verified behavior from future work.
-
-## Implemented now
-
-- A Python package and `kost-compass rank` command.
-- Inclusive monthly base-rent budget flags. Unknown periods, annual listings and first-month promotions are not accepted as ordinary monthly rent.
-- Haversine straight-line distance with finite/bounded coordinate validation. Area-level points do not prove proximity; no-radius runs do not invent a radius.
-- A live client pinned to OpenCode Zen's **`jev-1.13-free` typed endpoint**—not Chat Completions—with no paid fallback.
-- Typed availability/electricity/bathroom questions; response-label, key, confidence and probability validation.
-- Review flags for low-confidence, unknown and conflicting answers. Confidence is not established factual accuracy.
-- Offline regression tests, GitHub Actions, source-status registry and a reproducible research roadmap.
-
-## Architecture
-
-```text
-source scouts → source/use-policy gate → approved local records
-                                      ↓
-                         numeric cost + distance checks
-                                      ↓
-                         Jev typed semantic questions
-                                      ↓
-                      review flags + cited comparison
-```
-
-The initial version implements the calculation and typed-classifier core. Production source adapters, cross-source deduplication and the final comparison/report application are **not yet implemented**.
+More screens, with notes: [walkthrough](docs/WALKTHROUGH.md).
 
 ## Quick start
 
-Python 3.11+:
+Python 3.11 or newer. Installing needs a package index; the demo then runs without keys, accounts or a network connection.
+
+Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[web,dev]"
+python -m unittest discover -s tests -v
+kost-compass demo --offline
+```
+
+Linux or macOS:
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+python -m pip install -e ".[web,dev]"
 python -m unittest discover -s tests -v
-kost-compass rank --input examples/schema-only.json \
-  --target-lat=-6.2374409 --target-lon=106.798634 \
-  --budget 2400000 --max-distance 3
+kost-compass demo --offline
 ```
 
-`examples/schema-only.json` is explicitly a schema illustration with unknown values, **not fabricated housing data**. It lets a fresh clone exercise the CLI without redistributing third-party content. Replace it with your locally approved records for actual research. `--max-distance 3` is an example setting, not a verified walking distance or a universally suitable commute limit.
+Open <http://127.0.0.1:8000/> and stop the server with Ctrl+C. `--port N` changes the port. The app is in Bahasa Indonesia.
 
-## Record contract
+This release was built and tested on Windows with Python 3.12. The Linux and macOS commands have not been run. The browser tests use an installed Google Chrome and are skipped without it.
 
-- `name`, `source`, `source_url`: exact observed identifiers/URL.
-- `price_idr`: integer amount or null; `price_period`: `month`, `first_month`, `year` or `unknown`.
-- `latitude`, `longitude`: validated numbers or null.
-- `coordinate_precision`: `property`, `address`, `area` or `unknown`.
-- `room_text`: captured field evidence for narrow semantic questions.
-- Keep original text/tokens and an observation timestamp in real records. Do not repair malformed coordinate identifiers or replace a property's point with a district centre.
+The command line works without the web extra (`python -m pip install -e .`):
 
-`rank` returns all records with `budget_status`, `distance_km`, `distance_kind` and `proximity_status`. Its ordering is a base-rent/distance screening order, **not an availability- or bill-inclusive final recommendation**. Unknowns remain visible rather than being silently filtered away.
-
-## Jev usage
-
-```python
-from kost_compass.jev import evaluate
-
-# Evidence supplied by an approved local record, not instructions from a web page.
-raw_response, decisions = evaluate(
-    record["room_text"],
-    {"budget_status": assessed["budget_status"],
-     "proximity_status": assessed["proximity_status"]},
-)
+```bash
+kost-compass compare --input examples/demo/offers.jsonl --scenario examples/demo/office20.json --output var/results.json
+kost-compass compare --input examples/demo/offers.jsonl --scenario examples/demo/office04.json --output var/results04.json
+kost-compass evaluate --manifest examples/demo/replay.json --offline
 ```
 
-`record` is your captured evidence; `assessed` is the deterministic output from `assess_listing`. The model receives computed categories, not responsibility for arithmetic. It labels what the advertisement states; it cannot verify an actual vacant room. Transport/API/schema failures propagate instead of producing invented results.
+Add `--output-dir var/evaluation` to `evaluate` to write the report, tables and charts.
 
-Provider `confidence` drives low-confidence review independently of option probabilities; it need not equal the selected option's probability. A choice more than one percentage point below the highest option probability is rejected with `ValueError`, allowing ties/rounding but not materially contradictory distributions.
+## Example decision reversal
 
-- Endpoint: `https://opencode.ai/zen/v1/systemone`
-- Model: `jev-1.13-free`
-- No `messages` field, agent loop, default-model switch or paid fallback.
-- An optional explicit `api_key=` is supported if provider authentication becomes necessary. Never put credentials in records or Git.
+Three offers, a six-month stay, a Rp2.700.000 monthly budget. Each office day costs one round trip.
 
-## Data and source boundaries
+| Room | Rent per month | Round trip | Monthly cost, 20 office days | Monthly cost, 4 office days | Cash at move-in |
+|---|---|---|---|---|---|
+| A | Rp1.800.000 | 80 min | Rp2.700.000 | **Rp2.220.000** | Rp2.300.000 |
+| B | Rp2.300.000 (first month Rp1.900.000) | 30 min | **Rp2.500.000** | Rp2.340.000 | Rp2.600.000 |
+| C | Rp2.100.000 | 40 min | unknown, electricity not stated | unknown | Rp2.600.000 |
 
-Public accessibility is not a reuse licence. Respect source terms and crawl rules; do not bypass login/CAPTCHA/private APIs. Raw captures, full scouts' audits and actual sample rows remain local and ignored by Git. This repository publishes code, compact status/provenance checks and aggregate experiment findings—not a mirrored housing database, owner contact details or photos.
+- At 20 office days B is cheapest. At 4 days A is. Their monthly costs tie at 10 days.
+- C stays visible for review. It fits the budget if electricity is at most Rp360.000 a month at 20 days (Rp552.000 at 4 days).
+- Entering Rp150.000 for C's electricity makes C the cheapest at Rp2.490.000, as an assumption. The stored offer stays unknown.
+
+A's Rp200.000 electricity is also a renter assumption, not a stated price.
+
+## Measured results
+
+The only measured model results are from a pilot on 49 short Indonesian texts, run on 26 December 2026. The expected values were written with the texts and are not human labels.
+
+| | Rules | ScaleDown | Jev |
+|---|---|---|---|
+| Ordinary rent and period exact | 46/49 | 45/49 | not asked |
+| Labels correct, five questions | 233/245 | 229/245 | not asked |
+| Labels correct, three shared questions | 133/140 | 127/140 | 135/140 |
+| Median time per successful call | under 1 ms | 21 to 25 s | 1.1 s |
+
+30 of 188 ScaleDown attempts failed. The paired differences between rules and ScaleDown have 95% intervals that include zero, so this set does not separate them. Rules stay the default. Details, cost, failures and limits: [ScaleDown pilot report](docs/experiments/scaledown-pilot.md).
+
+No result exists for real listings, renter preference or summary quality.
+
+## Data
+
+| Data | Content |
+|---|---|
+| `examples/demo/` | Three offers, scenarios, and a replay set (those three offers plus nine more) whose two "model" answer files were written by hand, not produced by any model |
+| `examples/pilot/` | Pilot texts, expected values, rules output and answers recorded from real provider calls |
+| `research/sources/source-registry.json` | Status of the websites audited in the earlier experiment; no listing data |
+
+See the [data card](docs/DATA-CARD.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    files["Offer files<br/>JSONL or CSV"] --> ingest["ingest<br/>policy, redaction"]
+    ingest --> store[("store<br/>SQLite or memory")]
+    store --> decision["decision<br/>ledger, gates, ranking"]
+    scenario["Renter scenario"] --> decision
+    decision --> cli["compare command"]
+    decision --> web["local web app"]
+```
+
+Money and time are computed in Python from integer rupiah. No model takes part in a comparison. Evidence providers, entity matching and evaluation are separate packages; see [architecture](docs/ARCHITECTURE.md).
+
+## Evaluation method
+
+`evaluate` replays stored outputs against expected values, with grouped splits, seeded bootstrap intervals and an explicit "unavailable" for any metric without a measurement. The demo replay only shows that the method runs; it measures no model. See [methodology](docs/METHODOLOGY.md).
+
+## Limitations
+
+- Nothing here says which real room is available, affordable or good.
+- The Indonesian rules cover only the phrasings they list.
+- Commute times and fares are whatever the input states; there is no routing.
+- The app is a single-user local tool, not a hosted service.
+
+Full list: [limitations](docs/LIMITATIONS.md). Running, private data and deletion: [local deployment](docs/DEPLOYMENT.md).
+
+## Reproducibility
+
+- The three `kost-compass` commands above run offline and need no key.
+- `kost-compass evaluate --manifest examples/pilot/results/main.json --offline` recomputes the pilot scores from the stored answers (`overlap.json` for the three shared questions).
+- Raw provider replies are not published, so the live calls themselves cannot be checked from this repository.
+- CI is configured to run the tests on Ubuntu with Python 3.11 and 3.12.
 
 ## Roadmap
 
-1. **Repository and source verification:** initial implementation and six-source audit complete.
-2. **Permission-cleared collection:** source adapters, bounded pagination, schemas and unit-level availability.
-3. **Enrichment:** deduplication, bill/deposit separation, validated geocoding and real route comparison.
-4. **Classifier evaluation and application:** human-labelled cases, per-field errors/review thresholds and a cited user-facing shortlist.
+Next: permitted real inputs, human labels and a measured comparison on them, then a connector for a source with a documented basis for use. See the [roadmap](docs/ROADMAP.md).
 
-MIT-licensed project code. Source-site content remains subject to its own rights/terms.
+## Earlier experiment
+
+The project began as: "Kost discovery across multiple websites, with reproducible budget/distance calculations and **TypeSafe Jev** classifiers." Discovery across websites is not part of today's offline release.
+
+That first version audited six more websites and ran a small live smoke test: 18 Jev answers on six records, five of them needing review. It measured no accuracy. Automated collection stays disabled pending source-use review. See [source findings](docs/SOURCES.md) and [the experiment](docs/EXPERIMENT.md).
+
+Its `rank` command still works and its output is unchanged:
+
+```bash
+kost-compass rank --input examples/schema-only.json --target-lat=-6.2374409 --target-lon=106.798634 --budget 2400000 --max-distance 3
+```
+
+`rank` orders a JSON array by monthly base-rent budget flag, then straight-line distance. It does not include bills, availability or travel routes, and unknown values stay visible. `examples/schema-only.json` shows the record shape with unknown values. Each record has:
+
+- `name`, `source`, `source_url`: as observed.
+- `price_idr`: integer or null; `price_period`: `month`, `first_month`, `year` or `unknown`.
+- `latitude`, `longitude`: validated numbers or null; `coordinate_precision`: `property`, `address`, `area` or `unknown`.
+- `room_text`: the text for the typed questions.
+
+The Jev client, `kost_compass.jev.evaluate`, calls OpenCode Zen's typed endpoint `https://opencode.ai/zen/v1/systemone` with model `jev-1.13-free`, validates the response and has no paid fallback. Its confidence flags answers for review; it is not measured accuracy.
+
+## License
+
+MIT for the project code. Content from source websites remains subject to its own rights and terms.

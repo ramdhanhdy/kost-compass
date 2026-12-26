@@ -1,0 +1,64 @@
+# Local deployment and deletion
+
+This release runs on one computer. No container, static export or public endpoint is provided.
+
+## Run
+
+Install from a checkout as in the [README](../README.md#quick-start). Keep the checkout: the demo reads `examples/demo` from it.
+
+```
+kost-compass demo --offline --port 8000
+```
+
+- The server listens on `127.0.0.1` only. Offline mode keeps offers in memory and makes no outbound request.
+- Check it with `GET http://127.0.0.1:8000/health`.
+- Stop with Ctrl+C. Restarting reloads the demo files; anything imported into memory is gone.
+- To roll back, check out the previous commit and run the install command again.
+
+## Keys and private files
+
+- The demo, `compare`, `evaluate` and the tests need no key.
+- `.env.example` lists the variable names. Copy it to `.env` only for live provider calls. `.env`, `var/` and local databases are ignored by Git.
+- The pilot's `run` command reads `SCALEDOWN_API_KEY` from `.env`, makes live calls that may be billed, and stops at a USD 2.00 cap counted in `var/private/pilot/`.
+- Before committing or sharing anything, check it for keys, contact details, listing text you may not publish and personal destinations.
+
+## Import and review
+
+Both are off by default. To enable them, set the environment variable `KOST_LOCAL_TOKEN` to a secret of your choice before starting on a loopback address, then send the same value in the `X-Kost-Token` header. The token stays in memory and is not printed. The app does not read it from `.env`.
+
+| Endpoint | Body |
+|---|---|
+| `POST /api/import?format=jsonl` or `format=csv` | The file. This is a dry run that reports errors and duplicates |
+| `POST /api/import?format=csv&commit=true` | The same file, stored |
+| `POST /api/reviews` | JSON with `claim_id`, `claim_version`, `action`, `reason` |
+
+Blank templates: `examples/import-template.csv` and `examples/import-template.jsonl`. Files are limited to 2,000,000 bytes and 2,000 rows.
+
+`kost-compass demo` keeps imports in memory and accepts only rows marked `synthetic` beside its demo offers. A persistent store at `var/private/kost.sqlite` is used only when the app is started from Python with `start('127.0.0.1', 8000, False)`; the command line does not offer this mode.
+
+## Deleting data
+
+Nothing is deleted automatically. Delete only what you mean to: there is no undo.
+
+**One observation from the local store.** Find its ID in `GET /api/offers/{offer_id}` (an offer can have several), stop the app, then run from the folder that holds `var/`:
+
+```python
+from pathlib import Path
+from kost_compass.store import open_store
+
+with open_store(Path('var/private/kost.sqlite')) as store:
+    print(store.purge_observation('obs-REPLACE-ME'))
+```
+
+It removes every stored offer bundle that carries the observation (whole, with anything else in that bundle), its claims and texts, related reviews, matching edges and cached provider results, and prints the counts.
+
+It does **not** remove:
+
+- files named by `private_artifact_ref` or `raw_artifact_ref`, such as raw provider replies;
+- scenarios, saved overrides, run records, work items or source policies;
+- the file you imported, `compare` outputs, `evaluate` output folders, downloaded exports or backups;
+- anything a provider already received. ScaleDown's retention period is not documented.
+
+Delete those separately.
+
+**Everything local.** Stop the app and delete the `var/` folder, plus any output or downloaded file saved elsewhere. This includes `var/private/pilot/`: its raw replies cannot be recovered, and the record of spend against the pilot cap starts again from zero.
