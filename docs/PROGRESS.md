@@ -1,6 +1,6 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `377b6dc`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `9bedd0d`.
 
 | Milestone | State | Lanes |
 |---|---|---|
@@ -8,9 +8,9 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `37
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
 | M2 App | done | L10 done 4c49f2f, bce53eb, dee260b, 22a28b5, ea15b62 |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864, 7c5be9a; L06 done 4cf498b, f472ebc; L07 done 030bce3, d52545b |
-| M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running a191ed7 |
+| M4 Synthetic pilot only | done | L08 done a238d79; L14 done a191ed7, 9bedd0d |
 | M5 Synthetic analysis | done | L11 done ad3bfd2, 5718e22 |
-| M6 Local release | under review | L09 done 77fa630; L12 done fde1581, 377b6dc; L13 done 83b37ae |
+| M6 Local release | recheck pending | L09 done 77fa630; L12 done fde1581, 377b6dc; L13 done 83b37ae |
 
 ## Evidence
 
@@ -58,4 +58,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Check remaining review fixes, regenerate pilot labels offline, recheck all findings and accept.
+Recheck the ten review findings only and run Python 3.11 verification, then clean acceptance.
