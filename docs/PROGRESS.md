@@ -1,16 +1,16 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `70b5c9e`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `ad3bfd2`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d; L02 done 24e896b |
-| M1 Decisions | in progress | L04 done 70b5c9e; L09 pending  |
+| M1 Decisions | in progress | L04 done 70b5c9e; L09 running  |
 | M2 App | in progress | L10 running  |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
 | M4 Synthetic pilot only | in progress | L08 done a238d79; L14 running  |
-| M5 Synthetic analysis | in progress | L11 running  |
-| M6 Local release | pending | L09 pending ; L12 pending ; L13 pending  |
+| M5 Synthetic analysis | done | L11 done ad3bfd2 |
+| M6 Local release | in progress | L09 running ; L12 pending ; L13 pending  |
 
 ## Evidence
 
@@ -23,6 +23,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `70
 - L07: 22 new evidence/provider tests passed with local fakes. Gate: 212 tests, only 18 expected golden errors.
 - L08: 16 matching tests passed; gate still showed only 18 expected golden errors. No labeled pairs for precision or recall.
 - L04: all 309 tests passed including 22 golden cases (gate.py). No golden errors remain.
+- L11: 309 tests passed, including 37 evaluation cases. Replay uses 12 invented offers, not measured model performance.
 
 ## Blockers
 
@@ -37,7 +38,8 @@ Release B and real collection deferred under the run brief.
 - L07 accepts a caller-supplied ScaleDown transport because only L14 may verify provider documentation online.
 - Matching never merges automatically: uncalibrated thresholds and contradictory links require a reviewer.
 - Authorized L01 clarification in docs/CONTRACTS.md: setup fees apply once at signing, not monthly. Shared assumptions respect observed bounds, cannot invent promotions and flag ambiguity only for unresolved matches. One over-limit leg proves failure; otherwise a missing leg remains unknown.
+- Count false affordability across every claimed fit. Regret needs complete verification and a single choice. Failed outputs count as wrong. Early ablations expose unknowns alongside known sums. Sensitivity uses endpoints rather than invented distributions.
 
 ## Next
 
-Gate L11 and start L09. Clarify contract wording. Inspect L10 and L14 on return.
+Gate the L01 wording repair, L09, L10 and L14. Start L12 and L13 after all three build lanes resolve.
