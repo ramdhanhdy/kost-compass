@@ -1,10 +1,10 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `ad3bfd2`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `0d5b027`.
 
 | Milestone | State | Lanes |
 |---|---|---|
-| M0 Baseline | done | L01 done 5023a3d; L02 done 24e896b |
+| M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | in progress | L04 done 70b5c9e; L09 running  |
 | M2 App | in progress | L10 running  |
 | M3 Evidence | done | L03 done 7d89309; L05 done bc55864; L06 done 4cf498b; L07 done 030bce3 |
@@ -42,4 +42,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Gate the L01 wording repair, L09, L10 and L14. Start L12 and L13 after all three build lanes resolve.
+Commit verified L09, then inspect L10 and L14.
