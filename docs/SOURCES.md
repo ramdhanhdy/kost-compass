@@ -4,6 +4,8 @@ Three independent scouts checked six additional websites on **30 September 2026*
 
 **Technical access is not permission to automate or republish. All unattended ingestion is disabled in this initial version.** Full captures and source-derived sample rows remain local; this repository publishes code, a compact source registry and methodological findings, not a copied housing database.
 
+**Update, 26 December 2026.** For the live app, 198 South Jakarta ads were collected once from Mamikos, Infokost, Pinhome, SewaKost and Rukita. Papikost and Cove were not used. No site gave permission, and the terms notes below still apply: showing a reduced copy publicly was the owner's decision. The copy holds name, district, price, link, rounded distances and short phrases. Nothing in this package collects automatically. The findings below are from September.
+
 ## Mamikos
 - [Verified Kebayoran Baru results](https://mamikos.com/kost/kost-kebayoran-baru-jakarta-murah)
 - Actual room records were present in public Vue state and card attributes. In the tested browser, results remained visually skeletal, so this is **data hydration verified**, not a claim that every result card rendered correctly.

@@ -34,4 +34,6 @@ This is a **live integration smoke test**, not an accuracy benchmark. The inputs
 
 ## What remains
 
+*Written in September. Since then a web app, collected real ads and duplicate joining have been added; see [progress](PROGRESS.md).*
+
 Permission-cleared source adapters, broader collection, room/building deduplication, verified geocoding/routes, human-labelled evaluation and a user-facing report/interface remain on the [roadmap](ROADMAP.md). The repository does not claim to be a deployed production crawler or an automated housing decision-maker.

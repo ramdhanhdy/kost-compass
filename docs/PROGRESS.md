@@ -1,3 +1,14 @@
+# Progress
+
+## 26 December 2026: live app on real ads
+
+- 198 ads collected from five sites, 189 rooms after joining duplicates. `kost-compass app` compares them.
+- Travel is optional and off until a destination is chosen. Tabs renamed to `Perjalanan` and `Detail iklan`.
+- Pushed to `main` and deployed at <https://kost-compass.vercel.app>. 388 tests pass on Windows; CI passes on Ubuntu.
+- Open: human labels, accuracy on real ads, and scoring of the ScaleDown run on them.
+
+The record below describes the release before this step and is kept as written.
+
 # Release A — accepted locally
 
 `build/release-a` · base `0c73e57` · last commit before this progress update `60e0711`. Demo and pilot inputs are invented. No push or deployment.

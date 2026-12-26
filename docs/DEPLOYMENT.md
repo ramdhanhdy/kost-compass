@@ -1,6 +1,6 @@
-# Local deployment and deletion
+# Deployment and deletion
 
-This release runs on one computer. No container, static export or public endpoint is provided.
+The package runs on one computer. A read-only copy with real listings is hosted at <https://kost-compass.vercel.app>.
 
 ## Run
 
@@ -14,6 +14,23 @@ kost-compass demo --offline --port 8000
 - Check it with `GET http://127.0.0.1:8000/health`.
 - Stop with Ctrl+C. Restarting reloads the demo files; anything imported into memory is gone.
 - To roll back, check out the previous commit and run the install command again.
+
+## Collected listings
+
+```
+kost-compass app --listings var/private/listings.jsonl --port 8000
+```
+
+Each line is one ad; `ingest/listings.py` describes the fields. A bad line stops the start and is named in the error.
+
+## Hosted copy
+
+The live app is a Vercel Python function around `create_app(offline=False, token=None, hosts=None, listings=...)`. The folder it is deployed from is built by a script outside this repository.
+
+- Rows pass through `ingest.listings.shareable`, which drops the ad text and map point and keeps the short phrases and rounded distances. The build stops if any room's costs change.
+- With no token, import and review answer 403.
+- Only a `public` folder is served as files. Without it, Vercel serves the code and the listing file as downloads.
+- Pages ask search engines not to index them.
 
 ## Keys and private files
 
@@ -32,7 +49,7 @@ Both are off by default. To enable them, set the environment variable `KOST_LOCA
 | `POST /api/import?format=csv&commit=true` | The same file, stored |
 | `POST /api/reviews` | JSON with `claim_id`, `claim_version`, `action`, `reason` |
 
-`POST /api/reviews` records the decision, which `GET /api/offers/{offer_id}` then lists. It does not change the comparison or the Bukti screen: both keep the old value.
+`POST /api/reviews` records the decision, which `GET /api/offers/{offer_id}` then lists. It does not change the comparison or the `Detail iklan` screen: both keep the old value.
 
 Blank templates: `examples/import-template.csv` and `examples/import-template.jsonl`. Files are limited to 2,000,000 bytes and 2,000 rows.
 

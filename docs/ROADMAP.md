@@ -6,11 +6,17 @@
 - Indonesian rules, provider adapters with cached replay, local import and store, rule-based match suggestions, offline evaluation replay.
 - A bounded [ScaleDown and Jev pilot](experiments/scaledown-pilot.md).
 
+## Done: live app on real ads
+
+- 189 rooms from 198 ads on five sites, collected once on 26 December 2026.
+- A [public read-only copy](https://kost-compass.vercel.app) without ad texts, contacts or map points.
+- Travel made optional, with filters for resident, district and site.
+
 ## Pending
 
-1. **Permitted real inputs.** Renter-supplied, licensed or otherwise cleared records; recheck every source's terms.
+1. **A repeatable source.** Renter-supplied, licensed or otherwise cleared records, so prices can be refreshed.
 2. **Human labels.** A separate development pool and a frozen held-out set.
-3. **Measured comparison** on real text: rules, ScaleDown, Jev and a general model; blinded summary checks.
+3. **Measured comparison** on real text: rules, ScaleDown, Jev and a general model; blinded summary checks. A run of rules and ScaleDown on the collected ads has started; scoring it needs the labels in item 2.
 4. **Connector** for one source with a documented basis. None exists today.
 5. **Routes and matching.** Verified travel times, and matching measured on labeled pairs.
 6. **Case study** with real denominators, uncertainty and failures.
@@ -27,4 +33,4 @@ The first version of this roadmap covered:
 4. Narrow typed Jev questions (availability, electricity, bathroom, inconsistencies), with amounts computed in code and a free model without paid fallback.
 5. A real-data example with stated coverage and freshness.
 
-Items 1 and 2 were completed; see [source findings](SOURCES.md) and [the experiment](EXPERIMENT.md). Items 3 to 5 continue as the pending list above.
+Items 1 and 2 were completed; see [source findings](SOURCES.md) and [the experiment](EXPERIMENT.md). A real-data example (item 5) is now live; items 3 and 4 continue in the pending list above.
