@@ -84,6 +84,14 @@ class RetryTests(unittest.TestCase):
         self.assertTrue(result.usage.billing_uncertain)
         self.assertIsNone(result.usage.cost)
 
+    def test_408_and_server_errors_leave_billing_uncertain(self):
+        for status, uncertain in ((408, True), (500, True), (504, True), (400, False), (429, False)):
+            with self.subTest(status):
+                provider, _ = scaledown(reply({}, status))
+                result, _ = run(extract_request(), provider, max_attempts=1)
+                self.assertEqual((result.usage.billing_uncertain, result.usage.cost),
+                                 (uncertain, None))
+
     def test_429_waits_as_told_then_stops_when_the_wait_is_too_long(self):
         provider, send = scaledown(reply({}, 429, {'Retry-After': '7'}), reply(GOOD))
         result, waits = run(extract_request(), provider)
@@ -185,6 +193,11 @@ class JevAndGeneralTests(unittest.TestCase):
         answer, = result.classifications
         self.assertEqual((answer.label, answer.probabilities['separate']), ('separate', 1.0))
         self.assertEqual(result.usage.cost, Decimal(0))
+        del body['cost']
+        body['usage']['cost'] = 0.000015  # where the live reply reports it
+        result, _ = run(classify_request(), JevProvider(send=FakeSend(reply(body))))
+        self.assertEqual((result.usage.cost, result.usage.cost_basis),
+                         (Decimal('0.000015'), 'provider_reported'))
         body['model'] = 'some-paid-model'
         result, _ = run(classify_request(), JevProvider(send=FakeSend(reply(body))))
         self.assertEqual((result.status, result.error.category), ('invalid', 'malformed_output'))

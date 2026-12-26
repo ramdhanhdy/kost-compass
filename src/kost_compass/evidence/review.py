@@ -11,7 +11,7 @@ from kost_compass.contracts import (Assessment, AssessmentStatus, ChargeCategory
                                     ClaimField, ClaimMethod, EvidenceResult, EvidenceStatus,
                                     GateName, ReviewAction, ReviewDecision, ValueBound)
 
-from .reconcile import governing
+from .reconcile import governing, has_instructions
 
 
 class Priority(IntEnum):
@@ -88,15 +88,29 @@ def _deciding_fields(assessment: Assessment) -> set[ClaimField]:
     return fields
 
 
+def _needs_own_item(result: EvidenceResult, texts: Mapping[str, str]) -> bool:
+    """Whether a result is flagged for more than what its claim items show."""
+    if not result.review_required:
+        return False
+    # Without a conflicting claim nothing else explains the flag. With one, only
+    # the text tells whether it was also flagged for instructions.
+    return (not any(c.status == EvidenceStatus.CONFLICTING for c in result.claims)
+            or has_instructions(texts.get(result.input_id, '')))
+
+
 def build_queue(claims: Sequence[Claim], *, assessments: Sequence[Assessment] = (),
                 results: Sequence[EvidenceResult] = (),
+                texts: Mapping[str, str] | None = None,
                 observed_at: Mapping[str, datetime] | None = None,
                 reviews: Mapping[str, ReviewDecision] | None = None) -> tuple[ReviewItem, ...]:
     """Items by priority; deferred ones last within theirs.
 
     ``reviews`` holds the latest decision per claim ID: accepted and corrected
-    claims leave the queue. ``results`` adds answers that failed validation.
+    claims leave the queue. ``results`` adds answers that failed validation or
+    were flagged. ``texts`` maps input ID to the redacted text that was sent; it
+    is needed to see a flag on a result that also has conflicting claims.
     """
+    texts = texts or {}
     observed_at = observed_at or {}
     reviews = reviews or {}
     deciding = [(a, _deciding_fields(a)) for a in assessments]
@@ -137,13 +151,16 @@ def build_queue(claims: Sequence[Claim], *, assessments: Sequence[Assessment] = 
             quote=claim.evidence_ref.quote, method=claim.method,
             source_time=observed_at.get(claim.observation_id),
             deferred=action == ReviewAction.DEFER))
-    # A failed extraction leaves every requested cost of that input unresolved.
-    items += [
-        ReviewItem(
+    # A failed extraction leaves every requested cost of that input unresolved; a
+    # flagged one may carry planted values as ordinary claims.
+    for result in results:
+        if not _needs_own_item(result, texts):
+            continue
+        observation_id = result.claims[0].observation_id if result.claims else None
+        items.append(ReviewItem(
             priority=Priority.MANDATORY, reason=result.error.category if result.error else 'flagged',
             impact='Jawaban perlu diperiksa', claim_id=None, input_id=result.input_id,
-            observation_id=None, field=None, scope_label=None, value=None, alternatives=(),
-            quote=None, method=None, source_time=None)
-        for result in results if result.review_required and not result.claims
-    ]
+            observation_id=observation_id, field=None, scope_label=None, value=None,
+            alternatives=(), quote=None, method=None,
+            source_time=observed_at.get(observation_id)))
     return tuple(sorted(items, key=lambda item: (item.priority, item.deferred)))

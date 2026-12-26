@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 
 from kost_compass.contracts import ContractError, ErrorCategory, WorkState, parse_json
 
@@ -49,8 +50,6 @@ def post_json(url: str, *, headers: dict[str, str], body: object, timeout: float
 
 
 def _uncertain():
-    from dataclasses import replace
-
     return replace(NOT_REPORTED, billing_uncertain=True)
 
 
@@ -68,5 +67,7 @@ def _status_failure(status: int, headers: Mapping[str, str]) -> Failure:
         category, message = ErrorCategory.UNAVAILABLE, f'the provider answered HTTP {status}'
         if status < 500:
             state = WorkState.TERMINAL
+    # After a timeout or server error the work may have been done, and billed.
+    usage = _uncertain() if status == 408 or status >= 500 else None
     return Failure(category, message, state=state, http_status=status,
-                   retry_after=_retry_after(headers))
+                   retry_after=_retry_after(headers), usage=usage)

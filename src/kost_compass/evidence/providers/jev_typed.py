@@ -59,7 +59,7 @@ class JevProvider(RemoteProvider):
             for question in request.questions
         }
         usage = payload.get('usage') if isinstance(payload.get('usage'), dict) else {}
-        self._reported_cost = payload.get('cost')
+        self._reported_cost = usage.get('cost', payload.get('cost'))
         return Reply(answers=answers, input_tokens=usage.get('input_tokens'),
                      output_tokens=usage.get('output_tokens')), raw_ref
 
@@ -67,7 +67,7 @@ class JevProvider(RemoteProvider):
         """Jev reports its own cost."""
         usage = super()._usage(reply)
         try:
-            cost = Decimal(self._reported_cost)
+            cost = Decimal(str(self._reported_cost))  # str: a float keeps its written digits
         except (InvalidOperation, TypeError, ValueError):
             return usage
         if not cost.is_finite() or cost < 0:
