@@ -1,6 +1,6 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `77fa630`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `7dba392`.
 
 | Milestone | State | Lanes |
 |---|---|---|
@@ -25,6 +25,7 @@ Branch `build/release-a` · base `0c73e57` · last commit before this update `77
 - L04: all 309 tests passed including 22 golden cases (gate.py). No golden errors remain.
 - L11: 309 tests passed, including 37 evaluation cases. Replay uses 12 invented offers, not measured model performance.
 - L09: all 314 tests passed after fixing a four-day assertion that used the twenty-day threshold. Live loopback startup awaits acceptance.
+- L10 first pass: 339 tests passed. Desktop and mobile screenshots inspected; commit held for startup credential handling.
 
 ## Blockers
 
@@ -44,4 +45,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Check L10 and L14, then run release docs and independent review together.
+Recheck L10 startup privacy repair and gate L14. Start L12 and L13 together after both resolve.
