@@ -13,7 +13,13 @@ Exact definitions are in [CONTRACTS.md](CONTRACTS.md), section 4.
 
 ## Evidence
 
-A claim records a value, its status and where it came from: a character span in the redacted text, or a JSON pointer or row and column in structured data. Span checks refuse a quote that is not literally there. Conflicting claims are kept and sent to review.
+A claim records a value, its status and where it came from: a character span in the redacted text, or a JSON pointer or row and column in structured data. Span checks refuse a quote that is not literally there.
+
+Three things are kept apart:
+
+- **Evidence conflict.** Claims that disagree are all kept and marked conflicting; the Bukti screen shows them.
+- **Normalized charge.** The comparison reads the offer's charges and facts, not its claims. One marked conflicting stays unresolved unless a scenario assumption fills it; if a gate depends on it, the offer goes to review, unless a proven failure already excludes it. Import refuses a full bundle whose rent or promotional rent reads observed or inferred while its claims disagree; other fields are not cross-checked this way.
+- **Review decision.** A record that a reviewer accepted, rejected or corrected a claim. It changes neither the claim, the charge nor the comparison.
 
 ## Evaluation
 

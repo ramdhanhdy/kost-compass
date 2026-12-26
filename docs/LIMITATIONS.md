@@ -35,6 +35,7 @@
 
 - Single user, local only. There is no account system, and it is not built to be exposed to the internet.
 - Import and review are API endpoints without screens. The demo records no runs, so `/api/runs/{id}` answers 404.
+- A review decision is only recorded. The comparison and the Bukti screen keep the old value, even after a correction.
 - The demo reads `examples/demo` from a checkout. A built wheel does not carry those files.
 - Checked in Chrome only; the styles need a browser from 2024 or later.
 

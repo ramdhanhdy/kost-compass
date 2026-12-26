@@ -32,6 +32,8 @@ Both are off by default. To enable them, set the environment variable `KOST_LOCA
 | `POST /api/import?format=csv&commit=true` | The same file, stored |
 | `POST /api/reviews` | JSON with `claim_id`, `claim_version`, `action`, `reason` |
 
+`POST /api/reviews` records the decision, which `GET /api/offers/{offer_id}` then lists. It does not change the comparison or the Bukti screen: both keep the old value.
+
 Blank templates: `examples/import-template.csv` and `examples/import-template.jsonl`. Files are limited to 2,000,000 bytes and 2,000 rows.
 
 `kost-compass demo` keeps imports in memory and accepts only rows marked `synthetic` beside its demo offers. A persistent store at `var/private/kost.sqlite` is used only when the app is started from Python with `start('127.0.0.1', 8000, False)`; the command line does not offer this mode.

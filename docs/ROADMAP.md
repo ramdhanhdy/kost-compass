@@ -15,7 +15,7 @@
 5. **Routes and matching.** Verified travel times, and matching measured on labeled pairs.
 6. **Case study** with real denominators, uncertainty and failures.
 
-Smaller fixes found by the pilot: the missed phrasings in the rules, minimum stay quoted as a length, refusing only the non-literal span of a model answer, holding back claims from texts with instructions, and reading Jev's reported cost.
+Smaller fixes found by the pilot: the missed phrasings in the rules, minimum stay quoted as a length, refusing only the non-literal span of a model answer, and holding back claims from texts with instructions.
 
 ## Earlier plan
 
