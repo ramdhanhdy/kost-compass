@@ -1,0 +1,21 @@
+data_kind,kind,name,value
+synthetic,manifest,scaledown-pilot-main,sha256:73677a1db369a978c0cd2348ef2ff91436850e044d8735d0e9648f14cc512649
+synthetic,protocol,protocol_version,1.0
+synthetic,protocol,frozen_at,2026-12-26 13:03:15+00:00
+synthetic,protocol,code_sha,00a7ca1724697d32bb91bc53ca50778c37986f93
+synthetic,protocol,main_endpoint,rent_and_period_exact
+synthetic,protocol,evaluate_split,challenge
+synthetic,protocol,top_k,3
+synthetic,protocol,confident_from,0.8
+synthetic,protocol,seed,20261226
+synthetic,protocol,bootstrap_resamples,2000
+synthetic,input,splits ../splits.json,sha256:e3d8fb2117110d43ce14c8ed85bedfba169b6fbced77805f00c499ae51c81e0a
+synthetic,input,cases ../cases.jsonl,sha256:76e99d6899a6b123bd6bece25c238d757be8f39567ee0b919c63134ff95f2cb7
+synthetic,input,gold ../gold.jsonl,sha256:fa93c7389f6ae8df101428ac2680e85fb4fb8df3bd07b4970f6051ce15257d31
+synthetic,input,replay main-replay.jsonl,sha256:1476a3dae00f6cf5d97e8985b6181890aa741da2c5e53942515f696eeffe5a2d
+synthetic,system,rules classify,"{""endpoint"":null,""model"":null,""model_version"":null,""prompt_digest"":""sha256:00bde5573a6247d8138495dacdde9794ae74d9ae68ac211cbc743acbc3766a03"",""prompt_version"":""rules-1"",""provider"":""rules"",""schema_digest"":""sha256:5f72915e09b6188264390afc235ae21e72f3a59ce02f53a4413a39e75ad18d7a"",""settings"":{}}"
+synthetic,system,rules extract,"{""endpoint"":null,""model"":null,""model_version"":null,""prompt_digest"":""sha256:00bde5573a6247d8138495dacdde9794ae74d9ae68ac211cbc743acbc3766a03"",""prompt_version"":""rules-1"",""provider"":""rules"",""schema_digest"":""sha256:5f72915e09b6188264390afc235ae21e72f3a59ce02f53a4413a39e75ad18d7a"",""settings"":{}}"
+synthetic,system,rules summarize,"{""endpoint"":null,""model"":null,""model_version"":null,""prompt_digest"":""sha256:00bde5573a6247d8138495dacdde9794ae74d9ae68ac211cbc743acbc3766a03"",""prompt_version"":""rules-1"",""provider"":""rules"",""schema_digest"":""sha256:5f72915e09b6188264390afc235ae21e72f3a59ce02f53a4413a39e75ad18d7a"",""settings"":{}}"
+synthetic,system,scaledown classify,"{""endpoint"":""https://api.scaledown.ai/v1/scaledown"",""model"":""classify-1"",""model_version"":null,""prompt_digest"":""sha256:823d93835f99981b13da6baaba988b3e4c9f7be1bcc598d239c2ea50631e37c4"",""prompt_version"":""tasks-1+sd-1"",""provider"":""scaledown"",""schema_digest"":""sha256:3de334e94d4a78b981603baeeaa79cee5d4925c727a86152d0897458e1c408f0"",""settings"":{""threshold"":0.9}}"
+synthetic,system,scaledown extract,"{""endpoint"":""https://api.scaledown.ai/v1/chat/completions"",""model"":""extract-1"",""model_version"":null,""prompt_digest"":""sha256:823d93835f99981b13da6baaba988b3e4c9f7be1bcc598d239c2ea50631e37c4"",""prompt_version"":""tasks-1+sd-1"",""provider"":""scaledown"",""schema_digest"":""sha256:8303a1d227b86668d2712f22db4ee63b6552b8d6e37c77cc62f5978028f2fd5a"",""settings"":{""threshold"":0.9}}"
+synthetic,system,scaledown summarize,"{""endpoint"":""https://api.scaledown.ai/v1/chat/completions"",""model"":""summarize-1"",""model_version"":null,""prompt_digest"":""sha256:823d93835f99981b13da6baaba988b3e4c9f7be1bcc598d239c2ea50631e37c4"",""prompt_version"":""tasks-1+sd-1"",""provider"":""scaledown"",""schema_digest"":""sha256:0cc92211d8af6ca8c92803c88d7383756f3347bd47145e095166cb51dc80fe4a"",""settings"":{""threshold"":0.9}}"

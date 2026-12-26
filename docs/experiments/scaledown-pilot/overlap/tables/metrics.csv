@@ -1,0 +1,47 @@
+data_kind,metric,value,unit,numerator,denominator,groups,ci_low,ci_high,unavailable_reason
+synthetic,macro_f1.rules.availability,0.9481,f1,unavailable,48,45,0.8246,1.0000,
+synthetic,macro_f1.rules.bathroom,0.9474,f1,unavailable,48,45,0.6623,1.0000,
+synthetic,macro_f1.rules.electricity,0.8774,f1,unavailable,44,42,0.7460,0.9678,
+synthetic,label_accuracy.rules,0.9500,share,133,140,46,0.9044,0.9857,
+synthetic,unknown_recall.rules,0.9796,share,96,98,45,0.9490,1.0000,
+synthetic,confident_wrong.rules,unavailable,share,0,0,unavailable,unavailable,unavailable,No answer reports a confidence of 0.8 or more
+synthetic,brier.rules,unavailable,brier_score,unavailable,0,unavailable,unavailable,unavailable,No answer reports label probabilities
+synthetic,macro_f1.scaledown.availability,0.8472,f1,unavailable,48,45,0.7088,0.9384,
+synthetic,macro_f1.scaledown.bathroom,0.9790,f1,unavailable,48,45,0.9311,1.0000,
+synthetic,macro_f1.scaledown.electricity,0.9246,f1,unavailable,44,42,0.8209,0.9935,
+synthetic,label_accuracy.scaledown,0.9071,share,127,140,46,0.8483,0.9574,
+synthetic,unknown_recall.scaledown,0.8878,share,87,98,45,0.8211,0.9485,
+synthetic,confident_wrong.scaledown,0.0476,share,2,42,30,0.0000,0.1250,
+synthetic,brier.scaledown,0.0968,brier_score,unavailable,137,46,unavailable,unavailable,
+synthetic,macro_f1.jev.availability,0.9700,f1,unavailable,48,45,0.8810,1.0000,
+synthetic,macro_f1.jev.bathroom,0.9792,f1,unavailable,48,45,0.9256,1.0000,
+synthetic,macro_f1.jev.electricity,0.9113,f1,unavailable,44,42,0.7936,1.0000,
+synthetic,label_accuracy.jev,0.9643,share,135,140,46,0.9323,0.9927,
+synthetic,unknown_recall.jev,0.9694,share,95,98,45,0.9341,1.0000,
+synthetic,confident_wrong.jev,0.0526,share,2,38,27,0.0000,0.1429,
+synthetic,brier.jev,0.0653,brier_score,unavailable,140,46,unavailable,unavailable,
+synthetic,label_accuracy_difference.rules.scaledown,0.0429,share_difference,6,140,46,-0.0146,0.1111,
+synthetic,label_accuracy_difference.rules.jev,-0.0143,share_difference,-2,140,46,-0.0588,0.0290,
+synthetic,label_accuracy_difference.scaledown.jev,-0.0571,share_difference,-8,140,46,-0.1206,0.0000,
+synthetic,latency_p50.jev.classify.live,1125,ms,unavailable,49,unavailable,unavailable,unavailable,
+synthetic,latency_p95.jev.classify.live,1250,ms,unavailable,49,unavailable,unavailable,unavailable,
+synthetic,cost_per_1000_valid.jev.classify.live,unavailable,currency,unavailable,49,unavailable,unavailable,unavailable,49 of 49 requests have no certain cost
+synthetic,latency_p50.rules.classify.local,0,ms,unavailable,49,unavailable,unavailable,unavailable,
+synthetic,latency_p95.rules.classify.local,0,ms,unavailable,49,unavailable,unavailable,unavailable,
+synthetic,cost_per_1000_valid.rules.classify.local,0.000000,USD,unavailable,49,unavailable,unavailable,unavailable,
+synthetic,latency_p50.scaledown.classify.live,24625,ms,unavailable,49,unavailable,unavailable,unavailable,
+synthetic,latency_p95.scaledown.classify.live,86032,ms,unavailable,49,unavailable,unavailable,unavailable,
+synthetic,cost_per_1000_valid.scaledown.classify.live,unavailable,currency,unavailable,48,unavailable,unavailable,unavailable,14 of 49 requests have no certain cost
+synthetic,annotator_agreement.rent,unavailable,share,0,0,unavailable,unavailable,unavailable,No record has a second annotator
+synthetic,annotator_agreement.labels,unavailable,share,0,0,unavailable,unavailable,unavailable,No record has a second annotator
+synthetic,summary_support,unavailable,share,unavailable,0,unavailable,unavailable,unavailable,No blinded human check of a summary
+synthetic,summary_recall,unavailable,share,unavailable,0,unavailable,unavailable,unavailable,No blinded human check of a summary
+synthetic,pair_precision,unavailable,share,unavailable,0,unavailable,unavailable,unavailable,No labeled pair
+synthetic,pair_recall,unavailable,share,unavailable,0,unavailable,unavailable,unavailable,No labeled pair
+synthetic,candidate_recall,unavailable,share,unavailable,0,unavailable,unavailable,unavailable,No labeled pair
+synthetic,pair_unresolved,unavailable,share,unavailable,0,unavailable,unavailable,unavailable,No labeled pair
+synthetic,false_affordability,unavailable,share,unavailable,unavailable,unavailable,unavailable,unavailable,The run needs a scenario and offers in the evaluated split
+synthetic,top_choice_changed,unavailable,share,unavailable,unavailable,unavailable,unavailable,unavailable,The run needs a scenario and offers in the evaluated split
+synthetic,mean_regret,unavailable,idr_per_month,unavailable,unavailable,unavailable,unavailable,unavailable,The run needs a scenario and offers in the evaluated split
+synthetic,renter_preference,unavailable,share,unavailable,unavailable,unavailable,unavailable,unavailable,No blinded renter judgments were collected
+synthetic,combined_pipeline_eligibility,unavailable,share,unavailable,unavailable,unavailable,unavailable,unavailable,No run feeds extracted claims through to the shortlist

@@ -1,0 +1,3 @@
+data_kind,measure,left,right,records,groups,left_correct,right_correct,only_left,only_right,difference,ci_low,ci_high,mcnemar_p,mcnemar_note
+synthetic,main_endpoint,rules,scaledown,49,46,46,45,1,0,0.0204,0.0000,0.0652,unavailable,pairs share a property group
+synthetic,label_accuracy,rules,scaledown,245,46,233,229,11,7,0.0163,-0.0163,0.0510,unavailable,pairs share a property group

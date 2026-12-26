@@ -1,0 +1,5 @@
+data_kind,split,system,confidence_from,confidence_to,records,mean_confidence,correct
+synthetic,challenge,scaledown,0.2,0.4,5,0.3716,2
+synthetic,challenge,scaledown,0.4,0.6,10,0.4893,3
+synthetic,challenge,scaledown,0.6,0.8,22,0.7202,20
+synthetic,challenge,scaledown,0.8,1,208,0.9408,204

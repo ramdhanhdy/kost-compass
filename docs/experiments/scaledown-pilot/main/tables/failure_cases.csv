@@ -1,0 +1,11 @@
+data_kind,system,task,item,field,expected,answer,outcome
+synthetic,rules,extract,pilot-05,minimum_commitment,3 months,not stated,omission
+synthetic,rules,extract,pilot-05,electricity_billing,separate label,not stated,omission
+synthetic,rules,extract,pilot-09,electricity_billing,separate label,not stated,omission
+synthetic,rules,extract,pilot-12,billing_interval,3 months,not stated,omission
+synthetic,rules,extract,pilot-22,rent_ordinary,1200000 idr_per_month,not stated,omission
+synthetic,scaledown,extract,pilot-05,minimum_commitment,3 months,not stated,omission
+synthetic,scaledown,extract,pilot-05,electricity_billing,separate label,not stated,omission
+synthetic,scaledown,extract,pilot-06,facility,True boolean,not stated,omission
+synthetic,scaledown,extract,pilot-09,electricity_billing,separate label,not stated,omission
+synthetic,scaledown,extract,pilot-10,minimum_commitment,12 months,not stated,omission
