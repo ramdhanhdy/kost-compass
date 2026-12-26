@@ -80,7 +80,7 @@ _INPUTS = {
     'anggaran': 'Anggaran bulanan', 'recurring_budget_idr': 'Anggaran bulanan',
     'uang_awal': 'Uang tunai saat masuk', 'move_in_limit_idr': 'Uang tunai saat masuk',
     'bulan': 'Lama tinggal', 'stay_months': 'Lama tinggal',
-    'hari': 'Hari ke kantor', 'office_days_per_month': 'Hari ke kantor',
+    'hari': 'Hari bepergian', 'office_days_per_month': 'Hari bepergian',
     'menit': 'Batas pulang-pergi', 'max_roundtrip_minutes': 'Batas pulang-pergi',
     'kontrak': 'Batas lama kontrak', 'max_commitment_months': 'Batas lama kontrak',
     'umur': 'Umur data paling lama', 'max_evidence_age_days': 'Umur data paling lama',
@@ -271,7 +271,7 @@ def verdict(result: ComparisonResult, scenario: Scenario) -> dict:
 
 def pareto(result: ComparisonResult) -> list[str]:
     return [f'{d.offer_id} kalah dari {d.by_offer_id}: {d.by_offer_id} menghemat {format_idr(d.saves_idr)} '
-            f'selama masa tinggal dan {d.saves_minutes} menit per hari kerja.' for d in result.dominated]
+            f'selama masa tinggal dan {d.saves_minutes} menit per hari bepergian.' for d in result.dominated]
 
 
 def locations(result: ComparisonResult, offers: dict[str, OfferBundle],
@@ -326,15 +326,19 @@ def _column(title: str, lines: Iterable[LedgerLine], total: int | None, known_mi
     return {'title': title, 'total': total, 'known_min': known_min, 'segments': segments, 'ordinary': ordinary}
 
 
-def breakdown(item: Assessment) -> list[dict]:
+def breakdown(item: Assessment, travels: bool = True) -> list[dict]:
     first = item.months[0]
     ordinary_total = item.recurring_idr
-    return [
+    columns = [
         _column('Bulan pertama', first.lines, first.expense_idr, first.expense_known_min_idr),
         _column('Bulan biasa', item.ordinary_lines, ordinary_total, item.recurring_known_min_idr, ordinary=True),
         _column(f'Total {item.stay_months} bulan', (line for month in item.months for line in month.lines),
                 item.horizon_total_idr, item.horizon_known_min_idr),
     ]
+    if not travels:
+        for column in columns:
+            column['segments'] = [s for s in column['segments'] if s['key'] != 'jalan']
+    return columns
 
 
 def promo_notes(offer: OfferBundle) -> list[str]:

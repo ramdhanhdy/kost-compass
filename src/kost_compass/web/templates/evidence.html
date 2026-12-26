@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% import "macros.html" as m with context %}
-{% block title %}Bukti dan pertanyaan · Kost Compass{% endblock %}
+{% block title %}Detail iklan · Kost Compass{% endblock %}
 {% macro meta(c) -%}
 {{ c.method }} · {{ c.status }}{% if c.confidence is not none %} · keyakinan <span class="n">{{ '%.2f'|format(c.confidence) }}</span>{% endif %}
 {%- endmacro %}
@@ -9,7 +9,7 @@
 <section class="empty"><h1>Belum ada bukti</h1><p>Impor data kos untuk melihat teks sumber dan nilainya.</p></section>
 {% else %}
 <div class="page-head">
-  <h1>Bukti dan pertanyaan</h1>
+  <h1>Detail iklan</h1>
   {{ m.picker(page, 'bukti', offer_id) }}
 </div>
 <div class="room-head">

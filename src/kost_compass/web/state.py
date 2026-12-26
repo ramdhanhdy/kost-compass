@@ -38,7 +38,7 @@ OVERRIDE = 'u.'  # u.<charge category>.<offer id> = rupiah per month
 # Plain digits, or dots that separate whole thousands. ``1.5`` is refused, never read as 15.
 _NUMBER = re.compile(r'[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+')
 FILTERS = ('penghuni', 'area', 'sumber', 'cari')
-SCENARIO_KEYS = (*_LIMITS, *_REQUIRED, *_CHOICES, 'wajib', 'tersedia', 'kantor', 'listrik', *FILTERS)
+SCENARIO_KEYS = (*_LIMITS, *_REQUIRED, *_CHOICES, 'wajib', 'tersedia', 'tempat', 'listrik', *FILTERS)
 
 
 def is_state_key(key: str) -> bool:
@@ -88,8 +88,13 @@ class AppState:
 
 
 def _listing_scenario(params: Mapping[str, str]) -> Scenario:
-    key = params.get('kantor') if params.get('kantor') in DESTINATIONS else next(iter(DESTINATIONS))
-    label, lat, lon = DESTINATIONS[key]
+    """Travel counts only once the renter names a place; many have none."""
+    key = params.get('tempat', '')
+    place = {'destination_id': 'tanpa-tujuan', 'label': 'Tanpa tujuan rutin', 'location': None}
+    if key in DESTINATIONS:
+        label, lat, lon = DESTINATIONS[key]
+        place = {'destination_id': key, 'label': label, 'location': {
+            'location_id': f'tujuan-{key}', 'lat': lat, 'lon': lon, 'precision': 'address', 'source': 'titik acuan'}}
     # Whole hours, so the same question gives the same scenario and its cached answers hold.
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0).isoformat()
     try:
@@ -98,9 +103,8 @@ def _listing_scenario(params: Mapping[str, str]) -> Scenario:
         electricity = ELECTRICITY
     return Scenario.from_dict({
         'contract_version': CONTRACT_VERSION, 'scenario_id': 'iklan', 'version': 1, 'data_kind': DataKind.REAL,
-        'as_of': now, 'stay_months': 6, 'office_days_per_month': 20,
-        'destination': {'destination_id': key, 'label': label, 'location': {
-            'location_id': f'kantor-{key}', 'lat': lat, 'lon': lon, 'precision': 'address', 'source': 'titik acuan'}},
+        'as_of': now, 'stay_months': 6, 'office_days_per_month': 20 if key in DESTINATIONS else 0,
+        'destination': place,
         'mode': 'ride_hailing', 'recurring_budget_idr': None, 'move_in_limit_idr': None, 'max_roundtrip_minutes': None,
         'required_charges': ['rent', 'electricity', 'deposit'],
         'assumptions': [{'assumption_id': 'listrik-bersama', 'offer_id': None, 'field': AssumptionField.CHARGE_AMOUNT,
@@ -126,7 +130,7 @@ def filter_choices(offers: Sequence[OfferBundle]) -> dict[str, dict[str, str]]:
     areas = sorted({o.property.area for o in offers if o.property and o.property.area})
     used = {s.source_id for o in offers for s in o.observations}
     return {'penghuni': {'perempuan': 'Perempuan', 'laki-laki': 'Laki-laki'}, 'area': {a: a for a in areas}, 'sumber': {k: v for k, v in SOURCES.items() if k in used},
-            'kantor': {k: v[0] for k, v in DESTINATIONS.items()}}
+            'tempat': {k: v[0] for k, v in DESTINATIONS.items()}}
 
 
 def load_state(offline: bool, store: Store | None = None, listings: Path | None = None) -> AppState:

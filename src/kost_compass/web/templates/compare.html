@@ -26,20 +26,20 @@
     {% endif %}
     {% if real and v.first %}
     <p class="winner"><a href="{{ page.url('bukti', kamar=v.first.offer_id) }}">{{ names[v.first.offer_id] }}</a></p>
-    <p>Sewa, listrik, dan perjalanan ke {{ scenario.destination.label }} {{ scenario.office_days_per_month }} hari per bulan. {% if v.second %}Berikutnya {{ names[v.second.offer_id] }}, {{ v.second.recurring_idr|rupiah }}.{% endif %}</p>
+    <p>{% if travels %}Sewa, listrik, dan perjalanan ke {{ scenario.destination.label }} {{ scenario.office_days_per_month }} hari per bulan.{% else %}Sewa dan listrik.{% endif %} {% if v.second %}Berikutnya {{ names[v.second.offer_id] }}, {{ v.second.recurring_idr|rupiah }}.{% endif %}</p>
     {% elif v.kind in ('lead', 'tie') %}
     <p>Kamar {{ v.first.offer_id }} {{ v.first.recurring_idr|rupiah }} per bulan, kamar {{ v.second.offer_id }} {{ v.second.recurring_idr|rupiah }}. Pulang-pergi {{ m.minutes(v.first.commute.roundtrip_minutes) }}, dibanding {{ m.minutes(v.second.commute.roundtrip_minutes) }}.</p>
     {% elif v.kind == 'only' %}
     <p>Biayanya {{ v.first.recurring_idr|rupiah }} per bulan, pulang-pergi {{ m.minutes(v.first.commute.roundtrip_minutes) }}.</p>
     {% endif %}
   </section>
-  {{ m.days_control(page, 'bandingkan', strip, scenario.office_days_per_month) }}
+  {% if travels %}{{ m.days_control(page, 'bandingkan', strip, scenario.office_days_per_month) }}{% endif %}
 </div>
 
 {% if real %}
 <form method="get" action="/" class="finder" aria-label="Saring iklan">
-  {{ m.hidden(page.hidden('kantor', 'penghuni', 'area', 'sumber', 'cari', 'listrik')) }}
-  {% for key, label, empty in [('kantor', 'Kantor', ''), ('penghuni', 'Penghuni', 'Semua'), ('area', 'Kecamatan', 'Semua'), ('sumber', 'Situs', 'Semua')] %}
+  {{ m.hidden(page.hidden('tempat', 'penghuni', 'area', 'sumber', 'cari', 'listrik')) }}
+  {% for key, label, empty in [('tempat', 'Tujuan rutin', 'Tidak ada'), ('penghuni', 'Penghuni', 'Semua'), ('area', 'Kecamatan', 'Semua'), ('sumber', 'Situs', 'Semua')] %}
   <label>{{ label }}
     <select name="{{ key }}">{% if empty %}<option value="">{{ empty }}</option>{% endif %}{% for value, text in page.choices[key].items() %}<option value="{{ value }}" {% if page.last(key) == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select>
   </label>
@@ -55,7 +55,7 @@
     <span class="facts-line">
       <span>Anggaran {% if scenario.recurring_budget_idr is not none %}{{ scenario.recurring_budget_idr|rupiah }}{% else %}tanpa batas{% endif %}</span>
       <span>Uang masuk {% if scenario.move_in_limit_idr is not none %}{{ scenario.move_in_limit_idr|rupiah }}{% else %}tanpa batas{% endif %}</span>
-      <span>Pulang-pergi {% if scenario.max_roundtrip_minutes is not none %}maks. <span class="n">{{ scenario.max_roundtrip_minutes }} menit</span>{% else %}tanpa batas{% endif %}</span>
+      {% if travels %}<span>Pulang-pergi {% if scenario.max_roundtrip_minutes is not none %}maks. <span class="n">{{ scenario.max_roundtrip_minutes }} menit</span>{% else %}tanpa batas{% endif %}</span>{% endif %}
       <span>Tinggal {{ scenario.stay_months }} bulan</span>
       {% for item in scenario.must_have %}<span>{{ FACILITIES.get(item, item) }}</span>{% endfor %}
     </span>
@@ -63,7 +63,7 @@
   </summary>
   <form method="get" action="/" class="scenario">
     {{ m.hidden(page.hidden('anggaran', 'uang_awal', 'bulan', 'hari', 'moda', 'menit', 'wajib', 'tujuan', 'kontrak', 'umur', 'tersedia')) }}
-    <input type="hidden" name="hari" value="{{ scenario.office_days_per_month }}">
+    {% if travels %}<input type="hidden" name="hari" value="{{ scenario.office_days_per_month }}">{% endif %}
     <div class="fields">
       <label>Anggaran bulanan (Rp)
         <input class="n" type="text" inputmode="numeric" autocomplete="off" name="anggaran" value="{{ scenario.recurring_budget_idr|grouped }}">
@@ -74,14 +74,14 @@
       <label>Lama tinggal (bulan)
         <input class="n" type="number" name="bulan" min="1" max="120" required value="{{ scenario.stay_months }}">
       </label>
-      <label>Batas pulang-pergi (menit)
+      {% if travels %}<label>Batas pulang-pergi (menit)
         <input class="n" type="number" name="menit" min="0" value="{{ scenario.max_roundtrip_minutes if scenario.max_roundtrip_minutes is not none else '' }}">
       </label>
       <label>Cara bepergian
         <select name="moda">{% for value, label in modes.items() %}<option value="{{ value }}" {% if scenario.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-      </label>
+      </label>{% endif %}
       <label>Urutkan menurut
-        <select name="tujuan">{% for value, label in OBJECTIVES.items() %}<option value="{{ value }}" {% if scenario.objective == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <select name="tujuan">{% for value, label in OBJECTIVES.items() if travels or value != 'fastest_commute' %}<option value="{{ value }}" {% if scenario.objective == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       </label>
       <label>Batas lama kontrak (bulan)
         <input class="n" type="number" name="kontrak" min="1" value="{{ scenario.max_commitment_months if scenario.max_commitment_months is not none else '' }}">
@@ -127,10 +127,10 @@
   <a href="{{ page.url('bandingkan', lihat=key) }}" {% if view == key %}aria-current="true"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
-<p class="muted source-note">{{ page.offers|length }} dari {{ page.total }} iklan, diambil 26 Desember 2026. Waktu dan ongkos perjalanan dihitung dari jarak.</p>
+<p class="muted source-note">{{ page.offers|length }} dari {{ page.total }} iklan, diambil 26 Desember 2026.{% if travels %} Waktu dan ongkos perjalanan dihitung dari jarak.{% endif %}</p>
 {% endif %}
 {{ m.hidden(page.kept, 'pilih-form') }}
-<table class="offers" data-sortable data-testid="offers">
+<table class="offers{% if not travels %} no-trip{% endif %}" data-sortable data-testid="offers">
   <caption>Semua kamar, termasuk yang tidak sesuai. Nilai yang belum diketahui selalu paling bawah saat diurutkan.</caption>
   <thead>
     <tr>
@@ -139,7 +139,7 @@
       <th scope="col" class="sr">Status</th>
       <th scope="col" class="c-monthly"><button type="button" data-sort="recurring">Biaya bulanan biasa</button></th>
       <th scope="col" class="c-signing"><button type="button" data-sort="signing">Uang awal</button></th>
-      <th scope="col" class="c-minutes"><button type="button" data-sort="minutes">Pulang-pergi</button></th>
+      {% if travels %}<th scope="col" class="c-minutes"><button type="button" data-sort="minutes">Pulang-pergi</button></th>{% endif %}
       <th scope="col" class="c-rent"><button type="button" data-sort="rent">Sewa normal</button></th>
       <th scope="col" class="c-observed"><button type="button" data-sort="observed">Tanggal data</button></th>
       <th scope="col" class="sr">Alasan utama</th>
@@ -165,7 +165,7 @@
         </svg>
       </td>
       <td class="c-signing" data-label="Uang awal" data-key="signing" data-v="{{ a.due_at_signing_idr if a.due_at_signing_idr is not none else '' }}">{{ m.money(a.due_at_signing_idr, a.due_at_signing_known_min_idr) }}</td>
-      <td class="c-minutes" data-label="Pulang-pergi" data-key="minutes" data-v="{{ a.commute.roundtrip_minutes if a.commute.roundtrip_minutes is not none else '' }}">{{ m.minutes(a.commute.roundtrip_minutes) }}</td>
+      {% if travels %}<td class="c-minutes" data-label="Pulang-pergi" data-key="minutes" data-v="{{ a.commute.roundtrip_minutes if a.commute.roundtrip_minutes is not none else '' }}">{{ m.minutes(a.commute.roundtrip_minutes) }}</td>{% endif %}
       <td class="c-rent" data-label="Sewa normal" data-key="rent" data-v="{{ row.rent if row.rent is not none else '' }}">{{ row.rent|rupiah }}{% if row.rent_interval %}<small>per periode bayar</small>{% endif %}</td>
       <td class="c-observed" data-label="Tanggal data" data-key="observed" data-v="{{ row.observed_sort }}">{{ row.observed }}</td>
       <td class="c-why">
@@ -176,7 +176,7 @@
           </div>
           <div class="links">
             <a href="{{ page.url('biaya', kamar=row.id) }}">Rincian biaya<span class="sr"> kamar {{ row.id }}</span></a>
-            <a href="{{ page.url('bukti', kamar=row.id) }}">Bukti<span class="sr"> kamar {{ row.id }}</span></a>
+            <a href="{{ page.url('bukti', kamar=row.id) }}">Detail iklan<span class="sr"> kamar {{ row.id }}</span></a>
             {% if real %}{% for s in row.sources %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">Iklan di {{ s.name }}</a>{% endfor %}{% endif %}
             {% for cost in row.editable %}{% set field = 'u.' ~ cost.category ~ '.' ~ row.id %}{% if field in override_keys %}
             <a href="{{ page.url('bandingkan', drop=[field]) }}">Hapus perkiraan {{ cost.label|lower }}</a>
@@ -205,7 +205,8 @@
   {% endif %}
   <div class="actions">
     <button type="submit" form="pilih-form">Bandingkan 2–3 kamar terpilih</button>
-    {% if show_pareto %}
+    {% if not travels %}
+    {% elif show_pareto %}
     <a class="button" href="{{ page.url('bandingkan') }}">Sembunyikan biaya lawan waktu</a>
     {% else %}
     <a class="button" href="{{ page.url('bandingkan', pareto=1) }}#pareto">Biaya lawan waktu</a>
@@ -213,7 +214,7 @@
     <a class="button" href="/ekspor.json{% if page.kept %}?{{ page.kept|urlencode }}{% endif %}">Ekspor perbandingan (JSON)</a>
   </div>
 </div>
-{% if show_pareto %}
+{% if show_pareto and travels %}
 <section class="panel" aria-labelledby="pareto">
   <h2 id="pareto">Pilihan yang tidak saling mengalahkan</h2>
   <p>Dibandingkan dari total biaya selama tinggal dan waktu pulang-pergi, hanya untuk kamar yang sesuai dan datanya lengkap.</p>
@@ -234,15 +235,15 @@
   <p>Belum ada titik koordinat, jadi peta tidak digambar.</p>
   {% endif %}
   <table class="plain">
-    <thead><tr><th scope="col">Kamar</th><th scope="col">Area</th><th scope="col">Ketelitian titik</th><th scope="col">Garis lurus</th><th scope="col">Pulang-pergi</th></tr></thead>
+    <thead><tr><th scope="col">Kamar</th><th scope="col">Area</th><th scope="col">Ketelitian titik</th>{% if travels %}<th scope="col">Garis lurus</th><th scope="col">Pulang-pergi</th>{% endif %}</tr></thead>
     <tbody>
       {% for p in places.rows %}
       <tr>
         <th scope="row">{{ p.id }} · {{ p.name }}</th>
         <td data-label="Area">{{ p.area }}</td>
         <td data-label="Ketelitian titik">{{ p.precision }}</td>
-        <td data-label="Garis lurus">{% if p.km is not none %}<span class="n">{{ '%.1f'|format(p.km) }} km</span>{% else %}Belum diketahui{% endif %}</td>
-        <td data-label="Pulang-pergi">{{ m.minutes(p.minutes) }}</td>
+        {% if travels %}<td data-label="Garis lurus">{% if p.km is not none %}<span class="n">{{ '%.1f'|format(p.km) }} km</span>{% else %}Belum diketahui{% endif %}</td>
+        <td data-label="Pulang-pergi">{{ m.minutes(p.minutes) }}</td>{% endif %}
       </tr>
       {% endfor %}
     </tbody>

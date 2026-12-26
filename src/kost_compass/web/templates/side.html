@@ -24,7 +24,7 @@
       <div><dt>Biaya bulanan biasa</dt><dd>{{ m.money(a.recurring_idr, a.recurring_known_min_idr, row.missing) }}</dd></div>
       <div><dt>Uang awal</dt><dd>{{ m.money(a.due_at_signing_idr, a.due_at_signing_known_min_idr) }}</dd></div>
       <div><dt>Total {{ a.stay_months }} bulan</dt><dd>{{ m.money(a.horizon_total_idr, a.horizon_known_min_idr) }}</dd></div>
-      <div><dt>Pulang-pergi</dt><dd>{{ m.minutes(a.commute.roundtrip_minutes) }}</dd></div>
+      {% if travels %}<div><dt>Pulang-pergi</dt><dd>{{ m.minutes(a.commute.roundtrip_minutes) }}</dd></div>{% endif %}
     </dl>
     <p class="muted">{{ row.reason|figures }}</p>
   </section>

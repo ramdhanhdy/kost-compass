@@ -18,7 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ..contracts import ContractError, Store
 from ..decision import compare_offers
-from ..ingest.listings import EXCERPTS
+from ..ingest.listings import DESTINATIONS, EXCERPTS
 from . import present
 from .api import router
 from .errors import ApiError, body, field_views
@@ -33,8 +33,8 @@ _SHOWN = 20  # rooms on the first page of a long list
 _PAGES = {
     'bandingkan': ('/', 'Bandingkan', 'Bandingkan'),
     'biaya': ('/biaya', 'Rincian biaya', 'Biaya'),
-    'perubahan': ('/perubahan', 'Apa yang berubah', 'Perubahan'),
-    'bukti': ('/bukti', 'Bukti & pertanyaan', 'Bukti'),
+    'perubahan': ('/perubahan', 'Perjalanan', 'Perjalanan'),
+    'bukti': ('/bukti', 'Detail iklan', 'Detail'),
     'evaluasi': ('/evaluasi', 'Evaluasi', 'Evaluasi'),
 }
 mimetypes.add_type('font/woff2', '.woff2')  # not in every system's table
@@ -72,6 +72,10 @@ class _Page:
         self.choices = filter_choices(everything) if self.real else None
         self.excerpts = self.real and any(o.observations[0].parser_version == EXCERPTS for o in everything[:1])
         params = dict(self.kept)
+        self.travels = not self.real or params.get('tempat', '') in DESTINATIONS
+        if not self.travels:
+            self.kept = [(k, v) for k, v in self.kept if k not in ('hari', 'menit', 'moda', 'tempat')
+                         and (k, v) != ('tujuan', 'fastest_commute')]
         offers = filtered(everything, params) if self.real else everything
         self.total, self.filtering = len(everything), any(params.get(k) for k in FILTERS)
         self.offers = {o.offer_id: o for o in offers}
@@ -122,7 +126,8 @@ class _Page:
     def render(self, template: str, **context: object) -> Response:
         overrides = [(k, v) for k, v in self.kept if k.startswith(OVERRIDE) and v.strip()]
         return templates.TemplateResponse(self.request, template, {
-            'page': self, 'pages': _PAGES, 'scenario': self.scenario, 'result': self.result,
+            'page': self, 'pages': {k: v for k, v in _PAGES.items() if self.travels or k != 'perubahan'},
+            'travels': self.travels, 'scenario': self.scenario, 'result': self.result,
             'synthetic': self.result.data_kind == 'synthetic', 'errors': self.errors, 'real': self.real,
             'names': {i: present.offer_name(o) for i, o in self.offers.items()},
             'modes': {k: v for k, v in present.MODES.items() if not self.real or k in ('ride_hailing', 'motorcycle')},
@@ -210,7 +215,7 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
         return page.render('compare.html', rows=present.rows(page.result, page.offers, page.scenario, shown),
                            counts=counts, view=view, matching=matching, next_count=len(shown) + _SHOWN,
                            verdict=present.verdict(page.result, page.scenario),
-                           strip=present.attendance(page.shortlist(), page.scenario),
+                           strip=present.attendance(page.shortlist(), page.scenario) if page.travels else [],
                            places=present.locations(page.result, page.offers, shown),
                            show_pareto=page.last('pareto') == '1', dominated=present.pareto(page.result))
 
@@ -232,14 +237,17 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
         return page.render(
             'cost.html', offer_id=offer_id, item=item, name=present.offer_name(page.offers[offer_id]),
             row=_row(page, offer_id),
-            columns=present.breakdown(item), promos=present.promo_notes(page.offers[offer_id]),
-            ordinary=present.line_views(item.ordinary_lines, page.scenario, fare),
+            columns=present.breakdown(item, page.travels), promos=present.promo_notes(page.offers[offer_id]),
+            ordinary=present.line_views(
+                [n for n in item.ordinary_lines if page.travels or n.category != 'travel'], page.scenario, fare),
             signing=present.line_views(item.signing_lines, page.scenario),
             editable=present.editable_costs(item, page.scenario), missing=present.missing_items(item))
 
     @app.get('/perubahan')
     def change_page(request: Request) -> Response:
         page = _Page(request, 'perubahan')
+        if not page.travels:
+            return page.render('no_travel.html')
         offers = page.shortlist()
         result = compare_offers(offers, page.scenario)
         view = present.changes(offers, page.scenario, result)

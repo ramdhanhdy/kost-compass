@@ -26,13 +26,18 @@ SOURCES = {'mamikos': 'Mamikos', 'infokost': 'Infokost', 'pinhome': 'Pinhome', '
 EXCERPTS = 'listings-1-excerpts'  # parser version of rows made by ``shareable``
 ROOM_LABELS = {'putri': 'Kost putri', 'putra': 'Kost putra', 'campur': 'Kost campur', None: 'Kost'}
 
-# Work areas a renter can choose: public landmarks, not anyone's address.
+# Places a renter may travel to regularly: public landmarks, not anyone's address.
 DESTINATIONS = {
     'scbd': ('SCBD', -6.2252, 106.8087),
     'sudirman': ('Sudirman (Dukuh Atas)', -6.2008, 106.8228),
     'kuningan': ('Mega Kuningan', -6.2297, 106.8266),
     'blok-m': ('Blok M', -6.2443, 106.8006),
     'tb-simatupang': ('TB Simatupang', -6.2925, 106.8030),
+    'atma-jaya': ('Kampus Atma Jaya Semanggi', -6.2189, 106.8148),
+    'al-azhar': ('Kampus Al Azhar Indonesia', -6.2356, 106.7993),
+    'upn': ('Kampus UPN Veteran Pondok Labu', -6.3158, 106.7951),
+    'pancasila': ('Kampus Universitas Pancasila', -6.3389, 106.8335),
+    'ui': ('Kampus UI Depok', -6.3606, 106.8272),
 }
 
 # Planning figures, not measurements. The app says so and the renter can override the result.
@@ -72,7 +77,7 @@ _FULL = re.compile(r'\bkamar\s*(?:full|penuh)\b', re.I)
 
 
 def distances(row: Mapping[str, Any]) -> dict[str, float]:
-    """Straight-line kilometres to each work area. A shared row carries these instead of its map point."""
+    """Straight-line kilometres to each destination. A shared row carries these instead of its map point."""
     if row.get('km') is not None:
         return {key: row['km'][key] for key in DESTINATIONS if key in row['km']}
     if row['lat'] is None:

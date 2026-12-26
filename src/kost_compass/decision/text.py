@@ -44,7 +44,7 @@ _AMOUNT_QUESTIONS = {
     'electricity': 'Untuk kamar tipe ini, berapa rata-rata biaya listrik per bulan dan apakah ada biaya minimum?',
     'setup_fee': 'Apakah ada biaya awal yang dibayar sekali, dan berapa jumlahnya?',
     'other': 'Apakah ada biaya lain di luar sewa dan listrik, dan berapa jumlahnya?',
-    TRAVEL: 'Berapa ongkos berangkat dan ongkos pulang untuk satu hari kerja?',
+    TRAVEL: 'Berapa ongkos berangkat dan ongkos pulang untuk satu hari bepergian?',
 }
 
 # cause: (reason code or None for the default, message, action, question)

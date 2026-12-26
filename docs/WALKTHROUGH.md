@@ -26,13 +26,13 @@ The same screen in the [light theme](screenshots/bandingkan-1440-light.png) (hea
 
 First month, ordinary month and six-month total side by side, then each line with its origin: recorded (`Tercatat`), calculated (`Dihitung`), assumed or unknown. The deposit is shown apart from expense because it is held, not spent. [Phone view](screenshots/biaya-360.png).
 
-## 3. What changes (`Apa yang berubah`)
+## 3. Travel (`Perjalanan`)
 
 ![Monthly cost against office days, crossing at 10 days](screenshots/perubahan-1440.png)
 
 The thick line marks the cheapest room at each attendance; A and B cross at 10 days. C is a dashed known minimum. The list below shows the order for each range: above 20 days A exceeds the budget. A folded table gives the same numbers. [Phone view](screenshots/perubahan-360.png).
 
-## 4. Evidence and questions (`Bukti & pertanyaan`)
+## 4. Ad details (`Detail iklan`)
 
 ![Listing text with cited spans beside the values](screenshots/bukti-1440.png)
 

@@ -28,7 +28,7 @@
 <div class="room-head">
   <h2>{{ m.tile(offer_id, row.leads) }} {{ name }}</h2>
   {{ m.status(item.status.value) }}
-  <p>{{ scenario.office_days_per_month }} hari ke kantor per bulan, tinggal {{ scenario.stay_months }} bulan</p>
+  <p>{% if travels %}{{ scenario.office_days_per_month }} hari bepergian per bulan, tinggal{% else %}Tinggal{% endif %} {{ scenario.stay_months }} bulan</p>
 </div>
 
 <div class="totals">

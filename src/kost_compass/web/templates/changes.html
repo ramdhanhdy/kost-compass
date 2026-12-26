@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% import "macros.html" as m with context %}
-{% block title %}Apa yang berubah? · Kost Compass{% endblock %}
+{% block title %}Perjalanan · Kost Compass{% endblock %}
 {% macro drawing(c) %}
-<svg class="chart {{ c.name }}" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="Biaya bulanan biasa tiap kamar untuk 0 sampai 31 hari ke kantor. Angka lengkap ada di tabel di bawah.">
+<svg class="chart {{ c.name }}" viewBox="0 0 {{ c.width }} {{ c.height }}" role="img" aria-label="Biaya bulanan biasa tiap kamar untuk 0 sampai 31 hari bepergian. Angka lengkap ada di tabel di bawah.">
   {% for t in c.yticks %}<line class="grid-line" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text class="n axis" x="{{ c.tick_x }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
   {% for t in c.xticks %}<text class="n axis" x="{{ t.x }}" y="{{ c.bottom + 20 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
-  <text class="axis" x="{{ c.right }}" y="{{ c.bottom + 42 }}" text-anchor="end">hari ke kantor per bulan</text>
+  <text class="axis" x="{{ c.right }}" y="{{ c.bottom + 42 }}" text-anchor="end">hari bepergian per bulan</text>
   <text class="axis" x="0" y="{{ c.bottom + 42 }}">juta Rp per bulan</text>
   {% for a in c.areas %}<text class="area{% if a.active %} active{% endif %}" x="{{ a.x }}" y="14" text-anchor="middle">{{ a.label }}</text>{% endfor %}
   <line class="selected" x1="{{ c.selected_x }}" x2="{{ c.selected_x }}" y1="{{ c.top }}" y2="{{ c.bottom + 4 }}"/>
@@ -33,13 +33,13 @@
 {% set runs = view.runs %}
 <div class="page-head" id="jawaban" data-live aria-live="polite">
   {% if runs|length == 2 and runs[0].tie %}
-  <h1>Lebih dari {{ runs[0].tie.label }} hari ke kantor, kamar {{ runs[1].id }} termurah. Kurang dari itu, kamar {{ runs[0].id }}.</h1>
+  <h1>Lebih dari {{ runs[0].tie.label }} hari bepergian, kamar {{ runs[1].id }} termurah. Kurang dari itu, kamar {{ runs[0].id }}.</h1>
   {% elif runs|length == 1 and runs[0].id %}
-  <h1>Kamar {{ runs[0].id }} termurah berapa pun hari ke kantor</h1>
+  <h1>Kamar {{ runs[0].id }} termurah berapa pun hari bepergian</h1>
   {% elif runs|length > 2 and runs|map(attribute='id')|select('none')|list|length == 0 %}
   <h1>Kamar termurah berganti {{ runs|length - 1 }} kali</h1>
   {% else %}
-  <h1>Apa yang berubah?</h1>
+  <h1>Perjalanan</h1>
   {% endif %}
   {% if real and view.ids|length < page.offers|length %}<p class="muted">Digambar: {{ view.ids|length }} dari {{ page.offers|length }} kos, yaitu yang pernah termurah dan beberapa berikutnya.</p>{% endif %}
 </div>
@@ -74,7 +74,7 @@
       {% if view.charts and view.charts[0].leads %}<p>Garis tebal menandai kamar termurah pada jumlah hari itu.</p>{% endif %}
       {% set turning = runs|map(attribute='id')|list %}
       {% for t in view.ties if not real or (t.left in turning and t.right in turning) %}
-      <p data-testid="tie">{{ t.left }} dan {{ t.right }} sama biaya bulanannya pada {{ t.label }} hari ke kantor.{% if t.below and t.above %} Di bawah itu {{ t.below }} lebih murah, di atasnya {{ t.above }}.{% endif %}</p>
+      <p data-testid="tie">{{ t.left }} dan {{ t.right }} sama biaya bulanannya pada {{ t.label }} hari bepergian.{% if t.below and t.above %} Di bawah itu {{ t.below }} lebih murah, di atasnya {{ t.above }}.{% endif %}</p>
       {% endfor %}
       {% for t in view.average_ties %}
       <p>Untuk rata-rata biaya selama {{ scenario.stay_months }} bulan, {{ t.left }} dan {{ t.right }} impas pada {{ t.label }} hari.</p>
@@ -89,7 +89,7 @@
   <section>
     <h2>Perubahan urutan</h2>
     <table class="ranges" data-testid="segments">
-      <thead class="sr"><tr><th scope="col">Hari ke kantor</th><th scope="col">Urutan yang sesuai</th><th scope="col">Lainnya</th></tr></thead>
+      <thead class="sr"><tr><th scope="col">Hari bepergian</th><th scope="col">Urutan yang sesuai</th><th scope="col">Lainnya</th></tr></thead>
       <tbody>
         {% for s in view.segments %}
         <tr {% if s.current %}class="current"{% endif %}>

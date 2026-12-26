@@ -108,8 +108,21 @@ class AppTests(unittest.TestCase):
         return response.text
 
     def test_pages_open_and_carry_no_simulation_label(self):
-        for url in ('/', '/perubahan', '/biaya?kamar=X01', '/bukti?kamar=X01', '/evaluasi', '/?cari=tidakada'):
+        for url in ('/', '/perubahan', '/perubahan?tempat=scbd', '/biaya?kamar=X01', '/bukti?kamar=X01', '/evaluasi', '/?cari=tidakada'):
             self.assertNotIn('Data simulasi', self.get(url))
+
+    def test_travel_counts_only_with_a_destination(self):
+        plain = self.get('/?hari=20')
+        for word in ('id="hari"', 'Pulang-pergi', 'kantor', '>Perjalanan<'):
+            self.assertNotIn(word, plain)
+        with_place = self.get('/?tempat=ui')
+        self.assertIn('id="hari"', with_place)
+        self.assertIn('>Perjalanan<', with_place)
+        self.assertIn('Belum ada tujuan rutin', self.get('/perubahan'))
+        none, some = (self.client.get(url).json()['eligible'] for url in ('/ekspor.json', '/ekspor.json?tempat=ui'))
+        cost = [{r['offer_id']: r['recurring_idr'] for r in rows}['X01'] for rows in (none, some)]
+        self.assertEqual(cost[0], 1_040_000 + 250_000)
+        self.assertGreater(cost[1], cost[0])
 
     def test_original_ad_is_linked(self):
         self.assertIn('href="https://example.invalid/X01"', self.get('/bukti?kamar=X01'))
@@ -137,7 +150,7 @@ class AppTests(unittest.TestCase):
         state = load_state(False, None, self.path)
         for pairs in ([], [('anggaran', '1700000')], [('tujuan', 'fastest_commute')], [('moda', 'motorcycle')]):
             with self.subTest(pairs):
-                scenario = scenario_from_params(state.base_scenario(state.offers), pairs)
+                scenario = scenario_from_params(state.base_scenario(state.offers, {'tempat': 'scbd'}), pairs)
                 grid = sensitivity_grid(state.offers, scenario, office_days=present.DAYS)
                 full = {p.eligible[0] for p in grid if p.eligible}
                 self.assertLessEqual(full, present.leaders(state.offers, scenario))
