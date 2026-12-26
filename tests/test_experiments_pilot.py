@@ -213,7 +213,8 @@ class PublishedResultTests(PilotTestCase):
     def test_published_run_reproduces_its_tables_offline(self):
         with mock.patch('socket.socket.connect', side_effect=AssertionError('network used')):
             pilot.report(output=self.folder)
-        for name in ('main/tables/metrics.csv', 'overlap/tables/metrics.csv', 'summary_checks.csv'):
+        for name in ('main/report.json', 'main/charts/main_endpoint.svg', 'main/tables/metrics.csv',
+                     'overlap/report.json', 'overlap/tables/metrics.csv', 'summary_checks.csv'):
             with self.subTest(name=name):
                 self.assertEqual((self.folder / name).read_text(encoding='utf-8'),
                                  (pilot.TABLES / name).read_text(encoding='utf-8'))
