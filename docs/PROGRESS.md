@@ -1,13 +1,13 @@
 # Release A progress
 
-Branch `build/release-a` · base `0c73e57` · last commit before this update `83b37ae`.
+Branch `build/release-a` · base `0c73e57` · last commit before this update `d52545b`.
 
 | Milestone | State | Lanes |
 |---|---|---|
 | M0 Baseline | done | L01 done 5023a3d, 0d5b027; L02 done 24e896b |
 | M1 Decisions | done | L04 done 70b5c9e; L09 done 77fa630 |
 | M2 App | in progress | L10 running 4c49f2f, bce53eb, dee260b, 22a28b5 |
-| M3 Evidence | in progress | L03 done 7d89309; L05 running bc55864; L06 done 4cf498b; L07 running 030bce3 |
+| M3 Evidence | in progress | L03 done 7d89309; L05 running bc55864; L06 running 4cf498b; L07 done 030bce3, d52545b |
 | M4 Synthetic pilot only | done | L08 done a238d79; L14 done a191ed7 |
 | M5 Synthetic analysis | in progress | L11 running ad3bfd2 |
 | M6 Local release | under review | L09 done 77fa630; L12 done fde1581; L13 done 83b37ae |
@@ -57,4 +57,4 @@ Release B and real collection deferred under the run brief.
 
 ## Next
 
-Repair review findings in L10, L07, L05, L11, then L06 and L12 as seats free. L14 regenerates reports offline after L11. Recheck and accept.
+Check remaining review fixes, regenerate pilot labels offline, recheck all findings and accept.
