@@ -18,6 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from ..contracts import ContractError, Store
 from ..decision import compare_offers
+from ..ingest.listings import EXCERPTS
 from . import present
 from .api import router
 from .errors import ApiError, body, field_views
@@ -69,6 +70,7 @@ class _Page:
         everything = self.state.offers
         self.real = self.state.listings is not None
         self.choices = filter_choices(everything) if self.real else None
+        self.excerpts = self.real and any(o.observations[0].parser_version == EXCERPTS for o in everything[:1])
         params = dict(self.kept)
         offers = filtered(everything, params) if self.real else everything
         self.total, self.filtering = len(everything), any(params.get(k) for k in FILTERS)

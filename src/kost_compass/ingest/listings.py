@@ -23,6 +23,7 @@ from ..geo import haversine_km
 SOURCES = {'mamikos': 'Mamikos', 'infokost': 'Infokost', 'pinhome': 'Pinhome', 'sewakost': 'SewaKost',
            'rukita': 'Rukita'}
 
+EXCERPTS = 'listings-1-excerpts'  # parser version of rows made by ``shareable``
 ROOM_LABELS = {'putri': 'Kost putri', 'putra': 'Kost putra', 'campur': 'Kost campur', None: 'Kost'}
 
 # Work areas a renter can choose: public landmarks, not anyone's address.
@@ -65,9 +66,28 @@ _ELECTRICITY_IN = re.compile(
 _WATER_IN = re.compile(
     r'(?<!tidak )(?<!belum )(?:termasuk|include[ds]?|free|gratis)\s*(?:[\w/]+\s*[,&+]\s*){0,4}(?:dan\s*)?air\b(?!\s*panas)', re.I)
 _DEPOSIT = re.compile(
-    r'deposit(?:\s*(?:sebesar|senilai|:))?\s*(?:rp\.?\s*)?(?P<n>\d(?:[\d.,]*\d)?)(?:\s*(?P<u>juta|jt|ribu|rb|k|%))?', re.I)
+    r'deposit(?:\s*(?:sebesar|senilai|:))?\s*(?:rp\.?\s*)?(?P<n>\d(?:[\d.,]*\d)?)(?:\s*(?P<u>(?:juta|jt|ribu|rb|k)(?![a-z])|%))?', re.I)
 _DEPOSIT_RENT = re.compile(r'deposit\s*(?:sebesar\s*)?(?:1\s*bulan|biaya\s*sewa\s*bulanan)', re.I)
 _FULL = re.compile(r'\bkamar\s*(?:full|penuh)\b', re.I)
+
+
+def distances(row: Mapping[str, Any]) -> dict[str, float]:
+    """Straight-line kilometres to each work area. A shared row carries these instead of its map point."""
+    if row.get('km') is not None:
+        return {key: row['km'][key] for key in DESTINATIONS if key in row['km']}
+    if row['lat'] is None:
+        return {}
+    return {key: round(haversine_km(row['lat'], row['lon'], lat, lon), 1) for key, (_, lat, lon) in DESTINATIONS.items()}
+
+
+def shareable(row: Mapping[str, Any]) -> dict[str, Any]:
+    """The row without listing text or map point: only the short phrases that a value came from."""
+    bundle = bundle_from_row(row)
+    head = bundle.texts[0].text.index('\n') if '\n' in bundle.texts[0].text else len(bundle.texts[0].text)
+    phrases = sorted({(c.evidence_ref.start, c.raw_value) for c in bundle.claims if c.evidence_ref.start > head})
+    lines = list(dict.fromkeys(re.sub(r'\s+', ' ', text).strip() for _, text in phrases))
+    return {**row, 'text': '\n'.join(lines), 'excerpts': True, 'lat': None, 'lon': None, 'precision': 'unknown',
+            'km': distances(row), 'observed_at': row['observed_at'][:10] + 'T00:00:00+00:00'}
 
 
 def _amount(number: str, unit: str | None) -> int | None:
@@ -86,6 +106,7 @@ class _Builder:
         self.row, self.id = row, row['id']
         self.head = f"Harga di halaman iklan: {row['box']}"
         self.text = f"{self.head}\n{row['text']}".strip()
+        self.parser = EXCERPTS if row.get('excerpts') else 'listings-1'
         self.sha = text_digest(self.text)
         self.claims: list[dict] = []
 
@@ -182,10 +203,8 @@ class _Builder:
 
     def routes(self) -> list[dict]:
         row, routes = self.row, []
-        if row['lat'] is None:
-            return routes
-        for key, (_, lat, lon) in DESTINATIONS.items():
-            km = haversine_km(row['lat'], row['lon'], lat, lon) * ROAD_FACTOR
+        for key, straight in distances(row).items():
+            km = straight * ROAD_FACTOR
             minutes = ceil(MINUTES_FIXED + km * MINUTES_PER_KM)
             for mode, (least, per_km) in _FARES.items():
                 cost = max(least, per_km * km) if mode == 'ride_hailing' else least + per_km * km
@@ -226,7 +245,7 @@ class _Builder:
             'observations': [{
                 'observation_id': f'obs-{self.id}' + (f'-{n}' if n else ''), 'source_id': seen['source'],
                 'source_record_key': seen['url'], 'canonical_url': seen['url'], 'observed_at': at,
-                'content_digest': self.sha, 'parser_version': 'listings-1', 'language': 'id', 'data_kind': 'real',
+                'content_digest': self.sha, 'parser_version': self.parser, 'language': 'id', 'data_kind': 'real',
                 'private_artifact_ref': None, 'policy_version': 'local-1'}
                 for n, seen in enumerate([row, *row['also']])],
             'property': {'property_id': f'prop-{self.id}', 'display_name': row['title'], 'area': row['area'],

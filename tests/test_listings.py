@@ -7,7 +7,7 @@ from pathlib import Path
 
 from kost_compass.contracts import ContractError, verify_span
 from kost_compass.decision import sensitivity_grid
-from kost_compass.ingest.listings import bundle_from_row, read_listings
+from kost_compass.ingest.listings import bundle_from_row, read_listings, shareable
 from kost_compass.web import present
 from kost_compass.web.state import load_state, scenario_from_params
 
@@ -45,7 +45,7 @@ class RowTests(unittest.TestCase):
         self.assertIsNone(charge(bundle_from_row(row(text='Dekat halte.')), 'electricity'))
 
     def test_deposit_amount_or_share_of_rent(self):
-        for text, amount, status in (('Deposit: 500rb', 500_000, 'observed'), ('Deposit sebesar 50% dari sewa', 750_000, 'inferred'),
+        for text, amount, status in (('Deposit: 500rb', 500_000, 'observed'), ('Deposit Rp500.000 kamar', 500_000, 'observed'), ('Deposit sebesar 50% dari sewa', 750_000, 'inferred'),
                                      ('Deposit sebesar biaya sewa bulanan', 1_500_000, 'inferred')):
             with self.subTest(text):
                 found = charge(bundle_from_row(row(text=text)), 'deposit')
@@ -62,6 +62,18 @@ class RowTests(unittest.TestCase):
 
     def test_period_not_stated_is_inferred(self):
         self.assertEqual(charge(bundle_from_row(row(price_period_stated=False)), 'rent').status, 'inferred')
+
+    def test_shareable_row_keeps_the_facts_and_drops_the_text(self):
+        full = row(text='Rumah nyaman milik keluarga. Listrik token.\nDeposit sebesar 50% dari sewa. AC, kamar mandi\ndalam. Pemandangan taman.')
+        shared = shareable(full)
+        self.assertNotIn('keluarga', json.dumps(shared))
+        self.assertNotIn('taman', json.dumps(shared))
+        self.assertIsNone(shared['lat'])
+        one, two = bundle_from_row(full), bundle_from_row(shared)
+        facts = [[(c.category, c.treatment, c.amount_idr, c.status) for c in b.offer.charges] for b in (one, two)]
+        self.assertEqual(*facts)
+        self.assertEqual(*[[(f.facility, f.present) for f in b.room_type.facilities] for b in (one, two)])
+        self.assertEqual(*[[(r.route_id, r.outbound_minutes, r.outbound_cost_idr) for r in b.routes] for b in (one, two)])
 
     def test_bad_file_names_the_line(self):
         with tempfile.TemporaryDirectory() as folder:
