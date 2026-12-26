@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Bukti dan pertanyaan · Kost Compass{% endblock %}
+{% block content %}
+<h1>Bukti dan pertanyaan</h1>
+{% if not item %}
+<p class="alert">Belum ada kamar.</p>
+{% else %}
+{{ m.picker(page, 'bukti', offer_id) }}
+<h2>{{ offer_id }} · {{ name }} {{ m.status(item.status.value) }}</h2>
+
+<h3>Pertanyaan untuk pemilik kos</h3>
+{% if view.questions %}
+<p>Salin lalu kirim sendiri bila perlu. Aplikasi tidak mengirim pesan.</p>
+<ul class="questions">
+  {% for q in view.questions %}
+  <li>
+    <strong>{{ q.action }}</strong>
+    <p id="q{{ loop.index }}">{{ q.question }}</p>
+    <button type="button" data-copy="q{{ loop.index }}">Salin</button>
+    <span role="status"></span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>Tidak ada pertanyaan terbuka untuk skenario ini.</p>
+{% endif %}
+{% if item.budget_threshold_text %}<p class="threshold">{{ item.budget_threshold_text }}</p>{% endif %}
+
+<h3>Yang belum pasti</h3>
+<ul data-testid="unresolved">
+  {% for note in item.reasons %}<li>{{ note.message }}</li>{% endfor %}
+  {% if not item.reasons %}<li>Tidak ada untuk syarat yang aktif.</li>{% endif %}
+</ul>
+
+{% if view.assumptions %}
+<h3>Perkiraan penyewa (bukan bukti)</h3>
+<ul>{% for text in view.assumptions %}<li class="assumed">{{ text }}</li>{% endfor %}</ul>
+{% endif %}
+
+<h3>Teks sumber</h3>
+{% for text in view.texts %}
+<blockquote data-testid="source-text">
+  <p>{% for s in text.segments %}{% if s.claims %}<mark title="Dikutip sebagai bukti">{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>
+  <footer>Dicatat {{ text.observed }}</footer>
+</blockquote>
+{% else %}
+<p>Tidak ada teks yang boleh ditampilkan untuk kamar ini.</p>
+{% endfor %}
+
+<h3>Klaim per bidang</h3>
+<table class="cards">
+  <thead><tr><th scope="col">Bidang</th><th scope="col">Nilai</th><th scope="col">Kutipan atau sumber</th><th scope="col">Cara</th><th scope="col">Waktu</th><th scope="col">Status</th></tr></thead>
+  <tbody>
+    {% for c in view.claims %}
+    <tr id="{{ c.id }}" {% if c.conflict %}class="conflict"{% endif %}>
+      <th scope="row" data-label="Bidang">{{ c.field }}</th>
+      <td data-label="Nilai">{{ c.value }}</td>
+      <td data-label="Sumber">{% if c.quote %}“{{ c.quote }}”{% else %}{{ c.source }}{% endif %}</td>
+      <td data-label="Cara">{{ c.method }}{% if c.confidence is not none %} (keyakinan {{ '%.2f'|format(c.confidence) }}){% endif %}</td>
+      <td data-label="Waktu">{{ c.observed }}</td>
+      <td data-label="Status">{{ c.status }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if not view.claims %}<p>Belum ada bukti tercatat.</p>{% endif %}
+{% endif %}
+{% endblock %}

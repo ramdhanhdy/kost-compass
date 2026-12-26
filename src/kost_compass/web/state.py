@@ -1,0 +1,135 @@
+"""Where the app's offers and base scenario come from, and how page parameters change them.
+
+Changes live in the URL. They build a new ``Scenario``; stored offers are never touched.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from ..contracts import (
+    CONTRACT_VERSION, AssumptionField, ContractError, DataKind, FieldError, OfferBundle, Scenario, Store,
+    read_offers, read_scenario,
+)
+from ..store import open_store
+
+LOCAL_STORE = Path('var/private/kost.sqlite')
+_DEMO = Path('examples/demo')
+
+# Page parameter -> scenario key, for the numbers. An empty value switches a limit off.
+_LIMITS = {
+    'anggaran': 'recurring_budget_idr',
+    'uang_awal': 'move_in_limit_idr',
+    'menit': 'max_roundtrip_minutes',
+    'kontrak': 'max_commitment_months',
+    'umur': 'max_evidence_age_days',
+}
+_REQUIRED = {'bulan': 'stay_months', 'hari': 'office_days_per_month'}
+_CHOICES = {'moda': 'mode', 'tujuan': 'objective'}
+OVERRIDE = 'u.'  # u.<charge category>.<offer id> = rupiah per month
+SCENARIO_KEYS = (*_LIMITS, *_REQUIRED, *_CHOICES, 'wajib', 'tersedia')
+
+
+def is_state_key(key: str) -> bool:
+    return key in SCENARIO_KEYS or key.startswith(OVERRIDE)
+
+
+def _demo_dir() -> Path:
+    for root in (Path(__file__).resolve().parents[3], Path.cwd()):
+        if (root / _DEMO / 'offers.jsonl').is_file():
+            return root / _DEMO
+    raise FileNotFoundError(f'demo files not found; run from a checkout that has {_DEMO.as_posix()}')
+
+
+@dataclass
+class AppState:
+    store: Store
+    offline: bool
+    demo_scenario: Scenario | None
+
+    @property
+    def offers(self) -> tuple[OfferBundle, ...]:
+        return self.store.list_offers()
+
+    @property
+    def data_kind(self) -> DataKind:
+        offers = self.offers
+        if offers:
+            return offers[0].data_kind
+        return DataKind.SYNTHETIC if self.offline else DataKind.REAL
+
+    def base_scenario(self, offers: Sequence[OfferBundle]) -> Scenario:
+        if self.demo_scenario is not None:
+            return self.demo_scenario
+        destination = next((r.destination_id for o in offers for r in o.routes), 'tujuan')
+        return Scenario.from_dict({
+            'contract_version': CONTRACT_VERSION, 'scenario_id': 'lokal', 'version': 1,
+            'data_kind': self.data_kind, 'as_of': datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            'stay_months': 6, 'office_days_per_month': 20,
+            'destination': {'destination_id': destination, 'label': 'Tujuan', 'location': None},
+            'mode': 'mixed', 'recurring_budget_idr': None, 'move_in_limit_idr': None,
+            'max_roundtrip_minutes': None,
+        })
+
+
+def load_state(offline: bool, store: Store | None = None) -> AppState:
+    scenario = None
+    if offline:
+        demo = _demo_dir()
+        scenario = read_scenario(demo / 'office20.json')
+        if store is None:
+            store = open_store()
+            for bundle in read_offers(demo / 'offers.jsonl'):
+                store.record_sighting(bundle)
+    return AppState(store if store is not None else open_store(LOCAL_STORE), offline, scenario)
+
+
+def _whole(key: str, text: str) -> int:
+    digits = text.strip().replace('.', '').removeprefix('Rp').strip()
+    if not (digits.isascii() and digits.isdigit() and len(digits) <= 12):
+        raise ContractError([FieldError(key, 'invalid_number', 'must be a whole number')])
+    return int(digits)
+
+
+def with_assumptions(data: dict[str, Any], assumptions: Iterable[Mapping[str, Any]]) -> None:
+    """Add each assumption to scenario JSON, replacing one that sets the same value."""
+    for item in assumptions:
+        target = (item['offer_id'], item['field'], item['key'])
+        data['assumptions'] = [a for a in data['assumptions']
+                               if (a['offer_id'], a['field'], a['key']) != target
+                               and a['assumption_id'] != item['assumption_id']]
+        data['assumptions'].append(dict(item))
+
+
+def scenario_from_params(base: Scenario, params: Sequence[tuple[str, str]]) -> Scenario:
+    """``params`` are the page's query pairs; a repeated key keeps every ``wajib`` and the last of others."""
+    data = base.to_dict()
+    last = dict(params)
+    for key, name in _LIMITS.items():
+        if key in last:
+            data[name] = _whole(key, last[key]) if last[key].strip() else None
+    for key, name in _REQUIRED.items():
+        if last.get(key, '').strip():
+            data[name] = _whole(key, last[key])
+    for key, name in _CHOICES.items():
+        if last.get(key):
+            data[name] = last[key]
+    if 'wajib' in last:
+        data['must_have'] = list(dict.fromkeys(v for k, v in params if k == 'wajib' and v))
+    if 'tersedia' in last:
+        data['require_advertised_available'] = last['tersedia'] == '1'
+    overrides = []
+    for key, value in last.items():
+        if key.startswith(OVERRIDE) and value.strip():
+            _, category, offer_id = (*key.split('.', 2), '', '')[:3]
+            overrides.append({
+                'assumption_id': f'ui-{category}-{offer_id}', 'offer_id': offer_id,
+                'field': AssumptionField.CHARGE_AMOUNT.value, 'key': category, 'value': _whole(key, value),
+                'created_at': data['as_of'], 'note': 'Perkiraan Anda di aplikasi',
+            })
+    with_assumptions(data, overrides)
+    return Scenario.from_dict(data)

@@ -1,0 +1,39 @@
+{% macro status(value) -%}
+<span class="status {{ value }}"><span aria-hidden="true">{{ STATUS_MARK[value] }}</span> {{ STATUS[value] }}</span>
+{%- endmacro %}
+
+{% macro money(total, known_min, missing='') -%}
+{%- if total is not none -%}
+{{ total|rupiah }}
+{%- else -%}
+<span class="unknown">Belum lengkap</span>
+<small>min. {{ known_min|rupiah }}{% if missing %}; belum ada: {{ missing }}{% endif %}</small>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro hidden(pairs) -%}
+{% for key, value in pairs %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+{%- endmacro %}
+
+{% macro picker(page, name, current) %}
+<nav class="picker" aria-label="Pilih kamar">
+  {% for offer_id in page.offers %}
+  <a href="{{ page.url(name, kamar=offer_id) }}" {% if offer_id == current %}aria-current="true"{% endif %}>Kamar {{ offer_id }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro cost_form(page, name, offer_id, cost, extra=()) %}
+{% set field = 'u.' ~ cost.category ~ '.' ~ offer_id %}
+<form method="get" action="{{ pages[name][0] }}" class="cost-form">
+  {{ hidden(page.hidden(field)) }}
+  {{ hidden(extra) }}
+  <label>Perkiraan {{ cost.label|lower }} kamar {{ offer_id }} per bulan (Rp)
+    <input type="number" name="{{ field }}" min="0" step="1" inputmode="numeric" value="{{ cost.value if cost.value is not none else '' }}">
+  </label>
+  <button type="submit">Pakai perkiraan</button>
+  {% if field in override_keys %}
+  <a class="button" data-testid="reset-{{ cost.category }}-{{ offer_id }}" href="{{ page.url(name, drop=[field], **dict(extra)) }}">Hapus perkiraan</a>
+  {% endif %}
+</form>
+{% endmacro %}

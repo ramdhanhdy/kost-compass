@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+{% block title %}Bandingkan kos · Kost Compass{% endblock %}
+{% block content %}
+<h1>Bandingkan kos</h1>
+
+<form method="get" action="/" class="scenario">
+  {{ m.hidden(page.hidden('anggaran', 'uang_awal', 'bulan', 'hari', 'moda', 'menit', 'wajib', 'tujuan', 'kontrak', 'umur', 'tersedia')) }}
+  <div class="grid">
+    <label>Anggaran bulanan (Rp)
+      <input type="number" name="anggaran" min="0" step="1" value="{{ scenario.recurring_budget_idr if scenario.recurring_budget_idr is not none else '' }}">
+    </label>
+    <label>Uang tunai saat masuk (Rp)
+      <input type="number" name="uang_awal" min="0" step="1" value="{{ scenario.move_in_limit_idr if scenario.move_in_limit_idr is not none else '' }}">
+    </label>
+    <label>Lama tinggal (bulan)
+      <input type="number" name="bulan" min="1" max="120" required value="{{ scenario.stay_months }}">
+    </label>
+    <label>Hari ke kantor per bulan
+      <input type="number" name="hari" min="0" max="31" required value="{{ scenario.office_days_per_month }}">
+    </label>
+    <label>Cara bepergian
+      <select name="moda">{% for value, label in MODES.items() %}<option value="{{ value }}" {% if scenario.mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <label>Batas pulang-pergi (menit)
+      <input type="number" name="menit" min="0" value="{{ scenario.max_roundtrip_minutes if scenario.max_roundtrip_minutes is not none else '' }}">
+    </label>
+    <label>Urutkan menurut
+      <select name="tujuan">{% for value, label in OBJECTIVES.items() %}<option value="{{ value }}" {% if scenario.objective == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <fieldset>
+    <legend>Fasilitas wajib</legend>
+    <input type="hidden" name="wajib" value="">
+    {% for value, label in FACILITIES.items() %}
+    <label class="check"><input type="checkbox" name="wajib" value="{{ value }}" {% if value in scenario.must_have %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <details>
+    <summary>Pengaturan lanjutan</summary>
+    <div class="grid">
+      <label>Batas lama kontrak (bulan)
+        <input type="number" name="kontrak" min="1" value="{{ scenario.max_commitment_months if scenario.max_commitment_months is not none else '' }}">
+      </label>
+      <label>Umur data paling lama (hari)
+        <input type="number" name="umur" min="0" value="{{ scenario.max_evidence_age_days if scenario.max_evidence_age_days is not none else '' }}">
+      </label>
+    </div>
+    <input type="hidden" name="tersedia" value="0">
+    <label class="check"><input type="checkbox" name="tersedia" value="1" {% if scenario.require_advertised_available %}checked{% endif %}> Hanya yang diiklankan tersedia</label>
+    <p class="hint">Kolom batas yang dikosongkan berarti tanpa batas.</p>
+  </details>
+  <button type="submit">Bandingkan</button>
+  <a class="button" href="/">Kembali ke skenario awal</a>
+</form>
+
+<ul class="counts" aria-label="Ringkasan">
+  <li class="eligible"><strong data-testid="count-eligible">{{ counts.eligible }}</strong> Sesuai</li>
+  <li class="review"><strong data-testid="count-review">{{ counts.review }}</strong> Perlu dicek</li>
+  <li class="excluded"><strong data-testid="count-excluded">{{ counts.excluded }}</strong> Tidak sesuai</li>
+</ul>
+<p>Diurutkan menurut: <strong>{{ OBJECTIVES[scenario.objective] }}</strong>. Perbandingan memakai {{ scenario.office_days_per_month }} hari kantor per bulan.</p>
+
+{% if not rows %}
+<p class="alert">Belum ada kamar untuk dibandingkan.</p>
+{% else %}
+{% if not counts.eligible %}<p class="alert">Belum ada kamar yang lolos semua syarat. Lihat alasan tiap kamar di bawah.</p>{% endif %}
+
+<form method="get" action="/banding" id="pilih-form">
+  {{ m.hidden(page.kept) }}
+  <table class="cards sortable" data-testid="offers">
+    <caption>Semua kamar, termasuk yang tidak sesuai. Nilai yang belum diketahui selalu ditaruh paling bawah saat diurutkan.</caption>
+    <thead>
+      <tr>
+        <th scope="col">Pilih</th>
+        <th scope="col"><button type="button" data-sort="rank">Kamar</button></th>
+        <th scope="col">Status</th>
+        <th scope="col" class="num"><button type="button" data-sort="rent">Sewa normal</button></th>
+        <th scope="col" class="num"><button type="button" data-sort="recurring">Biaya bulanan biasa</button></th>
+        <th scope="col" class="num"><button type="button" data-sort="signing">Uang awal</button></th>
+        <th scope="col" class="num"><button type="button" data-sort="minutes">Pulang-pergi</button></th>
+        <th scope="col"><button type="button" data-sort="observed">Tanggal data</button></th>
+        <th scope="col">Alasan utama</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% set a = row.a %}
+      <tr id="kamar-{{ row.id }}" data-testid="row-{{ row.id }}" data-offer="{{ row.id }}">
+        <td data-label="Pilih"><input type="checkbox" name="pilih" value="{{ row.id }}" aria-label="Pilih kamar {{ row.id }} untuk dibandingkan"></td>
+        <th scope="row" data-label="Kamar" data-key="rank" data-v="{{ row.rank }}">
+          <div><span class="offer-id">{{ row.id }}</span> {{ row.name }}<small>{{ row.room }}</small></div>
+        </th>
+        <td data-label="Status">{{ m.status(row.status) }}</td>
+        <td data-label="Sewa normal" class="num" data-key="rent" data-v="{{ row.rent if row.rent is not none else '' }}">{{ row.rent|rupiah }}{% if row.rent_interval %}<small>per periode bayar</small>{% endif %}</td>
+        <td data-label="Biaya bulanan" class="num" data-key="recurring" data-v="{{ a.recurring_idr if a.recurring_idr is not none else '' }}">{{ m.money(a.recurring_idr, a.recurring_known_min_idr, row.missing) }}</td>
+        <td data-label="Uang awal" class="num" data-key="signing" data-v="{{ a.due_at_signing_idr if a.due_at_signing_idr is not none else '' }}">{{ m.money(a.due_at_signing_idr, a.due_at_signing_known_min_idr) }}</td>
+        <td data-label="Pulang-pergi" class="num" data-key="minutes" data-v="{{ a.commute.roundtrip_minutes if a.commute.roundtrip_minutes is not none else '' }}">{% if a.commute.roundtrip_minutes is not none %}{{ a.commute.roundtrip_minutes }} menit{% else %}<span class="unknown">Belum diketahui</span>{% endif %}</td>
+        <td data-label="Tanggal data" data-key="observed" data-v="{{ row.observed_sort }}">{{ row.observed }}</td>
+        <td data-label="Alasan utama">
+          {{ row.reason }}
+          {% if a.budget_threshold_text %}<p class="threshold">{{ a.budget_threshold_text }}</p>{% endif %}
+          {% if a.next_question %}<p><strong>{{ a.next_question.action }}</strong></p>{% endif %}
+          <details>
+            <summary>Rincian kamar {{ row.id }}</summary>
+            <ul>
+              {% for note in a.reasons %}<li>{{ note.message }}</li>{% endfor %}
+              {% for note in a.flags %}<li>{{ note.message }}</li>{% endfor %}
+            </ul>
+            <a href="{{ page.url('biaya', kamar=row.id) }}">Rincian biaya</a> ·
+            <a href="{{ page.url('bukti', kamar=row.id) }}">Bukti</a>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <button type="submit">Bandingkan 2–3 kamar terpilih</button>
+</form>
+
+<p>
+  {% if show_pareto %}
+  <a href="{{ page.url('bandingkan') }}">Sembunyikan pilihan yang tidak saling mengalahkan</a>
+  {% else %}
+  <a href="{{ page.url('bandingkan', pareto=1) }}">Tampilkan pilihan yang tidak saling mengalahkan (biaya dan waktu)</a>
+  {% endif %}
+  · <a href="/ekspor.json{% if page.kept %}?{{ page.kept|urlencode }}{% endif %}">Ekspor perbandingan (JSON)</a>
+</p>
+{% if show_pareto %}
+<section aria-labelledby="pareto">
+  <h2 id="pareto">Pilihan yang tidak saling mengalahkan</h2>
+  <p>Dibandingkan dari total biaya selama tinggal dan waktu pulang-pergi, hanya untuk kamar yang sesuai dan datanya lengkap.</p>
+  <p><strong>{{ result.pareto_offer_ids|join(', ') or 'Belum ada' }}</strong></p>
+  <ul>{% for line in dominated %}<li>{{ line }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<details class="map">
+  <summary>Lokasi (skema tanpa peta daring)</summary>
+  {% if places.points %}
+  <svg viewBox="0 0 400 220" role="img" aria-label="Posisi relatif kamar yang punya titik koordinat">
+    {% for p in places.points %}
+    <a href="#kamar-{{ p.id }}"><circle cx="{{ p.x }}" cy="{{ p.y }}" r="7"/><text x="{{ p.x + 10 }}" y="{{ p.y + 5 }}">{{ p.id }}</text></a>
+    {% endfor %}
+  </svg>
+  {% else %}
+  <p>Tidak ada titik koordinat, jadi tidak ada yang digambar. Gunakan tabel berikut.</p>
+  {% endif %}
+  <table class="cards">
+    <thead><tr><th scope="col">Kamar</th><th scope="col">Area</th><th scope="col">Ketelitian titik</th><th scope="col">Garis lurus</th><th scope="col">Pulang-pergi</th></tr></thead>
+    <tbody>
+      {% for p in places.rows %}
+      <tr>
+        <th scope="row" data-label="Kamar">{{ p.id }} · {{ p.name }}</th>
+        <td data-label="Area">{{ p.area }}</td>
+        <td data-label="Ketelitian titik">{{ p.precision }}</td>
+        <td data-label="Garis lurus">{% if p.km is not none %}{{ '%.1f'|format(p.km) }} km (bukan jarak tempuh){% else %}Belum diketahui{% endif %}</td>
+        <td data-label="Pulang-pergi">{% if p.minutes is not none %}{{ p.minutes }} menit{% else %}Belum diketahui{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+{% endblock %}

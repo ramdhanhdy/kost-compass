@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Apa yang berubah? · Kost Compass{% endblock %}
+{% block content %}
+<h1>Apa yang berubah?</h1>
+
+<form method="get" action="/perubahan" class="slider" data-autosubmit>
+  {{ m.hidden(page.hidden('hari')) }}
+  <input type="hidden" name="sebelum" value="{{ scenario.office_days_per_month }}">
+  <label for="hari">Hari ke kantor per bulan: <output for="hari" data-testid="days">{{ scenario.office_days_per_month }}</output></label>
+  <input type="range" id="hari" name="hari" min="0" max="31" step="1" value="{{ scenario.office_days_per_month }}">
+  <button type="submit">Hitung ulang</button>
+  {% if previous is not none %}
+  <a class="button" data-testid="undo" href="{{ page.url('perubahan', hari=previous) }}">Urungkan (kembali ke {{ previous }} hari)</a>
+  {% endif %}
+</form>
+
+<h2>Urutan pada {{ scenario.office_days_per_month }} hari</h2>
+<ol class="order" data-testid="order">
+  {% for a in result.eligible + result.unranked %}
+  <li data-offer="{{ a.offer_id }}"><strong>{{ a.offer_id }}</strong> {{ a.recurring_idr|rupiah }} per bulan</li>
+  {% endfor %}
+</ol>
+{% if not (result.eligible or result.unranked) %}<p class="alert">Belum ada kamar yang sesuai pada jumlah hari ini.</p>{% endif %}
+<ul class="others">
+  {% for row in rows if row.status != 'eligible' %}
+  <li data-testid="other-{{ row.id }}">{{ m.status(row.status) }} <strong>{{ row.id }}</strong>: {{ row.reason }}
+    {% if row.a.next_question %}<em>{{ row.a.next_question.action }}</em>{% endif %}</li>
+  {% endfor %}
+</ul>
+
+{% if view.thresholds %}
+<h2>Ambang yang perlu diketahui</h2>
+<ul data-testid="thresholds">{% for text in view.thresholds %}<li class="threshold">{{ text }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if editable %}
+<h2>Coba perkiraan biaya</h2>
+<p>Data dari sumber tetap tercatat seperti aslinya.</p>
+{% for offer_id, costs in editable %}{% for cost in costs %}{{ m.cost_form(page, 'perubahan', offer_id, cost) }}{% endfor %}{% endfor %}
+{% endif %}
+
+<h2>Biaya bulanan menurut hari kantor</h2>
+{% set c = view.chart %}
+{% if c %}
+<figure>
+  <svg class="chart" viewBox="0 0 460 320" role="img" aria-labelledby="chart-title">
+    <title id="chart-title">Biaya bulanan biasa tiap kamar untuk 0 sampai 31 hari kantor. Angka lengkap ada di tabel di bawah.</title>
+    {% for t in c.yticks %}<line class="grid-line" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}"/><text x="{{ c.left - 6 }}" y="{{ t.y + 5 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+    {% for t in c.xticks %}<text x="{{ t.x }}" y="{{ c.bottom + 20 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
+    <text x="{{ (c.left + c.right) / 2 }}" y="314" text-anchor="middle">Hari kantor per bulan</text>
+    <text x="4" y="12">juta Rp</text>
+    <line class="selected" x1="{{ c.selected_x }}" x2="{{ c.selected_x }}" y1="{{ c.top }}" y2="{{ c.bottom }}"/>
+    {% for mark in c.marks %}
+    <line class="tie" x1="{{ mark.x }}" x2="{{ mark.x }}" y1="{{ c.top }}" y2="{{ c.bottom }}"/>
+    <text class="tie-label" x="{{ mark.x + 4 }}" y="{{ c.bottom - 8 - 18 * mark.row }}">{{ mark.label }}</text>
+    {% endfor %}
+    {% for s in c.series %}<polyline class="series s{{ s.style }}" points="{{ s.points }}" stroke-dasharray="{{ s.dash }}"/>{% endfor %}
+    {% for l in c.labels %}<text class="series-label" x="{{ c.label_x }}" y="{{ l.y + 5 }}">{{ l.id }}</text>{% endfor %}
+  </svg>
+  <figcaption>Garis diberi huruf kamar dan pola garis berbeda. Garis tegak penuh menandai pilihan Anda saat ini. Kamar dengan biaya belum lengkap tidak digambar.</figcaption>
+</figure>
+{% else %}
+<p>Belum ada biaya lengkap yang bisa digambar.</p>
+{% endif %}
+
+{% if view.ties %}
+<ul data-testid="ties">
+  {% for t in view.ties %}
+  <li>{{ t.left }} dan {{ t.right }} sama biaya bulanannya pada {{ t.label }} hari kantor. Di bawah itu {{ t.below }} lebih murah, di atasnya {{ t.above }} lebih murah.</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if view.average_ties %}
+<p>Untuk tujuan lain, yaitu rata-rata biaya selama {{ scenario.stay_months }} bulan:</p>
+<ul>
+  {% for t in view.average_ties %}
+  <li>{{ t.left }} dan {{ t.right }} impas pada {{ t.label }} hari kantor per bulan.</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<h2>Perubahan urutan</h2>
+<ul data-testid="segments">{% for text in view.segments %}<li>{{ text }}</li>{% endfor %}</ul>
+
+{% if view.points %}
+<details>
+  <summary>Tabel angka untuk grafik</summary>
+  <table class="compact" data-testid="chart-table">
+    <thead><tr><th scope="col">Hari</th>{% for id in view.ids %}<th scope="col" class="num">{{ id }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for p in view.points %}
+      <tr><th scope="row">{{ p.office_days_per_month }}</th>{% for id in view.ids %}<td class="num">{% if p.recurring_idr[id] is not none %}{{ p.recurring_idr[id]|rupiah }}{% else %}–<span class="sr">belum diketahui</span>{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p>Tanda – berarti belum diketahui.</p>
+</details>
+{% endif %}
+{% endblock %}

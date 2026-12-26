@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block title %}Rincian biaya · Kost Compass{% endblock %}
+{% block content %}
+<h1>Rincian biaya</h1>
+{% if not item %}
+<p class="alert">Belum ada kamar untuk dirinci.</p>
+{% else %}
+{{ m.picker(page, 'biaya', offer_id) }}
+<h2>{{ offer_id }} · {{ name }} {{ m.status(item.status.value) }}</h2>
+<p>{{ scenario.office_days_per_month }} hari kantor per bulan, tinggal {{ scenario.stay_months }} bulan.</p>
+
+<div class="columns">
+  {% for column in columns %}
+  <section class="card" data-testid="column-{{ loop.index }}">
+    <h3>{{ column.title }}</h3>
+    <p class="big">{{ m.money(column.total, column.known_min, missing) }}</p>
+    <svg class="stack" viewBox="0 0 1000 24" preserveAspectRatio="none" aria-hidden="true">
+      {% for s in column.segments if s.width %}<rect class="seg {{ s.key }}" x="{{ s.x }}" y="0" width="{{ s.width }}" height="24"/>{% endfor %}
+    </svg>
+    <ul class="legend">
+      {% for s in column.segments %}
+      <li><span class="swatch {{ s.key }}" aria-hidden="true"></span>{{ s.label }}: {{ s.amount|rupiah }}{% if s.open %} <span class="unknown">+ belum diketahui</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+
+<section class="deposit" data-testid="deposit">
+  <h3>Deposit (uang ditahan, bukan biaya)</h3>
+  <p class="big">{{ item.refundable_deposit_idr|rupiah }}</p>
+  <p>Kembali bila syarat terpenuhi. Tidak masuk ke batang biaya di atas. Deposit yang tidak kembali dihitung sebagai biaya.</p>
+</section>
+
+<dl class="facts">
+  <dt>Uang tunai saat masuk</dt><dd data-testid="signing">{{ m.money(item.due_at_signing_idr, item.due_at_signing_known_min_idr) }}</dd>
+  <dt>Rata-rata per bulan selama tinggal</dt><dd>{{ item.horizon_average_idr|rupiah }}</dd>
+  <dt>Masa terikat</dt><dd>{% if item.commitment_months %}{{ item.commitment_months }} bulan{% else %}Belum diketahui{% endif %}</dd>
+  <dt>Sewa yang tetap dibayar setelah masa tinggal</dt><dd>{{ item.beyond_stay_idr|rupiah }}</dd>
+  <dt>Promo</dt><dd>{% if promos %}{% for note in promos %}{{ note }} {% endfor %}{% else %}Tidak ada promo tercatat{% endif %}</dd>
+</dl>
+
+{% if item.budget_threshold_text %}<p class="threshold">{{ item.budget_threshold_text }}</p>{% endif %}
+{% if item.next_question %}<p><strong>{{ item.next_question.action }}</strong></p>{% endif %}
+{% for note in item.flags %}{% if note.code == 'assumption_applied' %}<p class="assumed">{{ note.message }}</p>{% endif %}{% endfor %}
+
+{% if editable %}
+<h3>Perkiraan Anda</h3>
+<p>Perkiraan hanya dipakai untuk hitungan ini. Data dari sumber tidak diubah.</p>
+{% for cost in editable %}{{ m.cost_form(page, 'biaya', offer_id, cost, [('kamar', offer_id)]) }}{% endfor %}
+{% endif %}
+
+{% for title, lines in [('Bulan biasa per baris', ordinary), ('Dibayar saat masuk', signing)] %}
+<h3>{{ title }}</h3>
+<table class="cards">
+  <thead><tr><th scope="col">Pos</th><th scope="col" class="num">Jumlah</th><th scope="col">Status</th><th scope="col">Sumber</th></tr></thead>
+  <tbody>
+    {% for line in lines %}
+    <tr>
+      <th scope="row" data-label="Pos">{{ line.label }}</th>
+      <td data-label="Jumlah" class="num">{{ line.amount|rupiah }}</td>
+      <td data-label="Status">{{ line.status }}</td>
+      <td data-label="Sumber">
+        {% for claim in line.claims %}<a href="{{ page.url('bukti', kamar=offer_id) }}#{{ claim }}">bukti {{ loop.index }}</a> {% endfor %}
+        {% for a in line.assumptions %}<span class="assumed">perkiraan: {{ a.note or 'penyewa' }}</span>{% endfor %}
+        {% if not line.claims and not line.assumptions %}{% if line.category == 'travel' %}hitungan rute{% else %}belum ada sumber{% endif %}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+
+<details>
+  <summary>Tabel per bulan</summary>
+  <table class="cards">
+    <thead><tr><th scope="col">Bulan</th><th scope="col" class="num">Biaya</th><th scope="col" class="num">Dibayar tunai setelah masuk</th></tr></thead>
+    <tbody>
+      {% for month in item.months %}
+      <tr>
+        <th scope="row" data-label="Bulan">{{ month.month }}</th>
+        <td data-label="Biaya" class="num">{{ m.money(month.expense_idr, month.expense_known_min_idr) }}</td>
+        <td data-label="Tunai" class="num">{{ month.cash_out_idr|rupiah }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Kost Compass{% endblock %}</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#isi">Langsung ke isi</a>
+  <header>
+    <div class="brand">
+      <strong>Kost Compass</strong>
+      {% if synthetic %}<span class="simulated" data-testid="data-simulasi">Data simulasi</span>{% endif %}
+    </div>
+    {% if pages %}
+    <nav aria-label="Layar">
+      {% for key, (path, label) in pages.items() %}
+      <a href="{{ page.url(key) }}" {% if page.name == key %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+  </header>
+  <main id="isi">
+    {% if synthetic %}
+    <p class="note">Semua kamar, harga, dan waktu tempuh di sini dibuat untuk contoh. Bukan iklan atau penawaran nyata.</p>
+    {% endif %}
+    {% if errors %}
+    <div class="alert" role="alert">
+      <strong>Isian tidak dapat dipakai; hasil di bawah memakai skenario awal.</strong>
+      <ul>{% for e in errors %}<li><code>{{ e.path }}</code>: {{ e.message }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    <p>Aplikasi lokal: tidak mengirim pesan dan tidak memanggil layanan luar. “Tersedia” di iklan bukan jaminan kamar masih kosong.</p>
+    {% if result %}<p class="hash">Sidik skenario: <code data-testid="scenario-hash">{{ result.scenario_hash }}</code></p>{% endif %}
+  </footer>
+</body>
+</html>

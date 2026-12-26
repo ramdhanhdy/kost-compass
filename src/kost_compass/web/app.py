@@ -1,0 +1,234 @@
+"""The FastAPI application: five server-rendered screens over one scenario held in the URL."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from importlib.metadata import PackageNotFoundError, version
+from pathlib import Path
+from urllib.parse import urlencode
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from ..contracts import ContractError, Store
+from ..decision import compare_offers
+from . import present
+from .api import router
+from .errors import ApiError, body, field_views
+from .state import OVERRIDE, AppState, is_state_key, load_state, scenario_from_params
+
+LOOPBACK_HOSTS = ('127.0.0.1', 'localhost', '::1')
+_HERE = Path(__file__).parent
+_PAGES = {
+    'bandingkan': ('/', 'Bandingkan kos'),
+    'biaya': ('/biaya', 'Rincian biaya'),
+    'perubahan': ('/perubahan', 'Apa yang berubah?'),
+    'bukti': ('/bukti', 'Bukti dan pertanyaan'),
+    'evaluasi': ('/evaluasi', 'Evaluasi'),
+}
+_HEADERS = {
+    'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+}
+
+templates = Jinja2Templates(directory=_HERE / 'templates')
+templates.env.filters['rupiah'] = present.rupiah
+for _name in ('STATUS', 'STATUS_MARK', 'CATEGORIES', 'FACILITIES', 'MODES', 'OBJECTIVES'):
+    templates.env.globals[_name] = getattr(present, _name)
+
+
+def _version() -> str:
+    try:
+        return version('kost-compass')
+    except PackageNotFoundError:
+        return '0.1.0'
+
+
+class _Page:
+    """The offers, the scenario the URL describes and its comparison."""
+
+    def __init__(self, request: Request, name: str):
+        self.request, self.name = request, name
+        self.state: AppState = request.app.state.kost
+        self.pairs = request.query_params.multi_items()
+        self.kept = [(k, v) for k, v in self.pairs if is_state_key(k)]
+        offers = self.state.offers
+        self.offers = {o.offer_id: o for o in offers}
+        base = self.state.base_scenario(offers)
+        self.errors: list[dict] = []
+        try:
+            self.scenario = scenario_from_params(base, self.kept)
+            self.result = compare_offers(offers, self.scenario)
+        except ContractError as error:
+            # Show what is wrong and fall back to the unchanged scenario.
+            self.errors = field_views(error.errors)
+            self.scenario, self.result = base, compare_offers(offers, base)
+
+    def url(self, page: str, drop: Sequence[str] = (), **changes: object) -> str:
+        """Another page with the same scenario, some parameters changed or dropped."""
+        pairs = [(k, v) for k, v in self.kept if k not in drop and k not in changes]
+        pairs += [(k, str(v)) for k, v in changes.items()]
+        return _PAGES[page][0] + (f'?{urlencode(pairs)}' if pairs else '')
+
+    def hidden(self, *drop: str) -> list[tuple[str, str]]:
+        """State a form must carry along because it has no control for it."""
+        return [(k, v) for k, v in self.kept if k not in drop]
+
+    def last(self, key: str, default: str = '') -> str:
+        return dict(self.pairs).get(key, default)
+
+    def chosen(self) -> str | None:
+        """The offer named by ``kamar``, or the first in comparison order."""
+        wanted = self.last('kamar')
+        if wanted:
+            if wanted not in self.offers:
+                raise HTTPException(404)
+            return wanted
+        return next((a.offer_id for a in present.assessments(self.result)), None)
+
+    def render(self, template: str, **context: object) -> Response:
+        overrides = [(k, v) for k, v in self.kept if k.startswith(OVERRIDE) and v.strip()]
+        return templates.TemplateResponse(self.request, template, {
+            'page': self, 'pages': _PAGES, 'scenario': self.scenario, 'result': self.result,
+            'synthetic': self.result.data_kind == 'synthetic', 'errors': self.errors,
+            'override_keys': [k for k, _ in overrides], **context,
+        }, status_code=422 if self.errors else 200)
+
+
+def _rows(page: _Page) -> list[dict]:
+    return present.rows(page.result, page.offers)
+
+
+def create_app(*, offline: bool = True, store: Store | None = None, token: str | None = None,
+               hosts: Sequence[str] | None = LOOPBACK_HOSTS) -> FastAPI:
+    """``token`` null disables import and review. ``hosts`` null accepts any Host header."""
+    app = FastAPI(title='Kost Compass', docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.kost = load_state(offline, store)
+    app.state.token = token
+    app.mount('/static', StaticFiles(directory=_HERE / 'static'), name='static')
+    app.include_router(router)
+
+    @app.middleware('http')
+    async def secure(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.update(_HEADERS)
+        return response
+
+    if hosts is not None:
+        # Stops another web page from reaching the loopback server under its own host name.
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(hosts))
+
+    def error(request: Request, status: int, code: str, fields=()) -> Response:
+        payload = body(code, fields)
+        if request.url.path.startswith('/api/'):
+            return JSONResponse(payload, status_code=status)
+        return templates.TemplateResponse(request, 'error.html', {'error': payload['error']}, status_code=status)
+
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError):
+        return error(request, exc.status, exc.code, exc.fields)
+
+    @app.exception_handler(ContractError)
+    async def contract_error(request: Request, exc: ContractError):
+        return error(request, 422, 'invalid_request', exc.errors)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException):
+        code = {404: 'not_found', 405: 'method_not_allowed'}.get(exc.status_code, 'invalid_request')
+        return error(request, exc.status_code, code)
+
+    from fastapi.exceptions import RequestValidationError
+
+    @app.exception_handler(RequestValidationError)
+    async def query_error(request: Request, exc: RequestValidationError):
+        return error(request, 422, 'invalid_request')
+
+    @app.get('/health')
+    def health() -> dict:
+        state: AppState = app.state.kost
+        return {'status': 'ok', 'version': _version(), 'offline': state.offline, 'data_kind': state.data_kind,
+                'ready': True, 'mode': 'demo' if state.offline else 'local'}
+
+    @app.get('/')
+    def compare_page(request: Request) -> Response:
+        page = _Page(request, 'bandingkan')
+        counts = {
+            'eligible': len(page.result.eligible) + len(page.result.unranked),
+            'review': len(page.result.review), 'excluded': len(page.result.excluded),
+        }
+        return page.render('compare.html', rows=_rows(page), counts=counts,
+                           places=present.locations(page.result, page.offers),
+                           show_pareto=page.last('pareto') == '1', dominated=present.pareto(page.result))
+
+    @app.get('/banding')
+    def side_by_side(request: Request) -> Response:
+        page = _Page(request, 'bandingkan')
+        wanted = list(dict.fromkeys(v for k, v in page.pairs if k == 'pilih'))
+        chosen = [r for r in _rows(page) if r['id'] in wanted]
+        return page.render('side.html', rows=chosen[:3], too_few=len(chosen) < 2, too_many=len(chosen) > 3)
+
+    @app.get('/biaya')
+    def cost_page(request: Request) -> Response:
+        page = _Page(request, 'biaya')
+        offer_id = page.chosen()
+        if offer_id is None:
+            return page.render('cost.html', item=None, offer_id=None)
+        item = next(a for a in present.assessments(page.result) if a.offer_id == offer_id)
+        assumed = {a.assumption_id: a for a in page.scenario.assumptions}
+        return page.render(
+            'cost.html', offer_id=offer_id, item=item, name=present.offer_name(page.offers[offer_id]),
+            columns=present.breakdown(item), promos=present.promo_notes(page.offers[offer_id]),
+            ordinary=present.line_views(item.ordinary_lines, assumed),
+            signing=present.line_views(item.signing_lines, assumed),
+            editable=present.editable_costs(item, page.scenario), missing=present.missing_items(item))
+
+    @app.get('/perubahan')
+    def change_page(request: Request) -> Response:
+        page = _Page(request, 'perubahan')
+        offers = tuple(page.offers.values())
+        view = present.changes(offers, page.scenario, page.result)
+        unknown = [(a, present.editable_costs(a, page.scenario)) for a in present.assessments(page.result)]
+        previous = page.last('sebelum')
+        return page.render(
+            'changes.html', view=view, rows=_rows(page),
+            previous=previous if previous.isdigit() and int(previous) != page.scenario.office_days_per_month
+            else None,
+            editable=[(a.offer_id, costs) for a, costs in unknown if costs])
+
+    @app.get('/bukti')
+    def evidence_page(request: Request) -> Response:
+        page = _Page(request, 'bukti')
+        offer_id = page.chosen()
+        if offer_id is None:
+            return page.render('evidence.html', item=None, offer_id=None)
+        item = next(a for a in present.assessments(page.result) if a.offer_id == offer_id)
+        offer = page.offers[offer_id]
+        return page.render('evidence.html', offer_id=offer_id, item=item, name=present.offer_name(offer),
+                           view=present.evidence(offer, item, page.scenario))
+
+    @app.get('/evaluasi')
+    def evaluation_page(request: Request) -> Response:
+        page = _Page(request, 'evaluasi')
+        kind = page.last('data', 'synthetic' if page.result.data_kind == 'synthetic' else 'real')
+        if kind not in ('synthetic', 'real'):
+            raise HTTPException(404)
+        loaded = [o for o in page.offers.values() if o.data_kind == kind]
+        return page.render('evaluation.html', kind=kind, offers=len(loaded),
+                           claims=sum(len(o.claims) for o in loaded),
+                           sources=len({present.current_observation(o).source_id for o in loaded}))
+
+    @app.get('/ekspor.json')
+    def export(request: Request) -> Response:
+        """The comparison as ``compare`` writes it: no listing text, routes or source links."""
+        page = _Page(request, 'bandingkan')
+        if page.errors:
+            return JSONResponse({'error': {'code': 'invalid_request', 'fields': page.errors}}, status_code=422)
+        return Response(page.result.to_json(), media_type='application/json', headers={
+            'Content-Disposition': 'attachment; filename="perbandingan-kost.json"'})
+
+    return app

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Evaluasi · Kost Compass{% endblock %}
+{% block content %}
+<h1>Evaluasi</h1>
+<p class="alert" data-testid="pending"><strong>Menunggu evaluasi nyata.</strong> Belum ada data iklan asli yang dikumpulkan atau dilabeli, jadi belum ada angka kinerja yang ditampilkan.</p>
+
+<nav class="picker" aria-label="Jenis bukti">
+  <a href="{{ page.url('evaluasi', data='synthetic') }}" {% if kind == 'synthetic' %}aria-current="true"{% endif %}>Data simulasi</a>
+  <a href="{{ page.url('evaluasi', data='real') }}" {% if kind == 'real' %}aria-current="true"{% endif %}>Data asli</a>
+</nav>
+
+<h2>Komposisi data yang dimuat</h2>
+{% if offers %}
+<dl class="facts">
+  <dt>Kamar</dt><dd>{{ offers }}</dd>
+  <dt>Klaim bukti</dt><dd>{{ claims }}</dd>
+  <dt>Sumber</dt><dd>{{ sources }}</dd>
+</dl>
+{% else %}
+<p data-testid="no-data">Tidak ada data {{ 'asli' if kind == 'real' else 'simulasi' }} yang dimuat.</p>
+{% endif %}
+
+<h2>Status pengukuran</h2>
+<table class="cards">
+  <thead><tr><th scope="col">Ukuran</th><th scope="col">Nilai</th><th scope="col">Keterangan</th></tr></thead>
+  <tbody>
+    {% for name, why in [
+      ('Ketepatan harga dan periode bayar', 'Perlu label manusia pada data asli'),
+      ('Cakupan jawaban', 'Perlu label manusia pada data asli'),
+      ('Biaya per iklan', 'Belum diukur pada data asli'),
+      ('Waktu putar ulang (replay)', 'Putar ulang tidak mengukur layanan luar'),
+      ('Latensi layanan langsung', 'Aplikasi ini tidak memanggil layanan luar'),
+      ('Pilihan penyewa', 'Belum ada uji dengan penyewa'),
+    ] %}
+    <tr><th scope="row" data-label="Ukuran">{{ name }}</th><td data-label="Nilai">Belum tersedia</td><td data-label="Keterangan">{{ why }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Status pengujian</h2>
+<p>Aplikasi tidak menjalankan atau menyimpan hasil tes, sehingga tidak menampilkan lulus atau gagal. Periksa sendiri dengan:</p>
+<pre><code>python -m unittest discover -s tests -v
+kost-compass evaluate --manifest examples/demo/replay.json --offline</code></pre>
+<p>Perintah kedua memutar ulang jawaban buatan. Angkanya hanya menguji cara hitung, bukan mutu sistem mana pun.</p>
+{% endblock %}
