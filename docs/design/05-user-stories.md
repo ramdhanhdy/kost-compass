@@ -99,7 +99,64 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 ## Page 2: Detail kost
 
-Written after page 1 is approved.
+**Status:** story proposed 27 December 2026, waiting for approval.
+
+**Story.** As someone who found a kost that looks right, I want to see the room, the monthly cost and the house rules in one place, so that I can decide whether to contact the owner.
+
+**Opens from** a pin card, the list or a shared link. On a phone it covers the map; on a desktop it takes the place of the list and the map stays. Back returns to the same map position, filters and list position.
+
+### What the person does
+
+1. **Looks.** Photos first, large, swiped sideways. Name, type of kost, area and distance to their destination sit right under them.
+2. **Picks a room.** Each room type shows its price and whether it is available. Choosing one changes the price, the facilities and the photo. A building with one room type skips this.
+3. **Checks the cost.** Rent, electricity and the monthly total. Deposit and minimum stay appear when the ad states them.
+4. **Checks daily life.** Facilities in the room, shared facilities, then the rules people get caught by: gate hours, guests, couples, pets, smoking.
+5. **Checks the surroundings.** A small map with the nearest station, busway stop, minimarket, laundry, clinic and mall, in metres.
+6. **Acts.** A bar that stays at the bottom: monthly cost, heart, and "Hubungi pemilik", which opens the original ad.
+
+### Asking the owner
+
+What the ad does not state is not listed as missing. It becomes a short message, ready to copy: "Halo, kamar Queen A masih tersedia? Depositnya berapa, dan minimal sewa berapa bulan?" It only asks what we do not know.
+
+### Smaller stories
+
+- As a couple, I want to see at once whether we may live there.
+- As someone who comes home late, I want to see the gate hours before I fall for the photos.
+- As someone choosing with family, I want to send a link that opens this kost directly.
+- As someone looking at a full kost, I want two or three similar ones nearby, so that I do not have to start over.
+
+### States
+
+- **Full:** marked beside the price; similar kosts nearby take the place of "Hubungi pemilik".
+- **Availability unknown:** the message asks it first.
+- **No photo:** the map takes the top.
+- **The ad is gone:** the kost leaves the app at the next refresh; an old link opens the map around it.
+
+### Done when
+
+- Cost, availability and rules are found without opening the original ad.
+- Nothing on the page repeats, warns or explains itself.
+- Opening it from the map feels instant: the text is there at once, photos follow.
+
+### What the data supports today
+
+Of the 138 published buildings, how many ads mention it:
+
+| Fact | Buildings |
+|---|---:|
+| Distance to station, busway, minimarket, laundry, clinic, mall | 138 |
+| Private bathroom, yes or no | 127 |
+| Bed, AC, room size, parking, wifi, kitchen | 104 to 117 |
+| Gate hours, guest rules | about 93 |
+| Couples, laundry | 68 to 78 |
+| Pets, smoking | 50 to 58 |
+| Minimum stay | 44 |
+| Deposit amount | 23 |
+| More than one room type | 44 |
+
+- Facilities and rules are still plain ad text. They have to be sorted into fixed items before this page can show them.
+- The saved pages hold more photos than the one we use. Collection has to store the building's own set and leave out photos of neighbouring listings.
+- Owners' phone numbers are removed on purpose, so contact goes through the original ad.
 
 ## Page 3: Simpanan
 
