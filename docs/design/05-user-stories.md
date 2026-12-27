@@ -126,12 +126,14 @@ One block, right under the room choice. It opens with a verdict, "Layak disurvei
 | Harga | Is it fair for what you get? | Our data: the median of comparable kosts nearby |
 | Di dalam kamar | What is in the room at this price? | Our data: the ad |
 | Fasilitas umum | What is shared? | Our data: the ad |
-| Hasil survei | Was it like the ad? | Our users, after their visit |
-| Kata penghuni | What do people who lived there say? | Google Maps, shown live |
+| Hasil survei | Was it like the ad? | Our users, after their visit; free text is read by a decision model as it arrives |
+| Kata penghuni | What do people who lived there say? | Open: see "Google reviews" below |
 
-- **The verdict uses the first four.** Google's terms forbid storing reviews or making new content from them, so its rating and reviews stand beside the verdict under the Google Maps name, fetched when the page opens. We store only the place ID.
+- **The verdict uses the first four.** Google reviews stay out of it unless Google agrees in writing.
 - **A price far below comparable kosts is not praise.** It becomes "Tanya dulu", with what to ask.
 - **A part we know nothing about does not appear.**
+
+**Google reviews.** Reading them live with a model solves storage, not the rest. The Google Maps Platform terms (section 3.2.3) also forbid creating content from Google Maps content, using the service in a listings or directory service, and using it with or near a non-Google map. Ours is all three. Until Google agrees, the page carries a plain link that opens the kost on Google Maps.
 
 **Hasil survei** is the part nobody else has. A few days after someone taps "Hubungi pemilik", the app asks once: "Jadi survei ke sini?" One tap says "Sesuai iklan" or "Ada yang beda", then what: ukuran kamar, lembap atau bau, bising, air, panas, kamar mandi, fasilitas umum, sekitar. No typing needed. The next visitor sees "3 dari 4 orang bilang sesuai iklan. Yang beda: air kecil."
 
@@ -178,7 +180,9 @@ Of the 138 published buildings, how many ads mention it:
 
 - Fair price: 81 of 138 buildings have at least five comparable kosts within 2.5 km (same private bathroom and AC). More listings raise this.
 - Google Maps: of ten kosts looked up by hand, four were found with certainty, all with a rating. Kosts with generic names are hard to match, and a wrong match is worse than none.
-- Google charges USD 25 per 1,000 detail views with reviews, after 1,000 free each month (price list of 16 December 2026).
+- Google returns at most five reviews per place and charges USD 25 per 1,000 detail views with reviews, after 1,000 free each month (price list of 16 December 2026).
+- Reading reviews live is fast enough. On 286 real Indonesian guest reviews of budget hotels (HoASA test set, human labels, six kinds of complaint), jev-1.14.0 caught 279 of 298 complaints with 93 false alarms at a 0.5 cut-off; median 225 ms per review. Most false alarms were cleanliness (40) and service (28). Kost reviews are untested.
+- ScaleDown classify-1 could not be tested on 27 December 2026: every request timed out or failed.
 - Hasil survei starts empty, and needs a small online service to store the answers. The app has none today.
 - Facilities and rules are still plain ad text. They have to be sorted into fixed items before this page can show them.
 - The saved pages hold more photos than the one we use. Collection has to store the building's own set and leave out photos of neighbouring listings.
