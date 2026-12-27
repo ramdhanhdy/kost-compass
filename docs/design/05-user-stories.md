@@ -109,14 +109,36 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 1. **Looks.** Photos first, large, swiped sideways. Name, type of kost, area and distance to their destination sit right under them.
 2. **Picks a room.** Each room type shows its price and whether it is available. Choosing one changes the price, the facilities and the photo. A building with one room type skips this.
-3. **Checks the cost.** Rent, electricity and the monthly total. Deposit and minimum stay appear when the ad states them.
-4. **Checks daily life.** Facilities in the room, shared facilities, then the rules people get caught by: gate hours, guests, couples, pets, smoking.
-5. **Checks the surroundings.** A small map with the nearest station, busway stop, minimarket, laundry, clinic and mall, in metres.
-6. **Acts.** A bar that stays at the bottom: monthly cost, heart, and "Hubungi pemilik", which opens the original ad.
+3. **Sees whether it is worth a visit.** See "Layak disurvei?" below.
+4. **Checks the cost.** Rent, electricity and the monthly total. Deposit and minimum stay appear when the ad states them.
+5. **Checks daily life.** Facilities in the room, shared facilities, then the rules people get caught by: gate hours, guests, couples, pets, smoking.
+6. **Checks the surroundings.** A small map with the nearest station, busway stop, minimarket, laundry, clinic and mall, in metres.
+7. **Acts.** A bar that stays at the bottom: monthly cost, heart, and "Hubungi pemilik", which opens the original ad.
+
+### Layak disurvei?
+
+**Story.** As someone who has wasted days surveying kosts that turned out nothing like their ad, I want to know what the photos do not show before I leave the house, so that I only visit the ones worth the trip.
+
+One block, right under the room choice. It opens with a verdict, "Layak disurvei", "Tanya dulu" or "Cari yang lain", and the reasons in plain words. There is no score out of 100: a number would hide the reason.
+
+| Part | Question it answers | Where it comes from |
+|---|---|---|
+| Harga | Is it fair for what you get? | Our data: the median of comparable kosts nearby |
+| Di dalam kamar | What is in the room at this price? | Our data: the ad |
+| Fasilitas umum | What is shared? | Our data: the ad |
+| Hasil survei | Was it like the ad? | Our users, after their visit |
+| Kata penghuni | What do people who lived there say? | Google Maps, shown live |
+
+- **The verdict uses the first four.** Google's terms forbid storing reviews or making new content from them, so its rating and reviews stand beside the verdict under the Google Maps name, fetched when the page opens. We store only the place ID.
+- **A price far below comparable kosts is not praise.** It becomes "Tanya dulu", with what to ask.
+- **A part we know nothing about does not appear.**
+
+**Hasil survei** is the part nobody else has. A few days after someone taps "Hubungi pemilik", the app asks once: "Jadi survei ke sini?" One tap says "Sesuai iklan" or "Ada yang beda", then what: ukuran kamar, lembap atau bau, bising, air, panas, kamar mandi, fasilitas umum, sekitar. No typing needed. The next visitor sees "3 dari 4 orang bilang sesuai iklan. Yang beda: air kecil."
 
 ### Asking the owner
 
-What the ad does not state is not listed as missing. It becomes a short message, ready to copy: "Halo, kamar Queen A masih tersedia? Depositnya berapa, dan minimal sewa berapa bulan?" It only asks what we do not know.
+
+What the ad does not state is not listed as missing. It becomes a short message, ready to copy: "Halo, kamar Queen A masih tersedia? Depositnya berapa, dan minimal sewa berapa bulan?" It only asks what we do not know, and asks for a short video of what photos skip: the bathroom with the tap running, the window, the corridor and the street in front.
 
 ### Smaller stories
 
@@ -154,6 +176,10 @@ Of the 138 published buildings, how many ads mention it:
 | Deposit amount | 23 |
 | More than one room type | 44 |
 
+- Fair price: 81 of 138 buildings have at least five comparable kosts within 2.5 km (same private bathroom and AC). More listings raise this.
+- Google Maps: of ten kosts looked up by hand, four were found with certainty, all with a rating. Kosts with generic names are hard to match, and a wrong match is worse than none.
+- Google charges USD 25 per 1,000 detail views with reviews, after 1,000 free each month (price list of 16 December 2026).
+- Hasil survei starts empty, and needs a small online service to store the answers. The app has none today.
 - Facilities and rules are still plain ad text. They have to be sorted into fixed items before this page can show them.
 - The saved pages hold more photos than the one we use. Collection has to store the building's own set and leave out photos of neighbouring listings.
 - Owners' phone numbers are removed on purpose, so contact goes through the original ad.
