@@ -149,13 +149,21 @@ def _write(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':'), default=float), encoding='utf-8', newline='\n')
 
 
+PIN_OFF_M = 500  # an ad can carry the pin of another street
+
+
+def well_placed(offers: Iterable[Mapping[str, Any]], ratings: Mapping[str, Mapping[str, Any] | None]) -> list[Mapping[str, Any]]:
+    """Leave out kosts whose own name is found somewhere else on Google Maps: their distances would be wrong."""
+    return [offer for offer in offers if ((ratings.get(offer['building']) or {}).get('metres') or 0) <= PIN_OFF_M]
+
+
 def publish(conn: Any, target: Path, ratings: Mapping[str, Any] | None = None) -> dict[str, int]:
     def rows(sql: str) -> list[dict[str, Any]]:
         cursor = conn.execute(sql)
         names = [column.name for column in cursor.description]
         return [dict(zip(names, row)) for row in cursor.fetchall()]
 
-    offers = rows(_OFFERS)
+    offers = well_placed(rows(_OFFERS), ratings or {})
     data = {
         'at': f'{datetime.now(timezone.utc):%Y-%m-%d}',
         'buildings': buildings(offers),

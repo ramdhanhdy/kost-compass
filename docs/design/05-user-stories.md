@@ -124,7 +124,7 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 | Part | Weight | Where it comes from |
 |---|---:|---|
 | Rating | 20 | The kost's star rating on Google Maps |
-| Harga | 40 | The median of comparable kosts within 2.5 km |
+| Harga | 40 | The median of comparable kosts within 2.5 km, or 5 km when fewer than five are that close |
 | Fasilitas kamar | 20 | The ad |
 | Fasilitas umum | 20 | The ad |
 
@@ -135,7 +135,7 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 - **Words.** 75 and up "Layak disurvei", 55 to 74 "Cukup layak", below 55 "Pikir dua kali".
 - **Comparable** means the same private bathroom and AC. Room size and kitchens are not compared yet, so a studio looks expensive beside plain rooms.
 - **When it runs.** After each refresh. We keep the rating, the place name and the date.
-- **Matching.** The Google place must have a matching name and lie close to our pin. In doubt, no match.
+- **Matching.** The Google place must have the kost's own name. In doubt, no match. A match more than 500 m from the advertised pin means the pin is wrong, and the kost is not published until that is fixed.
 - **No survey.** The app never asks renters to report back.
 
 ### Asking the owner
@@ -181,6 +181,7 @@ Counted on the first 138 published buildings; there are 275 since SewaKost was a
 
 - Fair price: 81 of 138 buildings have at least five comparable kosts within 2.5 km (same private bathroom and AC). More listings raise this.
 - Google Maps rating: all 138 buildings were looked up on 27 December 2026. 69 matched by name and position, 61 have a rating, 15 of those are exactly 5.0 and 7 are below 4. Kosts with generic names have none.
+- Later that day the SewaKost ads were looked up by the name their owner filled in, not the headline: 107 of 261 published kosts now have a rating. About one in six SewaKost pins that could be checked was more than 500 m off.
 - Google returns at most five reviews per place and charges USD 25 per 1,000 detail views with reviews, after 1,000 free each month (price list of 16 December 2026).
 - Reading reviews live is fast enough. On 286 real Indonesian guest reviews of budget hotels (HoASA test set, human labels, six kinds of complaint), jev-1.14.0 caught 279 of 298 complaints with 93 false alarms at a 0.5 cut-off; median 225 ms per review. Most false alarms were cleanliness (40) and service (28). Kost reviews are untested.
 - Reviews need a Google Maps Platform key with billing on. Google hides reviews from visitors who are not signed in, its free demo key excludes them, and no public dataset found covers Jakarta kosts.

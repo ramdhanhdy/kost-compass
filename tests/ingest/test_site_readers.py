@@ -66,6 +66,12 @@ class SiteReaderTests(unittest.TestCase):
         self.assertIn('Kamar mandi luar', room['text'])
         self.assertNotIn('bath', room['details']['has'])
 
+    def test_sewakost_is_titled_by_its_own_name(self):
+        def title(own):
+            page = pages.sewakost() + f'<div id="df_field_nama_kost"><div class="value">{own}</div></div><!-- field output tpl end -->'
+            return read('sewakost', page).extracted_json['building']['title']
+        self.assertEqual((title('Wirya Residence'), title('Kost Putri'), title('None')), ('Wirya Residence', 'Kos Bu Contoh', 'Kos Bu Contoh'))
+
     def test_sewakost_weekly_price_in_the_box(self):
         about = '\u2022 Harian : Rp 300.000,- \u2022 Mingguan : Rp 1.500.000 \u2022 Bulanan : Rp 4.500.000'
         self.assertEqual(rooms('sewakost', pages.sewakost('Rp 1.500.000', about=about))[0]['period_raw'], 'minggu')

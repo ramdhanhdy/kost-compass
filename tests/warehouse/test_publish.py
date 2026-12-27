@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from kost_compass.ingest.connectors.unpackers.sites import shared_photo
-from kost_compass.publish import buildings, card_photo, details, page_photo, publish
+from kost_compass.publish import buildings, card_photo, details, page_photo, publish, well_placed
 
 
 def offer(**changes):
@@ -27,6 +27,11 @@ class PublishTests(unittest.TestCase):
 
     def test_a_building_the_map_cannot_show_is_left_out(self):
         self.assertEqual(buildings([offer(lat=None, lon=None)]), [])
+
+    def test_a_pin_far_from_the_real_place_is_left_out(self):
+        self.assertEqual(well_placed([offer()], {'b1': {'metres': 1066}}), [])
+        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 90}})), 1)
+        self.assertEqual(len(well_placed([offer()], {'b1': None})), 1)
 
     def test_photos_are_asked_for_at_card_size(self):
         self.assertEqual(card_photo('https://images.rukita.co/a.jpg?tr=c-at_max%2Cw-1200'), 'https://images.rukita.co/a.jpg?tr=w-256,h-256,fo-auto')

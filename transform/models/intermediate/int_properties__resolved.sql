@@ -113,7 +113,7 @@ verified_matches AS (
 
     UNION ALL
 
-    -- One site, one kost, several ads: the same house number at the same point, or the same name a few doors away.
+    -- One site, one kost, several ads: the same house number at the same point or under the same name, or the same name a few doors away.
     -- Here only an equal price makes it the same room.
     SELECT
         a.room_node_key,
@@ -129,6 +129,11 @@ verified_matches AS (
        AND a.building_node_key <> b.building_node_key
        AND (
            (a.house_number = b.house_number AND ST_DWithin(a.serving_geom, b.serving_geom, 5))
+           OR (
+               a.house_number = b.house_number AND a.kecamatan_name = b.kecamatan_name
+               AND NULLIF(a.normalized_building_name, '') = b.normalized_building_name
+               AND a.normalized_building_name <> LOWER(a.kecamatan_name)
+           )
            OR (
                CARDINALITY(a.name_tokens) >= 2
                AND a.normalized_building_name = b.normalized_building_name

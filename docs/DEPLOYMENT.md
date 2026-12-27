@@ -52,7 +52,7 @@ pnpm preview
 ```
 
 - `publish` writes `app/public/listings.json` and one file of details per kost in `app/public/kost/`. It refuses to replace them with nothing.
-- Google ratings come from the newest `google-maps-*.json` in `var/private/ratings` (`--ratings` names another folder). Without it, Nilai kost is worked out from price and facilities.
+- Google ratings come from the newest `google-maps-*.json` in `var/private/ratings` (`--ratings` names another folder). Without it, Nilai kost is worked out from price and facilities. A kost found there more than 500 m from its advertised pin is not published.
 - `dist/` is a plain static site: any CDN can serve it. `pnpm preview` serves it compressed at http://127.0.0.1:4173.
 - `pnpm single` writes one HTML file that works without a server, for trying it on a phone.
 - After changing a site reader, run `kost-compass warehouse reread` to read the stored pages again without visiting the sites.

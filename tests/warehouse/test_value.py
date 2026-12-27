@@ -33,6 +33,10 @@ class ValueTests(unittest.TestCase):
     def test_only_the_same_kind_of_room_nearby_is_a_peer(self):
         self.assertNotIn('price', value(home(), [home(has={'ac': ''}) for _ in range(6)] + [home(lat=-6.4) for _ in range(6)]))
 
+    def test_too_few_close_peers_widens_the_search(self):
+        self.assertEqual(value(home(), [home() for _ in range(4)] + [home(lat=-6.27)])['price']['peers'], 5)
+        self.assertEqual(value(home(), [home() for _ in range(5)] + [home(lat=-6.27)])['price']['peers'], 5)
+
     def test_a_rating_below_three_caps_the_value(self):
         self.assertEqual(value(home(rating=2.9), [home(4_000_000) for _ in range(5)])['total'], 50)
         self.assertGreater(value(home(rating=3.0), [home(4_000_000) for _ in range(5)])['total'], 50)

@@ -14,7 +14,7 @@ ELECTRICITY_IDR = 250_000  # never shown: it only makes rents with and without e
 WEIGHTS = {'price': 40, 'room': 20, 'shared': 20, 'rating': 20}
 ROOM_BASICS = ('ac', 'bath', 'hot', 'bed', 'wardrobe', 'desk')
 SHARED_BASICS = ('wifi', 'kitchen', 'laundry', 'cleaning', 'moto', 'cctv')
-NEARBY_KM, FEWEST_PEERS = 2.5, 5
+NEARBY_KM, WIDER_KM, FEWEST_PEERS = 2.5, 5, 5
 FAIR = 60  # the score of a price equal to the median
 USUAL_RATING = 4.5  # Google Maps hides the number of reviews, so a rating leans towards the usual one
 LOW_RATING, LOW_RATING_CAP = 3.0, 50
@@ -30,17 +30,21 @@ def monthly_cost(room: Mapping[str, Any]) -> int:
 
 
 def peer_costs(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence[Mapping[str, Any]]) -> list[int]:
-    """The cheapest comparable room of every kost nearby. Comparable: the same private bathroom and AC."""
+    """The cheapest comparable room of every kost nearby, looking further when too few are close.
+
+    Comparable: the same private bathroom and AC.
+    """
     def kind(r: Mapping[str, Any]) -> tuple[bool, bool]:
         return 'bath' in r['has'], 'ac' in r['has']
 
     found = []
     for other in homes:
-        if other is not home and distance_km(home, other) <= NEARBY_KM:
+        if other is not home and (away := distance_km(home, other)) <= WIDER_KM:
             costs = [monthly_cost(r) for r in other['rooms'] if kind(r) == kind(room)]
             if costs:
-                found.append(min(costs))
-    return found
+                found.append((away, min(costs)))
+    near = [cost for away, cost in found if away <= NEARBY_KM]
+    return near if len(near) >= FEWEST_PEERS else [cost for _, cost in found]
 
 
 def price_score(gap: float) -> float:

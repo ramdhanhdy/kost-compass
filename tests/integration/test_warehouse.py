@@ -52,6 +52,8 @@ class WarehouseTests(unittest.TestCase):
             ('201952', pages.sewakost(pin='-6.23,106.85')),
             ('301', house('Rp 2.900.000').replace('Kos Bu Contoh', 'Kos Karbela')), ('302', house('Rp 2.900.000').replace('Kos Bu Contoh', 'Dekat BEJ')),
             ('303', house('Rp 3.300.000').replace('Kos Bu Contoh', 'Kamar suite')),
+            ('307', pages.sewakost('Rp 3.500.000', '-6.2830,106.7903', 'Karbela 5').replace('Kos Bu Contoh', 'Kos Lain')),
+            ('308', pages.sewakost('Rp 3.500.000', '-6.2830,106.7903', 'Jl. Karbela No. 5').replace('Kos Bu Contoh', 'Kos Karbela')),
             ('304', pages.sewakost('Rp 2.900.000', '-6.3101,106.8103', 'Jl. Lain No. 42').replace('Kos Bu Contoh', 'Kos tetangga')),
             ('306', pages.sewakost('Rp 1.000.000', '-6.3130,106.8103').replace('Kos Bu Contoh', 'Kos Cilandak')),
             ('305', pages.sewakost('Rp 7.000.000', '-6.3001,106.8003').replace('Kos Bu Contoh', 'Kos nol lebih')))]
@@ -102,6 +104,8 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(len({'sewakost:301', 'sewakost:302'} & found.keys()), 1)  # the same price is the same room
         home = found.get('sewakost:301') or found['sewakost:302']
         self.assertEqual(found['sewakost:303'], home)
+        self.assertEqual(found['sewakost:308'], home)  # its pin is wrong, its name and number are not
+        self.assertNotEqual(found['sewakost:307'], home)
         self.assertNotEqual(found['sewakost:304'], home)  # the same point, another house number
 
     def test_a_name_that_is_only_the_district_joins_nothing(self):
