@@ -48,6 +48,8 @@ models:
         data_type: text
       - name: photo_url
         data_type: text
+      - name: house_number
+        data_type: text
       - name: raw_lat_token
         data_type: text
       - name: raw_lon_token
@@ -67,7 +69,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['month', 'year', 'day', 'unknown']
+              values: ['month', 'year', 'week', 'day', 'unknown']
       - name: price_period_stated
         data_type: boolean
         tests:

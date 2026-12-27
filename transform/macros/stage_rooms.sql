@@ -29,6 +29,7 @@ SELECT
     )::text AS gender_policy,
     (b ->> 'area_raw')::text AS advertised_area_raw,
     (b ->> 'photo_url')::text AS photo_url,
+    (b ->> 'house_number')::text AS house_number,
     (b ->> 'lat_token')::text AS raw_lat_token,
     (b ->> 'lon_token')::text AS raw_lon_token,
     {{ parse_lat_in_indonesia("b ->> 'lat_token'") }} AS parsed_lat,
@@ -38,6 +39,7 @@ SELECT
     ({{ parse_idr_amount("room ->> 'promo_raw'") }})::bigint AS promo_price_idr,
     CASE
         WHEN period ~ '(tahun|year)' THEN 'year'
+        WHEN period ~ '(minggu|week)' THEN 'week'
         WHEN period ~ '(hari|day|dai|night)' THEN 'day'
         WHEN period ~ '(bulan|month)' OR price_idr IS NOT NULL THEN 'month'
         ELSE 'unknown'

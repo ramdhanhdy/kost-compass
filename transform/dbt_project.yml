@@ -21,6 +21,7 @@ vars:
   dedupe_radius_meters: 80
   food_radius_meters: 300
   min_valid_rent_idr: 100000
+  max_shared_bathroom_rent_idr: 5000000  # a zero too many, not a room
   source_retention_ratio: 0.50
   source_retention_min_previous: 15
   quarantine_rate_cap: 0.15

@@ -20,7 +20,7 @@ from ...connector import SchemaDrift
 from ...details import pictures, room_size, ticked, worded
 from ...redact import redact
 
-BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token', 'photo_url')
+BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token', 'photo_url', 'house_number')
 ROOM_KEYS = ('key', 'label', 'url', 'price_raw', 'promo_raw', 'period_raw', 'min_months_raw',
              'availability_raw', 'gender_raw', 'text')
 
@@ -250,6 +250,13 @@ _SEWA_SKIP = frozenset({'telepon', 'nomorhp', 'whatsapp', 'address', 'price', 'a
                         'kamar_mandi_dalam', 'nama_kost'})
 
 
+def _short_stay(price: str, about: str) -> str | None:
+    """The price box has no period. An owner who lists several may have put the weekly or daily one in it."""
+    amount = re.search(r'\d{1,3}(?:\.\d{3})+', price)
+    said = amount and re.search(r'(harian|mingguan)\s*:?\s*(?:rp\.?)?\s*' + re.escape(amount[0]) + r'(?![\d.]*\d)', about, re.I)
+    return {'harian': 'hari', 'mingguan': 'minggu'}[said[1].lower()] if said and re.search('bulan', about, re.I) else None
+
+
 def sewakost(page: str, url: str) -> dict[str, Any]:
     price = re.search(r'id="df_field_price">(.*?)</div>', page, re.S)
     title = re.search(r'<h1[^>]*>(.*?)</h1>', page, re.S)
@@ -265,15 +272,17 @@ def sewakost(page: str, url: str) -> dict[str, Any]:
         fields['additional_information'] = clean_text(about[1]) or ''
     pin = re.search(r"latLng: '([^',]+),([^']+)'", page)
     amount = clean_text(price[1])
-    bath = {'Ya': 'Kamar mandi dalam', 'Tidak': 'Kamar mandi dalam: tidak'}.get(fields.get('kamar_mandi_dalam', ''))
+    bath = {'Ya': 'Kamar mandi dalam', 'Tidak': 'Kamar mandi luar'}.get(fields.get('kamar_mandi_dalam', ''))
     listing_id = re.search(r'-(\d+)$', _slug(url))
     key = listing_id[1] if listing_id else _slug(url)
     name = clean_text(title[1])
+    number = re.search(r'\bno(?:mor)?\b[.\s]*(\d+)', fields.get('address', ''), re.I)  # one house is often advertised several times
     building = _building(
         key=key, title=name, area_raw=fields.get('lokasi_level2') or fields.get('lokasi_level1'),
-        lat_token=pin and pin[1], lon_token=pin and pin[2])
+        lat_token=pin and pin[1], lon_token=pin and pin[2], house_number=number and number[1])
     room = _room(
         key=key, url=url, price_raw=amount if amount and re.search(r'\d', amount) else None,
+        period_raw=_short_stay(amount or '', fields.get('additional_information', '')),
         gender_raw=fields.get('jenis'),
         text=_text([name, bath, *(v for k, v in fields.items() if k not in _SEWA_SKIP)]))
     photos = _SEWA_PHOTO.findall(page)

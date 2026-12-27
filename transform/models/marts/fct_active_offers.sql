@@ -129,23 +129,24 @@ eligible_rows AS (
     WHERE clm.ordinary_rent_idr IS NOT NULL
       AND clm.ordinary_rent_idr >= {{ var('min_valid_rent_idr', 100000) }}
       AND clm.billing_period IN ('month', 'year')
+      AND NOT (clm.billing_period = 'month' AND clm.has_private_bathroom IS FALSE AND clm.ordinary_rent_idr >= {{ var('max_shared_bathroom_rent_idr') }})
       AND clm.has_prompt_injection = FALSE
       AND NULLIF(BTRIM(r.canonical_url), '') IS NOT NULL
 ),
 
--- The same room advertised on another site is one offer with a second link.
+-- The same room advertised again, on this site or another, is one offer with a second link.
 one_per_room AS (
     SELECT
         e.*,
-        FIRST_VALUE(source_id) OVER (
+        FIRST_VALUE(source_id || ':' || source_building_key) OVER (
             PARTITION BY canonical_room_type_id
             ORDER BY serving_geom IS NULL, LENGTH(redacted_text) DESC, offer_id
-        ) AS lead_source_id,
+        ) AS lead_ad,
         COALESCE((
             SELECT JSONB_AGG(JSONB_BUILD_OBJECT('source', o.source_id, 'url', o.canonical_url) ORDER BY o.offer_id)
             FROM eligible_rows AS o
             WHERE o.canonical_room_type_id = e.canonical_room_type_id
-              AND o.source_id <> e.source_id
+              AND (o.source_id, o.source_building_key) <> (e.source_id, e.source_building_key)
         ), '[]'::jsonb) AS also
     FROM eligible_rows AS e
 )
@@ -227,4 +228,4 @@ SELECT
         'text', redacted_text
     ) AS listing
 FROM one_per_room
-WHERE source_id = lead_source_id
+WHERE source_id || ':' || source_building_key = lead_ad

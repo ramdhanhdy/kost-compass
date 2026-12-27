@@ -11,6 +11,7 @@ WITH base_rooms AS (
         r.room_variant_label,
         r.gender_policy,
         r.price_idr,
+        r.house_number,
         l.serving_geom,
         l.kecamatan_name,
         -- Strip common Indonesian kost marketing stopwords for name matching
@@ -90,6 +91,8 @@ candidate_pairs AS (
            OR (
                NULLIF(a.normalized_building_name, '') IS NOT NULL
                AND a.normalized_building_name = b.normalized_building_name
+               AND a.normalized_building_name <> LOWER(COALESCE(a.kecamatan_name, ''))  -- "Kost Cilandak" names a district
+               AND (a.serving_geom IS NULL OR b.serving_geom IS NULL)  -- two pins have already answered above
                AND LOWER(COALESCE(a.kecamatan_name, '')) = LOWER(COALESCE(b.kecamatan_name, ''))
            )
        )
@@ -107,6 +110,32 @@ verified_matches AS (
     FROM candidate_pairs
     WHERE union_tokens > 0
       AND (shared_tokens / union_tokens) >= 0.50
+
+    UNION ALL
+
+    -- One site, one kost, several ads: the same house number at the same point, or the same name a few doors away.
+    -- Here only an equal price makes it the same room.
+    SELECT
+        a.room_node_key,
+        b.room_node_key,
+        a.building_node_key,
+        b.building_node_key,
+        1.0,
+        CASE WHEN a.price_idr = b.price_idr THEN 0.0 ELSE 1.0 END,
+        COALESCE(LOWER(BTRIM(a.room_variant_label)) = LOWER(BTRIM(b.room_variant_label)), TRUE)
+    FROM tokenized AS a
+    INNER JOIN tokenized AS b
+        ON a.source_id = b.source_id
+       AND a.building_node_key <> b.building_node_key
+       AND (
+           (a.house_number = b.house_number AND ST_DWithin(a.serving_geom, b.serving_geom, 5))
+           OR (
+               CARDINALITY(a.name_tokens) >= 2
+               AND a.normalized_building_name = b.normalized_building_name
+               AND a.normalized_building_name <> LOWER(COALESCE(a.kecamatan_name, ''))
+               AND ST_DWithin(a.serving_geom, b.serving_geom, 300)
+           )
+       )
 ),
 
 -- Assign deterministic canonical root key (lexicographically smallest matched building/room key)
@@ -117,7 +146,7 @@ building_clusters AS (
             t.building_node_key,
             COALESCE(MIN(vm.right_building_key), t.building_node_key)
         ) AS canonical_building_root,
-        COUNT(vm.right_room_key) AS cross_source_match_count,
+        COUNT(vm.right_room_key) AS match_count,
         LEAST(
             t.room_node_key,
             COALESCE(
@@ -140,10 +169,10 @@ SELECT
     ('prop-' || LEFT(MD5(bc.canonical_building_root), 12))::text AS canonical_property_id,
     ('room-' || LEFT(MD5(bc.canonical_room_root), 12))::text AS canonical_room_type_id,
     CASE
-        WHEN bc.cross_source_match_count > 0 THEN 'confirmed'
+        WHEN bc.match_count > 0 THEN 'confirmed'
         ELSE 'provisional'
     END AS resolution_status,
-    bc.cross_source_match_count::integer AS cross_source_match_count
+    bc.match_count::integer AS match_count
 FROM tokenized AS t
 INNER JOIN building_clusters AS bc
     ON bc.room_node_key = t.room_node_key

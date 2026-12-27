@@ -34,6 +34,7 @@ SELECT
     gender_policy,
     advertised_area_raw,
     photo_url,
+    house_number,
     raw_lat_token,
     raw_lon_token,
     parsed_lat,

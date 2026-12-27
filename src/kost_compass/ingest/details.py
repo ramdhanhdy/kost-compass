@@ -21,7 +21,7 @@ _SHARED_TICKS = {'WIFI': 'wifi', 'KITCHEN_ROOM': 'kitchen', 'STOVE': 'kitchen', 
                  'LIVING_ROOM': 'living', 'SOFA': 'living', 'SUN_DRYING_ROOM': 'drying', 'LIFT': 'lift', 'FACILITY_POOL': 'pool'}
 _RULE_TICKS = {'24_HOUR_ACCESS': 'open', 'GUEST_ALLOWED': 'guest', 'GUEST_STAYOVER_ALLOWED': 'stay', 'MARRIED_COUPLE': 'couple',
                'CHILDREN_ALLOWED': 'child', 'CAN_CARRY_PETS': 'pet', 'NO_SMOKING': 'nosmoke'}
-_ROOM_WORDS = {'ac': r'\bac\b', 'bath': r'(?:kamar|km\.?) mandi (?:di )?dalam(?!: tidak)', 'hot': r'air panas|water heater|pemanas air',
+_ROOM_WORDS = {'ac': r'\bac\b', 'bath': r'(?:kamar|km\.?) mandi (?:di )?dalam', 'hot': r'air panas|water heater|pemanas air',
                'bed': r'\bkasur|spring ?bed|\bbed\b|tempat tidur', 'window': r'jendela', 'wardrobe': r'\blemari(?! dapur)',
                'desk': r'\bmeja\b(?! makan)', 'tv': r'\btv\b|televisi', 'balcony': r'\bbalkon'}
 _SHARED_WORDS = {'wifi': r'wi-?fi|internet', 'kitchen': r'\bdapur|kitchen|kompor', 'laundry': r'mesin cuci|laundry(?! koin)',

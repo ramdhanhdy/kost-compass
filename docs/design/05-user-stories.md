@@ -165,7 +165,7 @@ What the ad does not state is not listed as missing. It becomes a short message,
 
 ### What the data supports today
 
-Of the 138 published buildings, how many ads mention it:
+Counted on the first 138 published buildings; there are 275 since SewaKost was added on 27 December 2026.
 
 | Fact | Buildings |
 |---|---:|

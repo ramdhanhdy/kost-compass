@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -178,10 +178,11 @@ def iter_captures(
     cursor: str | None = None,
     is_shadow_benchmark: bool = False,
     now_fn: Callable[[], datetime] | None = None,
+    skip: Collection[str] = (),
 ) -> Iterator[dict[str, Any]]:
     """Discover, fetch, store and unpack, one ``raw.<source>_captures`` row at a time.
 
-    Rows already yielded are the caller's to keep when the site stops the run.
+    Rows already yielded are the caller's to keep when the site stops the run. Addresses in ``skip`` are not asked for.
     """
     clock_now = now_fn or (lambda: datetime.now(timezone.utc))
     at_cursor = cursor
@@ -194,6 +195,8 @@ def iter_captures(
         batch = collector.discover(at_cursor, bounds, backend)
         pages += 1
         for ref in batch.refs:
+            if ref.url in skip:
+                continue
             if fetched_requests >= bounds.max_requests:
                 return
             remaining_bytes = bounds.max_bytes - fetched_bytes

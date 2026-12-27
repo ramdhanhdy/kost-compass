@@ -63,6 +63,13 @@ class SiteReaderTests(unittest.TestCase):
                          ('201949', 'mulai Rp 1.500.000', None, 'Kost Putri'))
         self.assertNotIn('0812', room['text'])
         self.assertIsNone(rooms('sewakost', pages.sewakost('Hubungi'))[0]['price_raw'])
+        self.assertIn('Kamar mandi luar', room['text'])
+        self.assertNotIn('bath', room['details']['has'])
+
+    def test_sewakost_weekly_price_in_the_box(self):
+        about = '\u2022 Harian : Rp 300.000,- \u2022 Mingguan : Rp 1.500.000 \u2022 Bulanan : Rp 4.500.000'
+        self.assertEqual(rooms('sewakost', pages.sewakost('Rp 1.500.000', about=about))[0]['period_raw'], 'minggu')
+        self.assertIsNone(rooms('sewakost', pages.sewakost('Rp 4.500.000', about=about))[0]['period_raw'])
 
     def test_mamikos_visible_text(self):
         room, = rooms('mamikos')

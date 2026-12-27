@@ -23,33 +23,43 @@ from .ingest.connectors.protocol import iter_captures
 from .ingest.connectors.registry import get_source_spec
 from .ingest.policy import default_policies
 from .warehouse import DEFAULT_DATABASE_URL, LocalBlobStore, load_captures, load_evidence_runs
+from .warehouse.schema import resolve_capture_table
 
 ROOT = Path(__file__).resolve().parents[2]
 LAKE = Path('var/lake/raw/blobs')
 # Mamikos answers plain requests with a browser check, so it is loaded from saved pages only.
 FETCHED_SOURCES = ('rukita', 'cove', 'pinhome', 'infokost', 'sewakost')
+KEEP_DAYS = 7  # a page this recent is not asked for again
 STAGING = ('build', '--select', 'active_provider_routing', 'staging', '--indirect-selection', 'cautious')
 MARTS = ('build', '--select', 'snapshots', 'intermediate', 'marts', '--indirect-selection', 'cautious')
 
 
+def _recent(conn: Any, source_id: str) -> set[str]:
+    with conn.cursor() as cursor:
+        cursor.execute(f"SELECT canonical_url FROM {resolve_capture_table(source_id)} WHERE fetched_at > now() - %s * interval '1 day'", (KEEP_DAYS,))
+        found = {url for url, in cursor.fetchall()}
+    conn.commit()  # a long collection must not sit inside one transaction
+    return found
+
+
 def collect(conn: Any, source_id: str, *, max_pages: int = 1, max_listings: int = 30, lake: Path = LAKE) -> dict[str, Any]:
-    """Fetch one source within its bounds. A refusal by the site ends that source only."""
+    """Fetch one source within its bounds, storing each page as it arrives. A refusal by the site ends that source only."""
     spec = get_source_spec(source_id)
     bounds = Bounds(regions=(spec.default_area or 'all',), max_pages=max_pages, max_requests=2 * max_listings + max_pages,
-                    max_bytes=400_000_000, max_seconds=3600, min_delay_seconds=spec.min_delay_seconds)
+                    max_bytes=400_000_000, max_seconds=max(3600, (max_listings + max_pages) * (spec.min_delay_seconds + 10)), min_delay_seconds=spec.min_delay_seconds)
     backend = CustomHttpBackend(transport=RequestsTransport(), bounds=bounds, allowed_domains=spec.allowed_domains,
                                 source_id=source_id, get_policy=default_policies().get)
     run_id = f'{source_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}'
-    rows, stopped = [], None
+    pages, stopped = 0, None
     try:
         for row in iter_captures(RegistrySourceCollector(source_id), backend, LocalBlobStore(lake),
-                                 unpacker_for(source_id), bounds, run_id=run_id):
-            rows.append(row)
-            if len(rows) == max_listings:
+                                 unpacker_for(source_id), bounds, run_id=run_id, skip=_recent(conn, source_id)):
+            pages += load_captures(conn, source_id, [row])
+            if pages >= max_listings:
                 break
     except (StopSource, FetchFailed, SchemaDrift) as error:
         stopped = str(error)
-    result = {'source': source_id, 'pages': load_captures(conn, source_id, rows)}
+    result = {'source': source_id, 'pages': pages}
     return result | ({'stopped': stopped} if stopped else {})
 
 

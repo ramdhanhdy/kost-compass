@@ -32,6 +32,8 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(card_photo('https://images.rukita.co/a.jpg?tr=c-at_max%2Cw-1200'), 'https://images.rukita.co/a.jpg?tr=w-256,h-256,fo-auto')
         self.assertIn('/rs:fill:256:256/', card_photo('https://img.pinhome.id/unsafe/rs:fit:1200:630/plain/a.jpg'))
         self.assertEqual(card_photo('https://media.coveliving.io/1/conversions/A-medium.jpg'), 'https://media.coveliving.io/1/conversions/A-small.jpg')
+        sewa = 'https://sgp1.digitaloceanspaces.com/www.sewakost.com-1/listings/05-2026/ad1/kamar-9_large'
+        self.assertEqual((card_photo(sewa + '.webp'), card_photo(sewa + '.jpg')), (sewa.removesuffix('_large') + '.webp', sewa + '.jpg'))
         self.assertIsNone(card_photo(None))
 
     def test_only_a_real_picture_link_is_a_photo(self):

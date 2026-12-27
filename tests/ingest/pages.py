@@ -67,11 +67,12 @@ def pinhome(lat='(-6.2851', lon='106.8112)'):
             f'<script>{{"latitude":"{lat}","longitude":"{lon}"}}</script>')
 
 
-def sewakost(price='mulai Rp 1.500.000', pin='-6.2901,106.8003'):
+def sewakost(price='mulai Rp 1.500.000', pin='-6.2901,106.8003', address='Jl. Contoh', about='Dekat halte'):
     def field(name, value):
         return f'<div id="df_field_{name}"><div class="value">{value}</div></div><!-- field output tpl end -->'
     return (f'<h1>Kos Bu Contoh</h1><span id="df_field_price">{price}</div>' + field('telepon', '081234567890')
             + field('jenis', 'Kost Putri') + field('kamar_mandi_dalam', 'Tidak') + field('lokasi_level2', 'Cilandak')
+            + field('address', address) + field('additional_information', about)
             + f"<script>latLng: '{pin}'</script>")
 
 

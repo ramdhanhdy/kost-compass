@@ -43,7 +43,8 @@ models:
           - accepted_values:
               values:
                 - 'missing_or_below_floor_price'
-                - 'daily_rate_only'
+                - 'short_stay_rate_only'
+                - 'implausible_price'
                 - 'contract_validation_error'
                 - 'duplicate_source_key'
                 - 'prompt_injection_flagged'

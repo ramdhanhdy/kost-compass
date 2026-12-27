@@ -44,9 +44,18 @@ class WarehouseTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         captures = [(source, pages.URLS[source], page) for source, page in pages.PAGES.items()]
+        def house(price):
+            return pages.sewakost(price, '-6.3101,106.8103', 'Jl. Karbela No. 5')
+
         captures += [('sewakost', pages.URLS['sewakost'].replace('201949', number), page) for number, page in (
             ('201950', pages.sewakost('Rp 2')), ('201951', pages.sewakost(pin='34.30,74.16')),
-            ('201952', pages.sewakost(pin='-6.23,106.85')))]
+            ('201952', pages.sewakost(pin='-6.23,106.85')),
+            ('301', house('Rp 2.900.000').replace('Kos Bu Contoh', 'Kos Karbela')), ('302', house('Rp 2.900.000').replace('Kos Bu Contoh', 'Dekat BEJ')),
+            ('303', house('Rp 3.300.000').replace('Kos Bu Contoh', 'Kamar suite')),
+            ('304', pages.sewakost('Rp 2.900.000', '-6.3101,106.8103', 'Jl. Lain No. 42').replace('Kos Bu Contoh', 'Kos tetangga')),
+            ('306', pages.sewakost('Rp 1.000.000', '-6.3130,106.8103').replace('Kos Bu Contoh', 'Kos Cilandak')),
+            ('305', pages.sewakost('Rp 7.000.000', '-6.3001,106.8003').replace('Kos Bu Contoh', 'Kos nol lebih')))]
+        captures.append(('infokost', 'https://infokost.id/listings/king-a-72', pages.infokost(72, 9, 'Cilandak House')))
         captures.append(('infokost', 'https://infokost.id/listings/king-a-71', pages.infokost(71, 8, 'Rumah Contoh 10')))
         for seq, (source, url, page) in enumerate(captures):
             payload = AcquiredPayload(url=url, status=200, body=page.encode(), payload_format='raw_html',
@@ -73,8 +82,8 @@ class WarehouseTests(unittest.TestCase):
         found = dict(self.rows('SELECT offer_id, ordinary_rent_idr FROM marts.fct_active_offers'))
         self.assertEqual(found['rukita:11'], 5_500_000)
         self.assertEqual(found['sewakost:201949'], 1_500_000)
-        self.assertEqual(self.rows('SELECT offer_id, quarantine_reason_code FROM marts.fct_quarantined_listings'),
-                         [('sewakost:201950', 'missing_or_below_floor_price')])
+        self.assertEqual(self.rows('SELECT offer_id, quarantine_reason_code FROM marts.fct_quarantined_listings ORDER BY 1'),
+                         [('sewakost:201950', 'missing_or_below_floor_price'), ('sewakost:305', 'implausible_price')])
 
     def test_only_checked_pins_are_served(self):
         found = dict(self.rows('SELECT offer_id, location_confidence FROM marts.fct_active_offers'))
@@ -87,6 +96,17 @@ class WarehouseTests(unittest.TestCase):
         self.assertNotIn('infokost:70', offers)
         self.assertEqual({o.source_id for o in offers['rukita:11'].observations}, {'rukita', 'infokost'})
         self.assertIn('rukita:12', offers)  # a similar price is not the same room
+
+    def test_one_house_advertised_again_on_the_same_site(self):
+        found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))
+        self.assertEqual(len({'sewakost:301', 'sewakost:302'} & found.keys()), 1)  # the same price is the same room
+        home = found.get('sewakost:301') or found['sewakost:302']
+        self.assertEqual(found['sewakost:303'], home)
+        self.assertNotEqual(found['sewakost:304'], home)  # the same point, another house number
+
+    def test_a_name_that_is_only_the_district_joins_nothing(self):
+        found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))
+        self.assertNotEqual(found['sewakost:306'], found['infokost:72'])
 
     def test_another_house_number_is_another_kost(self):
         found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))

@@ -32,6 +32,8 @@ kost-compass app --port 8000
 - `load-osm` downloads district borders, stops and places once into `var/lake/gis`. `--refresh` downloads again.
 - `refresh` collects the named sources, stages them, reads new ad texts, then builds and checks the published tables. A failed check stops it with the reason. Without `--source` it only rebuilds.
 - A site that refuses ends its own run; pages already fetched are kept. SewaKost waits 10 seconds between pages.
+- `--max-pages` and `--max-listings` set how far a source is read. Pages fetched in the last 7 days are not asked for again, so a stopped run can simply be repeated.
+- SewaKost lists its newest ads first and never removes old ones. The first 12 result pages for Jakarta Selatan reach back to about the start of 2025; most of what follows is older.
 - Mamikos answers plain requests with a browser check, so it is not collected. Load pages saved from a browser with `kost-compass warehouse load-saved FOLDER`, one subfolder per source.
 - The app rereads published offers every five minutes. Travel time is estimated from distance unless `KOST_OSRM_BASE_URL` names a routing server.
 - Daily run at 02.00 WIB: `dagster dev -m orchestration.definitions`.

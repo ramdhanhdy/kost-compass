@@ -478,6 +478,17 @@ class CollectAndUnpackBatchTests(unittest.TestCase):
         self.assertEqual([row['source_url'][-1] for row in rows], ['a'])  # one odd page is skipped, not fatal
         self.assertIn(f'{start}?page=2', transport.urls)
 
+    def test_a_page_already_collected_is_not_asked_for(self) -> None:
+        start = 'https://www.rukita.co/kost/jakarta-selatan'
+        old, new = (f'https://www.rukita.co/place/{name}' for name in ('old', 'new'))
+        transport = FakeTransport({start: Response(200, f'<a href="{old}">a</a><a href="{new}">b</a>'.encode()), new: Response(200, pages.rukita().encode())})
+        bounds = Bounds(regions=('x',), max_pages=1, max_requests=9, max_bytes=9_000_000, min_delay_seconds=0)
+        backend = CustomHttpBackend(allowed_domains=frozenset({'www.rukita.co'}), bounds=bounds, transport=transport, clock=lambda: 0.0, sleep=lambda _: None)
+        with tempfile.TemporaryDirectory() as folder:
+            rows = collect_and_unpack_batch(RegistrySourceCollector('rukita'), backend, LocalBlobStore(Path(folder)), unpacker_for('rukita'), bounds, run_id='r', skip={old})
+        self.assertEqual([row['source_url'] for row in rows], [new])
+        self.assertEqual(transport.urls, [start, new])
+
     def test_end_to_end_shadow_benchmark_exa_markdown_flags_lost_signals(self) -> None:
         detail_url = 'https://www.rukita.co/place/rukita-blok-m'
         times = iter([10.0, 10.1, 20.0, 20.3])

@@ -47,6 +47,8 @@ def card_photo(link: str | None) -> str | None:
         return re.sub(r'/rs:fit:\d+:\d+/', '/rs:fill:256:256/', link)
     if link.startswith('https://media.coveliving.io/'):
         return re.sub(r'-(?:medium|large)(\.\w+)$', r'-small\1', link)
+    if '/www.sewakost.com-' in link:  # its .jpg photos often have no small copy
+        return link.removesuffix('_large.webp') + '.webp' if link.endswith('_large.webp') else link
     return link
 
 
@@ -107,7 +109,7 @@ def details(offers: Iterable[Mapping[str, Any]], published: Iterable[Mapping[str
         has = dict(of_room.get('has') or {})
         if offer['bath']:
             has.setdefault('bath', '')
-        elif offer['bath'] is False:
+        else:  # no, or the ad says both
             has.pop('bath', None)
         for key in ('shared', 'rules'):
             kost[key] = (of_building.get(key) or {}) | kost[key]
