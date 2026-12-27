@@ -52,6 +52,14 @@ tokenized AS (
     FROM base_rooms
 ),
 
+-- "Pure Livin Cempaka Putih" and "Kost Cempaka Putih" share a district, not a name.
+area_words AS (
+    SELECT DISTINCT word
+    FROM {{ source('raw', 'admin_polygons') }},
+        UNNEST(REGEXP_SPLIT_TO_ARRAY(LOWER(CONCAT_WS(' ', kecamatan_name, kelurahan_name)), '[^a-z0-9]+')) AS word
+    WHERE word <> ''
+),
+
 -- Candidate pairs blocked by 80m spatial radius (or identical normalized building name in same kecamatan)
 -- and compatible gender policy + within 10% price proximity
 candidate_pairs AS (
@@ -65,6 +73,15 @@ candidate_pairs AS (
             FROM UNNEST(a.name_tokens) AS ta
             INNER JOIN UNNEST(b.name_tokens) AS tb ON ta = tb
         ) AS shared_tokens,
+        (
+            a.normalized_building_name = b.normalized_building_name
+            OR EXISTS (
+                SELECT 1
+                FROM UNNEST(a.name_tokens) AS ta
+                INNER JOIN UNNEST(b.name_tokens) AS tb ON ta = tb
+                WHERE ta NOT IN (SELECT word FROM area_words)
+            )
+        ) AS same_own_name,
         (
             SELECT COUNT(DISTINCT tok)::double precision
             FROM UNNEST(a.name_tokens || b.name_tokens) AS tok
@@ -110,6 +127,7 @@ verified_matches AS (
         same_label
     FROM candidate_pairs
     WHERE union_tokens > 0
+      AND same_own_name
       AND (shared_tokens / union_tokens) >= 0.50
 
     UNION ALL

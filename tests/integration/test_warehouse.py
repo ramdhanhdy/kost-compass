@@ -72,6 +72,7 @@ class WarehouseTests(unittest.TestCase):
             captures.append(('pinhome', f'{pages.URLS["pinhome"]}-{number}',
                              pages.pinhome('(-6.3001', '106.7911)', key=number, name=f'Kost Nomor {number}', kind='Kost Putri', about='', **page)))
         captures.append(('infokost', 'https://infokost.id/listings/king-a-72', pages.infokost(72, 9, 'Cilandak House')))
+        captures.append(('infokost', 'https://infokost.id/listings/king-a-73', pages.infokost(73, 10, 'Melati Cilandak')))
         captures.append(('infokost', 'https://infokost.id/listings/king-a-71', pages.infokost(71, 8, 'Rumah Contoh 10')))
         for seq, (source, url, page) in enumerate(captures):
             payload = AcquiredPayload(url=url, status=200, body=page.encode(), payload_format='raw_html',
@@ -176,6 +177,7 @@ class WarehouseTests(unittest.TestCase):
     def test_a_name_that_is_only_the_district_joins_nothing(self):
         found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))
         self.assertNotEqual(found['sewakost:306'], found['infokost:72'])
+        self.assertNotEqual(found['sewakost:306'], found['infokost:73'])  # one name, one district
 
     def test_another_house_number_is_another_kost(self):
         found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))
