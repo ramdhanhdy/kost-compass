@@ -1,8 +1,9 @@
 """Reading stored search answers, and deciding whether a place is the kost. Invented places only."""
 
 import unittest
+from unittest.mock import patch
 
-from kost_compass.places import is_same, read_answer
+from kost_compass.places import SlowDown, is_same, read_answer, search
 
 TEXT = ('Kost Mawar\n\nName: Kost Mawar\nCategory: Boarding house\nAddress: Jl. Kenanga No.5, RT.1/RW.2, Tebet\nPhone: +62 812-0000-0000\n'
         'Rating: 4.5 out of 5 from 1,022 reviews\nCoordinates: -6.2300, 106.8500\nData as of: 2026-11-04\n\n'
@@ -63,6 +64,21 @@ class SameTests(unittest.TestCase):
         self.assertTrue(is_same(kost(**known), place('Kost Lain', metres=310)))
         self.assertTrue(is_same(kost(**known), place('Mawar Kost Tebet Dekat MRT', metres=300)))
         self.assertFalse(is_same(kost(**known), place('Kost Lain', metres=900)))
+
+
+class SearchTests(unittest.TestCase):
+    def answer(self, reply):
+        with patch('kost_compass.places.post_json', return_value=(reply, '')):
+            return search('parallel', 'review Kost Mawar')
+
+    def test_a_refusal_without_a_time_still_says_to_wait(self):
+        with self.assertRaises(SlowDown):
+            self.answer({'error': {'code': -32000, 'message': "You've hit the free-tier rate limit"}})
+
+    def test_the_cost_of_a_search_with_a_key_is_counted(self):
+        content = [{'text': '{"results": []}'}]
+        self.assertEqual(self.answer({'result': {'content': content, '_meta': {'parallel/usage': [{'name': 's', 'count': 1, 'cost_usd': 0.001}]}}}), ({'results': []}, 0.001))
+        self.assertEqual(self.answer({'result': {'content': content}})[1], 0)
 
 
 if __name__ == '__main__':

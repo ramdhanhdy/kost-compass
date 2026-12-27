@@ -26,7 +26,8 @@ from .value import distance_km
 
 USER_AGENT = 'KostCompass/0.2 (kost comparison; low volume)'
 ASK_AGAIN_DAYS = {'parallel': 30, 'exa': 180}  # Parallel is free; Exa costs about USD 0.007 a search
-LONGEST_WAIT = 3700  # seconds; Parallel allows about 85 free searches an hour
+LONGEST_WAIT = 3700  # seconds
+PATIENCE = 12  # waits per search; without an account Parallel's limit varies
 MODEL = 'jev-1.14.0'
 COMPLAINTS = {
     'water': 'Does the reviewer complain about the water supply ("air" is Indonesian for water): weak, off, dirty, smelly, or no hot water?',
@@ -47,6 +48,12 @@ Search = Callable[[str, str], tuple[dict[str, Any], float]]
 _SESSION = uuid4().hex
 
 
+class SlowDown(OSError):
+    """The service refused for now without saying how long."""
+
+    retry_after = 900.0
+
+
 def search(provider: str, query: str) -> tuple[dict[str, Any], float]:
     """The service's own answer and what it cost in USD."""
     if provider == 'exa':
@@ -54,13 +61,17 @@ def search(provider: str, query: str) -> tuple[dict[str, Any], float]:
             'query': query, 'numResults': 10, 'type': 'auto', 'includeDomains': ['exa.ai'], 'contents': {'text': {'maxCharacters': 6000}}})
         return answer, float((answer.get('costDollars') or {}).get('total') or 0)
     headers = {'Accept': 'application/json, text/event-stream', 'User-Agent': USER_AGENT}
+    if key := os.environ.get('PARALLEL_API_KEY'):  # an account may ask far more often
+        headers['Authorization'] = f'Bearer {key}'
     answer, _ = post_json('https://search.parallel.ai/mcp', timeout=60, headers=headers, body={
         'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
         'params': {'name': 'web_search', 'arguments': {'objective': query, 'search_queries': [query], 'session_id': _SESSION}}})
     result = answer.get('result') or {}
     if result.get('isError') or not result.get('content'):
-        raise OSError(f"parallel: {str(answer.get('error') or result)[:200]}")
-    return json.loads(result['content'][0]['text']), 0.0
+        problem = str(answer.get('error') or result)
+        raise (SlowDown if 'rate limit' in problem.lower() else OSError)(f'parallel: {problem[:200]}')
+    usage = (result.get('_meta') or {}).get('parallel/usage') or ()
+    return json.loads(result['content'][0]['text']), sum(float(item.get('cost_usd') or 0) for item in usage)
 
 
 _REVIEW = re.compile(r'Review \((\d) out of 5, (\d{4}-\d\d-\d\d)\): (.*?)(?=\nReview \(|\n\n<script|\n\n\.\.\.\n\n|\Z)', re.S)
@@ -245,7 +256,7 @@ def find_places(conn: Any, *, max_usd: float = 0.5, limit: int | None = None, as
         def one(kost: Mapping[str, Any]) -> tuple[str, dict[str, Any], float] | str:
             name = kost['known_as'] or (kost['name'] if 'kos' in kost['name'].lower() else f"Kost {kost['name']}")
             query = f"review {name} {kost['area']} {kost['city']}" + (' google maps' if provider == 'parallel' else '')
-            for _ in range(3):
+            for _ in range(PATIENCE):
                 try:
                     return query, *ask(provider, query)
                 except (Failure, OSError, ValueError) as error:
@@ -257,7 +268,7 @@ def find_places(conn: Any, *, max_usd: float = 0.5, limit: int | None = None, as
             return problem
 
         for start in range(0, len(todo), 2):  # what is answered is stored before the next two are asked
-            if done['usd'] >= max_usd and provider == 'exa':
+            if done['usd'] >= max_usd and (provider == 'exa' or done['usd'] > 0):
                 done['stopped'] = f'USD {max_usd} reached'
                 break
             part = todo[start:start + 2]
