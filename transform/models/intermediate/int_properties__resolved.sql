@@ -98,6 +98,7 @@ candidate_pairs AS (
     INNER JOIN tokenized AS b
         ON a.source_id <> b.source_id
        AND a.name_numbers = b.name_numbers
+       AND COALESCE(a.house_number = b.house_number, TRUE)  -- "Kost Otista" at 161 and at 82A are two houses on one street
        AND (
            a.gender_policy IS NULL
            OR b.gender_policy IS NULL
@@ -170,6 +171,7 @@ verified_matches AS (
            )
            OR (
                a.normalized_building_name = b.normalized_building_name AND a.normalized_building_name <> ''
+               AND COALESCE(a.house_number = b.house_number, TRUE)
                AND a.normalized_building_name <> LOWER(COALESCE(a.kecamatan_name, ''))
                -- one word ("Agoes") is a common name, two are not
                AND ST_DWithin(a.serving_geom, b.serving_geom, CASE WHEN CARDINALITY(a.name_tokens) >= 2 THEN 300 ELSE 30 END)

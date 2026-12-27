@@ -62,6 +62,8 @@ class WarehouseTests(unittest.TestCase):
             ('900308', pages.sewakost('Rp 3.500.000', '-6.2830,106.7903', 'Jl. Karbela No. 5').replace('Kos Bu Contoh', 'Kos Karbela')),
             ('900304', pages.sewakost('Rp 2.900.000', '-6.3101,106.8103', 'Jl. Lain No. 42').replace('Kos Bu Contoh', 'Kos tetangga')),
             ('900306', pages.sewakost('Rp 1.000.000', '-6.3130,106.8103').replace('Kos Bu Contoh', 'Kos Cilandak')),
+            ('900310', pages.sewakost('Rp 1.000.000', '-6.2950,106.8050', 'Jl. Anggrek No. 6').replace('Kos Bu Contoh', 'Kos Anggrek Indah')),
+            ('900311', pages.sewakost('Rp 1.000.000', '-6.2951,106.8051', 'Jl. Anggrek No. 43').replace('Kos Bu Contoh', 'Kos Anggrek Indah')),
             ('900309', pages.sewakost('Rp 1.000.000', '-6.2900,106.8000').replace('Kos Bu Contoh', 'Kos Cilandak').replace('Putri', 'Campur')),
             ('900401', pages.sewakost('Rp 1.100.000', '-6.2850,106.8150', 'Jl. Mawar II No. 3').replace('Kos Bu Contoh', 'Kos Satu')),
             ('900402', pages.sewakost('Rp 1.200.000', '34.30,74.16', 'Jl Mawar 2 no 9').replace('Kos Bu Contoh', 'Kos Dua')),
@@ -178,6 +180,7 @@ class WarehouseTests(unittest.TestCase):
     def test_a_name_that_is_only_the_district_joins_nothing(self):
         found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))
         self.assertNotEqual(found['sewakost:900306'], found['infokost:72'])
+        self.assertNotEqual(found['sewakost:900310'], found['sewakost:900311'])  # one name, two house numbers
         self.assertNotEqual(found['sewakost:900309'], found['infokost:73'])  # "Melati Cilandak" at the same spot
 
     def test_another_house_number_is_another_kost(self):
