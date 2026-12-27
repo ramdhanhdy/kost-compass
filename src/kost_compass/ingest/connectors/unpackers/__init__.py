@@ -9,7 +9,7 @@ from typing import Any
 from ...redact import redact
 from ..protocol import PayloadFormat, UnpackedCapture
 from ..registry import get_source_spec
-from .sites import BUILDING_KEYS, READERS, ROOM_KEYS
+from .sites import BUILDING_KEYS, READERS, ROOM_KEYS, shared_photo
 
 _HEADING = re.compile(r'^\s*#\s+(.+)$', re.M)
 _NUMBER = re.compile(r'-?\d+(?:\.\d+)?')
@@ -18,7 +18,7 @@ _NUMBER = re.compile(r'-?\d+(?:\.\d+)?')
 @dataclass(frozen=True, slots=True)
 class SiteUnpacker:
     source_id: str
-    unpacker_version: str = 'sites-1'
+    unpacker_version: str = 'sites-2'
 
     def unpack(self, payload: bytes, *, url: str, payload_format: PayloadFormat = 'raw_html',
                discovery_context: dict[str, Any] | None = None) -> UnpackedCapture:
@@ -27,6 +27,7 @@ class SiteUnpacker:
         structured = payload_format in ('raw_html', 'rendered_dom')
         data = READERS[self.source_id](page, url) if structured else _text_only(page, url)
         building, rooms = data['building'], data['rooms']
+        building['photo_url'] = shared_photo(page) if structured else None
         warnings = list(data.get('warnings', ()))
         has_price = any(room['price_raw'] for room in rooms)
         tokens = (building['lat_token'], building['lon_token'])

@@ -39,6 +39,21 @@ kost-compass app --port 8000
 
 To test the warehouse itself, set `KOST_TEST_DATABASE_URL` to a database the test may empty and run `python -m unittest discover -s tests/integration -t .`.
 
+## The public app
+
+```
+kost-compass publish
+cd app
+pnpm install
+pnpm build
+pnpm preview
+```
+
+- `publish` writes `app/public/listings.json` from the warehouse. It refuses to replace the file with an empty one.
+- `dist/` is a plain static site: any CDN can serve it. `pnpm preview` serves it compressed at http://127.0.0.1:4173.
+- `pnpm single` writes one HTML file that works without a server, for trying it on a phone.
+- After changing a site reader, run `kost-compass warehouse reread` to read the stored pages again without visiting the sites.
+
 ## Hosted copy (v0.1 snapshot vs. production spatial target)
 
 > [!IMPORTANT]

@@ -46,6 +46,8 @@ models:
                 where: "gender_policy is not null"
       - name: advertised_area_raw
         data_type: text
+      - name: photo_url
+        data_type: text
       - name: raw_lat_token
         data_type: text
       - name: raw_lon_token

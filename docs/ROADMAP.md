@@ -17,7 +17,7 @@ Pages, checked locations, cited terms and published offers now run through one r
 
 ## Pending
 
-1. **Map screen** with pins, district warnings and filters for distance to rail, busway, gym, minimarket and mall. The search API already supports them.
+1. **Detail kost and Simpanan**, the two remaining pages of the [new design](design/05-user-stories.md). Mulai and Cari are built in `app/`. When all four are done, remove the first interface in `src/kost_compass/web`.
 2. **One set of reading rules.** `ingest.listings` builds offers and `evidence.rules` feeds the warehouse claims; both read deposit, electricity and minimum stay.
 3. **Paid readers for gaps.** The router supports them; no key or spend is configured in `refresh`.
 4. **Road travel times** from a routing server instead of distance estimates.

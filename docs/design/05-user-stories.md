@@ -13,6 +13,7 @@ Pages are settled one at a time: story, mockup, approval, then the next page.
 
 ## Pages
 
+0. **Mulai**: where do I go, what can I pay, who is it for? (first visit only)
 1. **Cari**: which kosts fit me, and where are they?
 2. **Detail kost**: is this one right, and what will I really pay?
 3. **Simpanan**: which of my favourites do I contact first?
@@ -28,13 +29,26 @@ Cost breakdown belongs in Detail kost. "What if I go to the office more often" b
 - A destination is optional. Without one, no travel time or travel cost appears anywhere.
 - Interface text is Indonesian.
 
+## Page 0: Mulai
+
+**Story.** As someone opening the app for the first time, I want to answer three short questions, so that the first map I see is already about me.
+
+1. **Mau ke mana tiap hari?** A place, a station or an area, or "Belum tahu". It comes first because it decides which part of the map to load.
+2. **Budget sebulan berapa?** A slider with a live count. The figure includes electricity, and travel when there is a destination.
+3. **Kost untuk siapa?** Putri, putra, campur; none chosen means all.
+
+- One question per screen. A day passes from morning to dusk over a row of kosts, and the lit windows are the share of kosts that match.
+- "Lewati" is always there. Nothing waits on purpose.
+- Someone who returns goes straight to the map with their last answers. A shared kost link (`?kost=ID`) skips the questions.
+- The map and first photos load behind the questions, from the first answer on.
+
 ## Page 1: Cari
 
-Story approved 27 December 2026. Mockup: `sketches/01-cari` (`build.py` fills `src.html` from the warehouse).
+Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketches/01-cari`.
 
 **Story.** As someone about to move, I want to see on a map which kosts fit my budget and my trip, so that I leave with a few worth opening.
 
-**Opens on** the map and results. There is no landing page or form to complete first.
+**Opens on** the map and results, after the questions on a first visit.
 
 ### What the person does
 
@@ -64,7 +78,7 @@ Story approved 27 December 2026. Mockup: `sketches/01-cari` (`build.py` fills `s
 
 - A first-time visitor reaches a saved kost without instructions.
 - Budget, resident and destination can each be changed without leaving the page.
-- The number of results is always visible and matches the pins plus the unlocated list.
+- The number of results is always visible: all matches, how many are in view, and how many have no certain location.
 
 ### What the data supports today
 
@@ -78,7 +92,7 @@ Story approved 27 December 2026. Mockup: `sketches/01-cari` (`build.py` fills `s
 | Deposit | 32 |
 
 - Deposit and minimum stay are too rare to filter by. They belong in Detail kost.
-- Photos are shown, linked from the original ad. Decided: they help the renter and the person who posted. 155 of 183 buildings have one; collection still has to store the link, and the app's image rule has to allow it.
+- Photos are shown, linked from the original ad. Decided: they help the renter and the person who posted. 155 of 183 buildings have one.
 - Travel time is estimated from distance, so the choices are motorcycle, ride-hailing and car. Public transport waits for real routes.
 - Searching for a place by name needs a place-search service. Today only coordinates work.
 

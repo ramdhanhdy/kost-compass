@@ -1,0 +1,63 @@
+"""The one file the public app reads."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from kost_compass.ingest.connectors.unpackers.sites import shared_photo
+from kost_compass.publish import buildings, card_photo, publish
+
+
+def offer(**changes):
+    return {'building': 'b1', 'name': 'Kost Contoh', 'label': 'A', 'gender': 'putri', 'area': 'Tebet', 'city': 'Jakarta Selatan',
+            'lat': -6.2300001, 'lon': 106.85, 'photo_url': None, 'rent': 1_500_000, 'electricity': 'separate', 'bath': True,
+            'state': 'available', 'rail_m': 400, 'brt_m': None, 'url': 'https://contoh.id/a'} | changes
+
+
+class PublishTests(unittest.TestCase):
+    def test_rooms_share_one_building_and_silence_stays_silent(self):
+        found = buildings([offer(lat=None, lon=None, rail_m=None, area='tebet timur'), offer(label='B', electricity='unknown', gender=None, bath=None)])
+        self.assertEqual(len(found), 1)
+        building = found[0]
+        self.assertEqual((building['lat'], building['area'], building['rail_m'], len(building['rooms'])), (-6.23, 'Tebet', 400, 2))
+        self.assertIs(building['rooms'][0]['electricity'], False)
+        self.assertEqual(set(building['rooms'][1]), {'name', 'rent', 'state'})
+        self.assertNotIn('brt_m', building)
+
+    def test_a_building_without_a_checked_pin_has_none(self):
+        self.assertNotIn('lat', buildings([offer(lat=None, lon=None)])[0])
+
+    def test_photos_are_asked_for_at_card_size(self):
+        self.assertEqual(card_photo('https://images.rukita.co/a.jpg?tr=c-at_max%2Cw-1200'), 'https://images.rukita.co/a.jpg?tr=w-256,h-256,fo-auto')
+        self.assertIn('/rs:fill:256:256/', card_photo('https://img.pinhome.id/unsafe/rs:fit:1200:630/plain/a.jpg'))
+        self.assertEqual(card_photo('https://media.coveliving.io/1/conversions/A-medium.jpg'), 'https://media.coveliving.io/1/conversions/A-small.jpg')
+        self.assertIsNone(card_photo(None))
+
+    def test_only_a_real_picture_link_is_a_photo(self):
+        tag = '<meta property="og:image" content="{}">'.format
+        self.assertEqual(shared_photo(tag('https://contoh.id/a.jpg?x=1&amp;y=2')), 'https://contoh.id/a.jpg?x=1&y=2')
+        self.assertEqual(shared_photo('<meta content="https://contoh.id/a.webp" property="og:image"/>'), 'https://contoh.id/a.webp')
+        for bad in (tag('https://contoh.id/index.html'), tag('javascript:alert(1)'), '<html></html>'):
+            self.assertIsNone(shared_photo(bad))
+
+    def test_an_empty_warehouse_keeps_the_last_file(self):
+        class Empty:
+            description = ()
+
+            def execute(self, sql):
+                return self
+
+            def fetchall(self):
+                return []
+
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / 'listings.json'
+            target.write_text(json.dumps({'at': 'before'}), encoding='utf-8')
+            with self.assertRaises(ValueError):
+                publish(Empty(), target)
+            self.assertEqual(json.loads(target.read_text(encoding='utf-8')), {'at': 'before'})
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Bandingkan kost di Jakarta dari biaya sebulan yang sebenarnya: sewa, listrik, dan perjalanan." />
+    <meta name="theme-color" content="#cfe6ec" />
+    <title>Kost Compass</title>
+    <link rel="preload" href="/listings.json" as="fetch" crossorigin fetchpriority="low" />
+  </head>
+  <body>
+    <!-- Shown until the script takes over, so a slow phone never starts on a blank page. -->
+    <div id="app"><div class="first" id="first">
+      <p class="first-brand">Kost Compass</p>
+      <p>1 dari 3</p>
+      <h1>Mau ke mana tiap hari?</h1>
+      <p class="first-why">Supaya ongkos dan waktu jalan ikut dihitung.</p>
+    </div></div>
+    <script>
+      try { if (JSON.parse(localStorage.getItem('kost-compass')).started) first.remove() } catch {}
+      if (location.search.includes('kost=')) document.getElementById('first')?.remove()
+    </script>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

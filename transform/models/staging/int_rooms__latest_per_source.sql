@@ -33,6 +33,7 @@ SELECT
     room_variant_label,
     gender_policy,
     advertised_area_raw,
+    photo_url,
     raw_lat_token,
     raw_lon_token,
     parsed_lat,

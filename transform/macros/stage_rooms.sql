@@ -28,6 +28,7 @@ SELECT
         {{ normalize_gender_policy("b ->> 'gender_raw'") }}
     )::text AS gender_policy,
     (b ->> 'area_raw')::text AS advertised_area_raw,
+    (b ->> 'photo_url')::text AS photo_url,
     (b ->> 'lat_token')::text AS raw_lat_token,
     (b ->> 'lon_token')::text AS raw_lon_token,
     {{ parse_lat_in_indonesia("b ->> 'lat_token'") }} AS parsed_lat,

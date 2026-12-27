@@ -18,10 +18,12 @@ from urllib.parse import urlsplit
 from ...connector import SchemaDrift
 from ...redact import redact
 
-BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token')
+BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token', 'photo_url')
 ROOM_KEYS = ('key', 'label', 'url', 'price_raw', 'promo_raw', 'period_raw', 'min_months_raw',
              'availability_raw', 'gender_raw', 'text')
 
+_SHARED_PHOTO = re.compile(r'<meta\b(?=[^>]*\bproperty="og:image")[^>]*\bcontent="([^"]+)"', re.I)
+_PHOTO = re.compile(r'https://[^\s"<>]+\.(?:jpe?g|png|webp)(?:\?[^\s"<>]*)?', re.I)
 _FLIGHT = re.compile(r'self\.__next_f\.push\(\[(1,".*?")\]\)</script>', re.S)
 _HIDDEN = re.compile(r'<(script|style|svg|noscript|template)\b.*?</\1>|<!--.*?-->', re.S | re.I)
 _BREAK = re.compile(r'<(?:br|/p|/div|/li|/h\d|/tr|/dd|/dt)\b[^>]*>', re.I)
@@ -35,6 +37,13 @@ def clean_text(value: Any) -> str | None:
     text = _TAG.sub(' ', _BREAK.sub('\n', _HIDDEN.sub(' ', str(value))))
     lines = (re.sub(r'[^\S\n]+', ' ', line).strip() for line in html.unescape(text).splitlines())
     return '\n'.join(line for line in lines if line) or None
+
+
+def shared_photo(page: str) -> str | None:
+    """The picture the site itself puts on a shared link."""
+    found = _SHARED_PHOTO.search(page)
+    link = html.unescape(found[1]) if found else ''
+    return link if _PHOTO.fullmatch(link) else None
 
 
 def _token(value: Any) -> str | None:

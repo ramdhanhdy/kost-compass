@@ -55,6 +55,14 @@ def _benchmark(args: argparse.Namespace) -> None:
                              default=str, ensure_ascii=False, indent=2))
 
 
+def _publish(args: argparse.Namespace) -> None:
+    from .publish import publish
+    from .warehouse import connect_warehouse
+
+    with connect_warehouse(args.dsn) as conn:
+        print(json.dumps(publish(conn, args.out)))
+
+
 def _warehouse(args: argparse.Namespace) -> None:
     from .warehouse import (
         LocalBlobStore,
@@ -83,6 +91,11 @@ def _warehouse(args: argparse.Namespace) -> None:
             from .warehouse.osm import load_osm
 
             print(json.dumps(load_osm(conn, args.folder, refresh=args.refresh)))
+            return
+        if command == 'reread':
+            from .ingest.reread import reread_captures
+
+            print(json.dumps(reread_captures(conn, LocalBlobStore(args.lake))))
             return
         if command == 'load-saved':
             from .ingest.saved_pages import saved_captures
@@ -139,6 +152,11 @@ def main(argv: list[str] | None = None) -> int:
     benchmark.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
     benchmark.set_defaults(run=_benchmark)
 
+    publish = sub.add_parser('publish', help='Write the checked offers as the file the public app reads')
+    publish.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
+    publish.add_argument('--out', type=Path, default=Path('app/public/listings.json'))
+    publish.set_defaults(run=_publish)
+
     warehouse = sub.add_parser('warehouse', help='Manage PostGIS warehouse DDL and raw data loaders')
     warehouse.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
     warehouse.set_defaults(run=_warehouse)
@@ -152,6 +170,9 @@ def main(argv: list[str] | None = None) -> int:
     osm = wh_commands.add_parser('load-osm', help='Load district borders, transit stops and places from OpenStreetMap')
     osm.add_argument('--folder', type=Path, default=Path('var/lake/gis'), help='Where downloads are kept')
     osm.add_argument('--refresh', action='store_true', help='Download again')
+
+    reread = wh_commands.add_parser('reread', help='Read stored pages again after the site readers change')
+    reread.add_argument('--lake', type=Path, default=Path('var/lake/raw/blobs'))
 
     saved = wh_commands.add_parser('load-saved', help='Load saved listing pages into raw.<source>_captures')
     saved.add_argument('folder', type=Path, help='Folder with one subfolder of pages per source')

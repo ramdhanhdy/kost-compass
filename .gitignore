@@ -35,3 +35,7 @@ dagster_home/
 
 # Mockups filled with collected listings
 sketches/*/index.html
+
+# Public app: dependencies and the published listings
+app/node_modules/
+app/public/listings.json
