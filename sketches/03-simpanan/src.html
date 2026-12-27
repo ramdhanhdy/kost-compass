@@ -72,26 +72,20 @@ h2 { font-size: 19px; line-height: 1.25; font-weight: 800; letter-spacing: -0.02
 .insight { margin-top: 22px; }
 .insight h2 { text-wrap: balance; }
 .insight .lead { margin-top: 4px; color: var(--soft); text-wrap: pretty; }
-.plot { position: relative; margin: 14px calc(-1 * var(--edge) + 8px) 0; height: 300px; touch-action: pan-y; cursor: pointer; }
-.plot svg { width: 100%; height: 100%; stroke: none; overflow: visible; }
-.plot text { font-size: 12px; font-weight: 600; fill: var(--soft); }
-.plot .who { font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
-.plot line { stroke: var(--line); stroke-width: 1; }
-.plot .other { fill: #a9b8b1; }
-.plot .top1 { fill: var(--brand); stroke: #fff; stroke-width: 2; }
-.plot .lost { fill: #fff; stroke: var(--brand); stroke-width: 2.4; }
-.plot .new { fill: var(--ink); stroke: #fff; stroke-width: 2; }
-.plot .on { fill: none; stroke: var(--ink); stroke-width: 2; }
-.points { display: grid; gap: 2px; margin-top: 12px; list-style: none; }
-.points li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line); }
-.points li::before { content: ''; width: 13px; height: 13px; border-radius: 50%; align-self: start; margin-top: 5px; }
-.points .top1::before { background: var(--brand); }
-.points .lost::before { box-shadow: inset 0 0 0 2.4px var(--brand); }
-.points .new::before { background: var(--ink); border-radius: 2px; transform: rotate(45deg) scale(0.85); }
-.points .other::before { background: #a9b8b1; }
-.points b { display: block; font-weight: 700; line-height: 1.35; }
-.points small { display: block; font-size: 13.5px; line-height: 1.4; color: var(--soft); }
-.points .pill { padding: 0 14px; }
+.by { display: flex; gap: 8px; margin-top: 14px; }
+.by button { height: 44px; padding: 0 16px; border-radius: 22px; box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; color: var(--soft); }
+.by [aria-pressed='true'] { background: var(--ink); color: #fff; box-shadow: none; }
+.bars { list-style: none; margin-top: 10px; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; padding: 9px 0; }
+.bars b { font-weight: 700; }
+.bars output { justify-self: end; font-weight: 800; font-size: 17px; letter-spacing: -0.02em; }
+.bars .track { grid-column: 1 / -1; height: 16px; margin: 4px 0 3px; border-radius: 5px; background: var(--wash); }
+.bars .track i { display: block; height: 100%; border-radius: 5px; background: #a5cdbd; }
+.bars .top1 i { background: var(--brand); }
+.bars .new i { background: var(--ink); }
+.bars small { font-size: 13.5px; line-height: 1.4; color: var(--soft); }
+.bars .top1 small { color: var(--good); font-weight: 700; }
+.bars .pill { grid-row: 3; grid-column: 2; padding: 0 14px; margin-top: 4px; }
 
 .scroll { overflow-x: auto; margin: 20px calc(-1 * var(--edge)) 0; scrollbar-width: none; overscroll-behavior-x: contain; }
 .scroll::-webkit-scrollbar { display: none; }
@@ -159,8 +153,7 @@ dialog header button { width: 44px; height: 44px; margin: -8px -10px -8px 0; dis
   .card { padding: 16px; display: flex; flex-direction: column; }
   .act, .note { margin-top: auto; } .why { margin-bottom: 12px; }
   .scroll { margin-top: 28px; }
-  .insight { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 40px; align-items: start; margin-top: 28px; }
-  .insight header { grid-column: 1 / -1; } .plot { height: 400px; margin-inline: 0; } .points { margin-top: 14px; }
+  .insight { max-width: 760px; margin-top: 28px; }
   tbody th { width: 170px; min-width: 170px; font-size: 14px; }
   .names div { padding-left: 170px; } .names b { flex-basis: 178px; font-size: 14px; } .names::before { width: 170px; }
   tbody td { width: 178px; min-width: 178px; font-size: 15px; }
@@ -233,17 +226,12 @@ const DASH = '<span class="dash" aria-label="Tidak disebut di iklan">–</span>'
 const beats = (a, b) => a !== b && a.state !== 'full' && a.value !== null && b.value !== null && a.cost <= b.cost && a.away <= b.away && a.value >= b.value
   && ['ac', 'bath'].every((k) => k in a.more.has || !(k in b.more.has)) && (a.cost < b.cost || a.away < b.away || a.value > b.value)
 const brief = (n) => { let s = ''; for (const w of n.split(/\s+/)) { if (s && (s + ' ' + w).length > 16) break; s += (s && ' ') + w } return s }
-const edge = (a, b) => [b.away > a.away && `${metres(Math.round((b.away - a.away) * 1000))} lebih dekat`, b.cost > a.cost && `${rp(b.cost - a.cost)} lebih murah`, a.value > b.value && `nilai ${a.value} dibanding ${b.value}`].filter(Boolean).join(', ')
 /** Main facilities the losing side has and the winner's ad does not mention. */
 const missing = (a, losers) => {
   const gone = [...Object.entries(ROOM).filter(([k]) => ['hot', 'bed', 'wardrobe', 'desk'].includes(k) && !(k in a.more.has) && losers.some((b) => k in b.more.has)), ...Object.entries(SHARED).filter(([k]) => ['wifi', 'kitchen', 'laundry', 'cleaning', 'moto', 'cctv'].includes(k) && !(k in a.detail.shared) && losers.some((b) => k in b.detail.shared))].map(([, [, label]]) => label.toLowerCase().replace('cctv', 'CCTV'))
   return gone
 }
-const lacks = (a, losers) => {
-  const gone = missing(a, losers)
-  return gone.length ? `. Iklannya tidak menyebut ${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} dan ${gone.at(-1)}` : gone[0]}` : ''
-}
-let touched = null
+let by = 'value'
 
 function study(items) {
   const open = items.filter((x) => x.state !== 'full' && x.value !== null)
@@ -264,57 +252,16 @@ function insight(items) {
   const near = strong[0], cheap = [...strong].sort((p, q) => p.cost - q.cost)[0]
   const title = strong.length === 1 ? `${brief(strong[0].b.name)} paling kuat` : beaten.size ? `Pilihan terkuat tinggal ${strong.length} dari ${open.length}` : 'Semuanya punya kelebihan sendiri'
   const lead = near === cheap ? '' : `${brief(near.b.name)} lebih dekat ${metres(Math.round((cheap.away - near.away) * 1000))}. ${brief(cheap.b.name)} lebih murah ${rp(near.cost - cheap.cost)} per bulan.`
-  const row = (kind, x, text, more = '') => `<li class="${kind}"><span><b>${esc(brief(x.b.name))}</b><small>${esc(text)}</small></span>${more}</li>`
-  const facts = (x) => `${rp(x.cost)}, ${distance(x.away)}, nilai ${x.value}, ${SEEN[x.state].toLowerCase()}`
-  const save = (x) => `<button class="pill" data-do="keep" data-id="${x.b.id}">${ic('heart')}Simpan</button>`
-  const look = touched && !saved.includes(touched.b.id) && touched !== fresh?.[0] ? touched : null
-  return `<section class="insight"><header><h2>${esc(title)}</h2>${lead ? `<p class="lead">${esc(lead)}</p>` : ''}</header><div class="plot" id="plot" role="img" aria-label="Harga per bulan dan jarak ke ${D.goal.name}. ${esc(title)}"></div><ul class="points">
-    ${look ? row('other', look, facts(look), save(look)) : ''}
-    ${strong.map((x) => row('top1', x, facts(x))).join('')}
-    ${fresh ? row('new', fresh[0], `${facts(fresh[0])}. Menyamai atau mengungguli ${fresh[1].length === open.length ? 'semua' : fresh[1].length} simpananmu di jarak, harga, dan nilai${lacks(fresh[0], fresh[1])}`, save(fresh[0])) : ''}
-    ${[...beaten].map(([b, a]) => row('lost', b, `${brief(a.b.name)}${b.state === 'available' && a.state === 'unknown' ? ' (tanya dulu)' : ''} ${edge(a, b)}${lacks(a, [b])}`)).join('')}</ul></section>`
-}
-
-const pen = document.createElement('canvas').getContext('2d')
-function plot(items) {
-  const box = $('#plot'), s = box && study(items)
-  if (!s) return
-  const W = box.clientWidth, H = box.clientHeight, L = 46, R = 14, T = 12, B = 40
-  const main = [...s.open, ...(s.fresh ? [s.fresh[0]] : [])]
-  const x1 = Math.ceil(Math.max(...main.map((x) => x.away)) + 0.7), lo = Math.floor((Math.min(...main.map((x) => x.cost)) - 5e5) / 5e5) * 5e5, hi = Math.ceil((Math.max(...main.map((x) => x.cost)) + 3e5) / 5e5) * 5e5
-  const X = (v) => L + (v / x1) * (W - L - R), Y = (v) => H - B - ((v - lo) / (hi - lo)) * (H - T - B)
-  const out = []
-  for (let v = lo; v <= hi; v += 5e5) out.push(`<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${(v / 1e6).toLocaleString('id-ID')} jt</text>`)
-  for (let v = 0; v <= x1; v++) out.push(`<text x="${X(v)}" y="${H - B + 17}" text-anchor="middle">${v}</text>`)
-  out.push(`<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">km dari ${D.goal.name}</text>`)
-  const inside = (x) => x.away <= x1 && x.cost >= lo && x.cost <= hi
-  const small = s.others.filter((x) => inside(x) && x !== s.fresh?.[0])
-  out.push(...small.map((x) => `<circle class="other" cx="${X(x.away)}" cy="${Y(x.cost)}" r="4"/>`))
-  if (touched && small.includes(touched)) out.push(`<circle class="on" cx="${X(touched.away)}" cy="${Y(touched.cost)}" r="8"/>`)
-  const taken = main.map((x) => [X(x.away) - 8, Y(x.cost) - 8, X(x.away) + 8, Y(x.cost) + 8])
-  pen.font = "700 12px 'Plus Jakarta Sans', sans-serif"
-  const names = []
-  for (const x of main) {
-    const cx = X(x.away), cy = Y(x.cost), fresh = x === s.fresh?.[0]
-    out.push(fresh ? `<rect class="new" x="${cx - 7}" y="${cy - 7}" width="14" height="14" rx="2" transform="rotate(45 ${cx} ${cy})"/>` : `<circle class="${s.beaten.has(x) ? 'lost' : 'top1'}" cx="${cx}" cy="${cy}" r="${s.beaten.has(x) ? 6.5 : 8}"/>`)
-    const w = pen.measureText(brief(x.b.name)).width + 2
-    const spots = [[cx + 12, cy + 4], [cx - 12 - w, cy + 4], [cx - w / 2, cy - 13], [cx - w / 2, cy + 22], [cx + 8, cy - 11], [cx + 8, cy + 20], [cx - w - 6, cy - 11], [cx - w - 6, cy + 20]]
-    const spot = spots.find(([a, b]) => a >= L && a + w <= W && b > 12 && b < H - B && !taken.some((t) => a < t[2] && a + w > t[0] && b - 11 < t[3] && b + 3 > t[1]))
-    if (!spot) continue
-    taken.push([spot[0], spot[1] - 11, spot[0] + w, spot[1] + 3])
-    names.push(`<text class="who" x="${spot[0]}" y="${spot[1]}">${esc(brief(x.b.name))}</text>`)
+  const BY = { value: ['Nilai', (x) => x.value, (x) => x.value, 100], cost: ['Harga', (x) => -x.cost, (x) => rp(x.cost)], away: ['Jarak', (x) => -x.away, (x) => distance(x.away)] }
+  const [, rank, text, full] = BY[by], shown = [...open, ...(fresh ? [fresh[0]] : [])].sort((p, q) => rank(q) - rank(p) || q.value - p.value)
+  const most = full ?? Math.max(...shown.map((x) => x[by]))
+  const row = (x) => {
+    const isNew = x === fresh?.[0], winner = beaten.get(x), gone = isNew ? missing(x, fresh[1]) : []
+    const note = isNew ? `Belum disimpan${gone.length ? `. Iklannya tidak menyebut ${gone[0]}` : ''}` : winner ? `Kalah dari ${brief(winner.b.name)}` : x.state === 'unknown' ? 'Pilihan terkuat, tanya dulu kamarnya' : 'Pilihan terkuat'
+    return `<li class="${isNew ? 'new' : winner ? 'lost' : 'top1'}"><b>${esc(brief(x.b.name))}</b><output>${text(x)}</output><span class="track"><i style="width:${(100 * x[by]) / most}%"></i></span><small>${esc(note)}</small>${isNew ? `<button class="pill" data-do="keep" data-id="${x.b.id}">${ic('heart')}Simpan</button>` : ''}</li>`
   }
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${out.join('')}${names.join('')}</svg>`
-  box.onclick = (e) => {
-    const r = box.getBoundingClientRect(), far = (x) => Math.hypot(X(x.away) - (e.clientX - r.left), Y(x.cost) - (e.clientY - r.top))
-    const hit = small.map((x) => [far(x), x]).sort((p, q) => p[0] - q[0])[0]
-    touched = hit && hit[0] < 24 ? hit[1] : null
-    draw()
-  }
+  return `<section class="insight"><header><h2>${esc(title)}</h2>${lead ? `<p class="lead">${esc(lead)}</p>` : ''}</header><div class="by" role="group" aria-label="Urutkan">${Object.entries(BY).map(([k, [label]]) => `<button data-do="by" data-by="${k}" aria-pressed="${by === k}">${label}</button>`).join('')}</div><ol class="bars">${shown.map(row).join('')}</ol></section>`
 }
-let width = innerWidth
-addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; plot(sorted()) } })
-document.fonts?.ready.then(() => plot(sorted()))
 
 function compare(items) {
   const rows = [], same = []
@@ -358,7 +305,6 @@ function draw() {
   $('#page').innerHTML = `<div class="top"><button class="round" data-do="add" aria-label="Kembali">${ic('arrow-left')}</button><span class="gap"></span>${items.length ? `<button class="pill" data-do="map">${ic('map')}Peta</button><button class="round" data-do="share" aria-label="Bagikan">${ic('share-2')}</button>` : ''}</div>
     ${items.length ? `<div class="headline"><h1>${items.length} kost tersimpan</h1>${items.length > 1 ? `<div class="tabs" role="tablist"><button role="tab" data-tab="list" aria-selected="${tab === 'list'}">Daftar</button><button role="tab" data-tab="compare" aria-selected="${tab === 'compare'}">Bandingkan</button></div>` : ''}</div>${tab === 'list' ? list(items) : compare(items)}`
       : `<div class="empty">${ic('heart')}<h1>Belum ada kost tersimpan</h1><p>Ketuk tanda hati di kost yang kamu suka.</p><button class="btn" data-do="add">Cari kost</button></div>`}`
-  plot(items)
   const table = $('.scroll')
   if (!table) return
   const strip = $('.names div'), follow = () => (strip.scrollLeft = table.scrollLeft)
@@ -386,7 +332,8 @@ const shut = `<button data-close aria-label="Tutup">${ic('x')}</button>`
 const words = (id) => { const x = all.get(id); return message(x.b, x.room, x.detail, x.more) }
 const ACT = {
   drop: ({ id }) => { const before = [...saved]; saved = saved.filter((s) => s !== id); draw(); toast(`Dihapus: ${all.get(id).b.name}`, () => (saved = before)) },
-  keep: ({ id }) => { saved = [...saved, id]; touched = null; draw(); toast(`Disimpan: ${all.get(id).b.name}`, () => (saved = saved.filter((s) => s !== id))) },
+  by: (d) => { by = d.by; draw(); $(`[data-by=${by}]`).focus({ preventScroll: true }) },
+  keep: ({ id }) => { saved = [...saved, id]; draw(); toast(`Disimpan: ${all.get(id).b.name}`, () => (saved = saved.filter((s) => s !== id))) },
   tick: ({ id }) => { done.delete(id) || done.add(id); draw(); $(`[data-do=tick][data-id="${id}"]`)?.focus({ preventScroll: true }) },
   ask: ({ id }) => { const x = all.get(id); show($('#ask'), `<header><h2 id="ask-title">Pesan untuk pemilik</h2>${shut}</header><blockquote>${esc(words(id))}</blockquote><div class="two"><button class="btn" data-do="copy" data-id="${id}">${ic('copy')}Salin pesan</button><a class="btn line" data-do="visit" data-id="${id}" href="${esc(x.room.url ?? x.b.url)}" target="_blank" rel="noopener noreferrer">Buka iklan di ${SOURCES[x.more.source]}${ic('external-link')}</a></div>`) },
   copy: async ({ id }, b) => { await navigator.clipboard?.writeText(words(id)).catch(() => {}); b.innerHTML = ic('check') + 'Tersalin' },
