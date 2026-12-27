@@ -207,6 +207,68 @@ CREATE TABLE IF NOT EXISTS raw.osm_streets (
     'CREATE INDEX IF NOT EXISTS idx_osm_streets_key ON raw.osm_streets (street_key);',
 )
 
+_PLACES_DDL: tuple[str, ...] = (
+    """
+CREATE TABLE IF NOT EXISTS raw.place_searches (
+    provider        TEXT NOT NULL CHECK (provider IN ('parallel', 'exa')),
+    query           TEXT NOT NULL,
+    asked_at        TIMESTAMPTZ NOT NULL,
+    ad_url          TEXT NOT NULL,
+    answer          JSONB NOT NULL,
+    cost_usd        NUMERIC(10,6) NOT NULL,
+    PRIMARY KEY (provider, query, asked_at)
+);
+""".strip(),
+    'CREATE INDEX IF NOT EXISTS idx_place_searches_ad ON raw.place_searches (ad_url, provider, asked_at DESC);',
+    """
+CREATE TABLE IF NOT EXISTS raw.google_places (
+    place_key       TEXT NOT NULL,
+    as_of           DATE NOT NULL,
+    name            TEXT NOT NULL,
+    rating          NUMERIC(2,1),
+    reviews         INTEGER,
+    address         TEXT,
+    category        TEXT,
+    lat             DOUBLE PRECISION,
+    lon             DOUBLE PRECISION,
+    PRIMARY KEY (place_key, as_of)
+);
+""".strip(),
+    """
+CREATE TABLE IF NOT EXISTS raw.google_reviews (
+    review_key      TEXT PRIMARY KEY,
+    place_key       TEXT NOT NULL,
+    stars           INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    written_on      DATE NOT NULL,
+    review_text     TEXT NOT NULL,
+    first_seen      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+""".strip(),
+    'CREATE INDEX IF NOT EXISTS idx_google_reviews_place ON raw.google_reviews (place_key);',
+    """
+CREATE TABLE IF NOT EXISTS raw.place_matches (
+    ad_url          TEXT NOT NULL,
+    place_key       TEXT NOT NULL,
+    metres          INTEGER NOT NULL,
+    pin_lat         DOUBLE PRECISION NOT NULL,
+    pin_lon         DOUBLE PRECISION NOT NULL,
+    matched_by      TEXT NOT NULL CHECK (matched_by IN ('person', 'rule')),
+    matched_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (ad_url, place_key)
+);
+""".strip(),
+    """
+CREATE TABLE IF NOT EXISTS raw.review_findings (
+    review_key      TEXT NOT NULL REFERENCES raw.google_reviews(review_key) ON DELETE CASCADE,
+    topic           TEXT NOT NULL,
+    reader          TEXT NOT NULL,
+    probability     NUMERIC(4,3) NOT NULL,
+    read_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (review_key, topic, reader)
+);
+""".strip(),
+)
+
 _CACHE_DDL: tuple[str, ...] = (
     """
 CREATE TABLE IF NOT EXISTS cache.hex_routes (
@@ -232,6 +294,7 @@ def warehouse_ddl_statements() -> tuple[str, ...]:
         statements.extend(capture_table_ddl(source_id))
     statements.extend(_EVIDENCE_DDL)
     statements.extend(_SPATIAL_REFERENCE_DDL)
+    statements.extend(_PLACES_DDL)
     statements.extend(_CACHE_DDL)
     return tuple(statements)
 

@@ -123,18 +123,18 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 
 | Part | Weight | Where it comes from |
 |---|---:|---|
-| Rating | 20 | The kost's star rating on Google Maps |
+| Rating | 20 | The kost's star rating on Google Maps and the number of reviews behind it |
 | Harga | 40 | The median of comparable kosts within 2.5 km, or 5 km when fewer than five are that close |
 | Fasilitas kamar | 20 | The ad |
 | Fasilitas umum | 20 | The ad |
 
-- **Rating.** It weighs less than a full review would: Google Maps shows no review count without signing in, so a 5.0 may come from one person. Review text can take a larger share later, once we have an official key.
+- **Rating.** It counts as if five more people had given 4.5, so a 5.0 from one person moves the value less than a 4.7 from eighty. An unknown number of reviews is read as one.
 - **Harga.** The score is best at 25% below comparable kosts and slides back to neutral at 40% below: far below is not a plus by itself. It adds a question to the message for the owner.
 - **A missing part is left out** and the other weights are scaled up. Without a rating the value still works. Price is the exception: with fewer than five comparable kosts it counts as neutral, so that facilities alone cannot reach 100.
-- **A rating below 3 caps the value at 50.** Good facilities must not hide what guests warn about.
+- **A rating below 3 from at least three people caps the value at 50.** Good facilities must not hide what guests warn about; one or two people are not enough to condemn a kost.
 - **Words.** 75 and up "Layak disurvei", 55 to 74 "Cukup layak", below 55 "Pikir dua kali".
 - **Comparable** means the same private bathroom and AC. Room size and kitchens are not compared yet, so a studio looks expensive beside plain rooms.
-- **When it runs.** After each refresh. We keep the rating, the place name and the date.
+- **When it runs.** After each refresh. Ratings and reviews are looked up weekly, each kost at most once a month.
 - **Matching.** The Google place must have the kost's own name. In doubt, no match. A match more than 500 m from our pin means the pin is wrong, and the kost is not published until that is fixed.
 - **No survey.** The app never asks renters to report back.
 

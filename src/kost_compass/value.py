@@ -16,8 +16,8 @@ ROOM_BASICS = ('ac', 'bath', 'hot', 'bed', 'wardrobe', 'desk')
 SHARED_BASICS = ('wifi', 'kitchen', 'laundry', 'cleaning', 'moto', 'cctv')
 NEARBY_KM, WIDER_KM, FEWEST_PEERS = 2.5, 5, 5
 FAIR = 60  # the score of a price equal to the median
-USUAL_RATING = 4.5  # Google Maps hides the number of reviews, so a rating leans towards the usual one
-LOW_RATING, LOW_RATING_CAP = 3.0, 50
+USUAL_RATING, LEAN = 4.5, 5  # a rating counts as if five more people had given the usual one, so few reviews move it little
+LOW_RATING, LOW_RATING_CAP, LOW_RATING_REVIEWS = 3.0, 50, 3
 
 
 def distance_km(a: Mapping[str, Any], b: Mapping[str, Any]) -> float:
@@ -54,8 +54,14 @@ def price_score(gap: float) -> float:
     return FAIR - 160 * gap if gap >= -0.25 else max(FAIR, 100 + (gap + 0.25) * 40 / 0.15)
 
 
+def leaning_rating(rating: float, reviews: int | None) -> float:
+    """An unknown number of reviews is read as one: Google Maps places without a count are small."""
+    count = reviews or 1
+    return (count * rating + LEAN * USUAL_RATING) / (count + LEAN)
+
+
 def room_value(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
-    """``home`` needs lat, lon, shared, rating and rooms; a room needs rent, electricity and has."""
+    """``home`` needs lat, lon, shared, rating, reviews and rooms; a room needs rent, electricity and has."""
     parts: dict[str, dict[str, Any]] = {}
     if room['has']:
         have = sum(key in room['has'] for key in ROOM_BASICS)
@@ -65,7 +71,7 @@ def room_value(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence
         parts['shared'] = {'score': 100 * have / len(SHARED_BASICS), 'have': have, 'of': len(SHARED_BASICS)}
     rating = home.get('rating')
     if rating is not None:
-        parts['rating'] = {'score': max(0, min(100, (0.7 * rating + 0.3 * USUAL_RATING - 3) * 50))}
+        parts['rating'] = {'score': max(0, min(100, (leaning_rating(rating, home.get('reviews')) - 3) * 50))}
     peers = peer_costs(home, room, homes)
     if len(peers) >= FEWEST_PEERS:
         gap = monthly_cost(room) / median(peers) - 1
@@ -75,6 +81,6 @@ def room_value(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence
     # Without comparable prices the price is neutral, so facilities alone cannot reach 100. It is not shown.
     scores = {'price': FAIR} | {key: part['score'] for key, part in parts.items()}
     total = sum(WEIGHTS[key] * score for key, score in scores.items()) / sum(WEIGHTS[key] for key in scores)
-    if rating is not None and rating < LOW_RATING:
+    if rating is not None and rating < LOW_RATING and (home.get('reviews') or 0) >= LOW_RATING_REVIEWS:
         total = min(total, LOW_RATING_CAP)
     return {'total': round(total)} | {key: part | {'score': round(part['score'])} for key, part in parts.items()}

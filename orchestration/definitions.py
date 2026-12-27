@@ -5,7 +5,8 @@ Run with: dagster dev -m orchestration.definitions
 
 import dagster as dg
 
-from kost_compass.refresh import FETCHED_SOURCES, MARTS, STAGING, collect, dbt, enrich
+from kost_compass.places import find_places, read_reviews
+from kost_compass.refresh import FETCHED_SOURCES, MARTS, PLACES, STAGING, collect, dbt, enrich
 from kost_compass.warehouse import connect_warehouse
 
 
@@ -41,8 +42,18 @@ def marts() -> str:
     return dbt(MARTS)
 
 
-refresh_job = dg.define_asset_job('refresh_warehouse', selection=dg.AssetSelection.all())
+@dg.asset(deps=[marts], group_name='places')
+def places(context: dg.AssetExecutionContext) -> dict:
+    """Ratings and reviews. Kosts asked about lately are skipped, so a weekly run mostly looks up new ones."""
+    with connect_warehouse(None) as conn:
+        found = find_places(conn, say=context.log.info)
+        return found | read_reviews(conn, say=context.log.warning) | {'dbt': dbt(PLACES)}
+
+
+refresh_job = dg.define_asset_job('refresh_warehouse', selection=dg.AssetSelection.all() - dg.AssetSelection.assets(places))
+places_job = dg.define_asset_job('look_up_places', selection=[places])
 defs = dg.Definitions(
-    assets=[*sources, staging, evidence, marts], jobs=[refresh_job],
+    assets=[*sources, staging, evidence, marts, places], jobs=[refresh_job, places_job],
     schedules=[dg.ScheduleDefinition(name='daily_refresh', job=refresh_job, cron_schedule='0 2 * * *',
-                                     execution_timezone='Asia/Jakarta')])
+                                     execution_timezone='Asia/Jakarta'),
+               dg.ScheduleDefinition(name='weekly_places', job=places_job, cron_schedule='0 4 * * 1', execution_timezone='Asia/Jakarta')])

@@ -83,6 +83,36 @@ class WarehouseTests(unittest.TestCase):
         # Nine rooms are too few for a meaningful rejection rate; the one bad price is tested below.
         refresh(cls.conn, dsn=DSN, say=cls.said.append)
 
+        from kost_compass.places import find_places, read_reviews
+        from kost_compass.refresh import PLACES, dbt
+
+        def ask(provider, query):  # Kos Karbela is known to the paid service only
+            cls.asked.append((provider, query))
+            if provider == 'exa':
+                return {'results': [{'url': 'https://exa.ai/library/place/k1', 'title': 'Kos Karbela', 'publishedDate': '2026-12-01',
+                                     'text': '- **Categories:** Hostel\n- **Coordinates:** -6.3101, 106.8103\n- **Rating:** 4.0 out of 5 from 9 reviews'}]}, 0.007
+            text = ('Category: Hostel\nRating: 4.0 out of 5 from 2 reviews\nCoordinates: -6.3000, 106.7910\nData as of: 2026-12-01\n\n'
+                    'Review (2 out of 5, 2026-05-01): Air mati\nReview (1 out of 5, 2015-01-01): Air mati dulu')
+            return {'results': [{'url': 'https://www.google.com/maps/place?q=place_id:s1', 'title': 'Kos Satu', 'excerpts': [text]}]}, 0.0
+        cls.asked = []
+        cls.first = find_places(cls.conn, ask=ask, say=cls.said.append)
+        cls.calls = len(cls.asked)
+        cls.again = find_places(cls.conn, ask=ask, say=cls.said.append)
+        read_reviews(cls.conn, ask=lambda text: {'water': 0.95, 'wifi': 0.4})
+        dbt(PLACES, dsn=DSN)
+
+    def test_a_search_is_bought_once(self):
+        self.assertEqual(self.first['usd'], round(0.007 * self.first['exa'], 3))
+        self.assertEqual((len(self.asked), self.again['usd'], self.first.get('failed')), (self.calls, 0, None))
+        self.assertEqual(self.rows('SELECT COUNT(*) FROM raw.place_searches'), [(self.calls,)])
+
+    def test_ratings_and_recent_complaints_reach_the_kost(self):
+        kost = dict(self.rows("SELECT source_room_key, canonical_property_id FROM intermediate.int_properties__resolved WHERE source_id = 'sewakost'"))
+        ratings = {key: rest for key, *rest in self.rows('SELECT canonical_property_id, google_name, rating, reviews FROM marts.fct_kost_ratings')}
+        self.assertEqual(ratings[kost['401']], ['Kos Satu', 4.0, 2])
+        self.assertEqual(ratings[kost['301']], ['Kos Karbela', 4.0, 9])
+        self.assertEqual(self.rows('SELECT canonical_property_id, topic, mentions, reviews_read FROM marts.fct_survey_checks'), [(kost['401'], 'water', 1, 1)])
+
     def rows(self, sql):
         rows = self.conn.execute(sql).fetchall()
         self.conn.commit()

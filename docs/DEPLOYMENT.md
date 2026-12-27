@@ -53,7 +53,12 @@ pnpm preview
 ```
 
 - `publish` writes `app/public/listings.json` and one file of details per kost in `app/public/kost/`. It refuses to replace them with nothing.
-- Google ratings come from the newest `google-maps-*.json` in `var/private/ratings` (`--ratings` names another folder). Without it, Nilai kost is worked out from price and facilities. A kost found there more than 500 m from its pin is not published, until the pin is corrected.
+- `kost-compass places` looks kosts up on Google Maps and stores rating, number of reviews and review text. Run it before `publish`; without it, Nilai kost is worked out from price and facilities.
+  - It asks Parallel first (free, about 85 searches an hour; it waits when told to), then Exa (`EXA_API_KEY`, about USD 0.007 a search) for kosts still not found. `--max-usd` caps what a run may spend.
+  - Whole answers stay in `raw.place_searches`. Parallel is asked again after 30 days, Exa after 180. `--reread` goes over the stored answers with a changed reader and pays nothing.
+  - `TYPESAFE_API_KEY` lets Jev read each review once for twelve kinds of complaint.
+  - A place is matched by rule only when name, number and position agree. Matches made by a person stay as they are.
+- A kost found more than 500 m from its pin is not published, until the pin is corrected.
 - `dist/` is a plain static site: any CDN can serve it. `pnpm preview` serves it compressed at http://127.0.0.1:4173.
 - `pnpm single` writes one HTML file that works without a server, for trying it on a phone.
 - After changing a site reader, run `kost-compass warehouse reread` to read the stored pages again without visiting the sites.

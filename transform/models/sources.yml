@@ -23,6 +23,16 @@ sources:
         description: "Span-verified and rejected claims/classifications from all active and shadow providers."
       - name: extracted_summaries
         description: "Template and LLM offer summaries verified against cited claim IDs."
+      - name: place_searches
+        description: "Whole answers of the search services about a kost, with what they cost."
+      - name: google_places
+        description: "A Google Maps place as seen on one day: rating, number of reviews, address."
+      - name: google_reviews
+        description: "Reviews seen so far, redacted. They only add up."
+      - name: place_matches
+        description: "Which place belongs to which ad, chosen by a person or by the matching rule."
+      - name: review_findings
+        description: "The probability of each kind of complaint in a review, per model version."
       - name: admin_polygons
         description: "Jabodetabek BIG/BPS Kecamatan and Kelurahan MultiPolygon boundaries."
       - name: transit_stops

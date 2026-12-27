@@ -342,6 +342,9 @@ Indexed by `USING GIST (serving_geom)`, `(gender_policy, price_idr)`, and `(h3_r
 ### 4.2 `marts.fct_quarantined_listings`
 Holds rows excluded from `fct_active_offers` with `quarantine_reason_code` (`missing_or_below_floor_price`, `short_stay_rate_only`, `implausible_price`, `outdated_ad`, `contract_validation_error`, `duplicate_source_key`, `prompt_injection_flagged`).
 
+### 4.2b `marts.fct_kost_ratings` & `marts.fct_survey_checks`
+Built from `raw.google_places`, `raw.google_reviews`, `raw.place_matches` and `raw.review_findings` through `int_places__matched`. The first holds the newest rating per kost with its number of reviews. The second counts, per kost and kind of complaint, the reviews of the last three years in which the model is at least 0.7 sure. Matches hang on the ad's address, so they follow a kost when ads merge.
+
 ### 4.3 `marts.fct_extractor_disagreements` & Multi-Provider Benchmark Marts
 - **`marts.fct_extractor_disagreements`:** Tracks every `(text_sha256, field)` where Tier 1 local rules/scripts and any Tier 2 or shadow provider differed, grouped by normalized quote pattern to prioritize promoting new phrasings into $0 Tier 1 custom scripts.
 - **`marts.fct_benchmark_acquisition`:** Compares acquisition backends (`scaledown`, `exa`, `parallel`, `custom_http`, `custom_playwright`) per `(source_id, date_window)` on:

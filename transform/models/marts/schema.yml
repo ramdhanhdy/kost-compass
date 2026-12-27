@@ -32,6 +32,25 @@ models:
       - name: listing
         tests: [not_null]
 
+  - name: fct_kost_ratings
+    description: "The current Google Maps rating of a kost and the number of reviews behind it."
+    columns:
+      - name: canonical_property_id
+        tests: [unique, not_null]
+      - name: metres
+        tests: [not_null]
+
+  - name: fct_survey_checks
+    description: "What recent reviewers complained about, per kost and topic."
+    columns:
+      - name: canonical_property_id
+        tests: [not_null]
+      - name: topic
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['water', 'wifi', 'ac', 'power', 'noise', 'dirty', 'leak', 'deposit', 'fees', 'repair', 'safety', 'differs']
+
   - name: fct_quarantined_listings
     description: "Latest staged listings excluded from active serving with machine-readable quarantine reason codes."
     columns:

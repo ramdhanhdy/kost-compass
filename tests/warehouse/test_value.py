@@ -2,7 +2,7 @@
 
 import unittest
 
-from kost_compass.value import price_score, room_value
+from kost_compass.value import leaning_rating, price_score, room_value
 
 ALL_ROOM = dict.fromkeys(('ac', 'bath', 'hot', 'bed', 'wardrobe', 'desk'), '')
 ALL_SHARED = dict.fromkeys(('wifi', 'kitchen', 'laundry', 'cleaning', 'moto', 'cctv'), '')
@@ -37,9 +37,17 @@ class ValueTests(unittest.TestCase):
         self.assertEqual(value(home(), [home() for _ in range(4)] + [home(lat=-6.27)])['price']['peers'], 5)
         self.assertEqual(value(home(), [home() for _ in range(5)] + [home(lat=-6.27)])['price']['peers'], 5)
 
-    def test_a_rating_below_three_caps_the_value(self):
-        self.assertEqual(value(home(rating=2.9), [home(4_000_000) for _ in range(5)])['total'], 50)
-        self.assertGreater(value(home(rating=3.0), [home(4_000_000) for _ in range(5)])['total'], 50)
+    def test_a_low_rating_from_several_people_caps_the_value(self):
+        def total(**more):
+            return value(home(**more), [home(4_000_000) for _ in range(5)])['total']
+        self.assertEqual(total(rating=2.9, reviews=3), 50)
+        self.assertGreater(total(rating=3.0, reviews=3), 50)
+        self.assertGreater(total(rating=1.0, reviews=2), 50)  # one or two people are not enough to condemn it
+
+    def test_many_reviews_outweigh_a_perfect_score_from_one_person(self):
+        self.assertGreater(leaning_rating(4.7, 80), leaning_rating(5.0, 1))
+        self.assertLess(leaning_rating(3.8, 80), leaning_rating(3.8, 2))
+        self.assertEqual(leaning_rating(5.0, None), leaning_rating(5.0, 1))
 
     def test_an_ad_that_says_nothing_has_no_value(self):
         self.assertIsNone(value(home(has={}, shared={})))

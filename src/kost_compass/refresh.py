@@ -31,6 +31,7 @@ LAKE = Path('var/lake/raw/blobs')
 FETCHED_SOURCES = ('rukita', 'cove', 'pinhome', 'infokost', 'sewakost')
 KEEP_DAYS = 7  # a page this recent is not asked for again
 STAGING = ('build', '--select', 'active_provider_routing', 'staging', '--indirect-selection', 'cautious')
+PLACES = ('build', '--select', 'int_places__matched', 'fct_kost_ratings', 'fct_survey_checks')
 MARTS = ('build', '--select', 'snapshots', 'intermediate', 'marts', '--indirect-selection', 'cautious')
 
 

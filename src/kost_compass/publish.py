@@ -26,6 +26,13 @@ FROM marts.fct_active_offers WHERE billing_period = 'month'
   AND canonical_property_id IN (SELECT canonical_property_id FROM marts.fct_active_offers WHERE lat IS NOT NULL)
 ORDER BY canonical_property_id, ordinary_rent_idr, offer_id
 """
+_RATINGS = """
+SELECT canonical_property_id AS building, google_name AS google, rating, reviews, metres, pin_lat, pin_lon FROM marts.fct_kost_ratings
+"""
+_CHECKS = """
+SELECT canonical_property_id AS building, topic, mentions, to_char(last_written, 'YYYY-MM') AS last, reviews_read AS of
+FROM marts.fct_survey_checks ORDER BY canonical_property_id, mentions DESC, last_written DESC, topic
+"""
 _STATIONS = """
 SELECT DISTINCT ON (stop_name, network) stop_name AS name, network AS kind, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon
 FROM raw.transit_stops WHERE network <> 'transjakarta_brt' ORDER BY stop_name, network
@@ -98,7 +105,7 @@ def _shots(photos: Iterable[Mapping[str, str]], limit: int) -> list[dict[str, st
 
 
 def details(offers: Iterable[Mapping[str, Any]], published: Iterable[Mapping[str, Any]],
-            ratings: Mapping[str, Mapping[str, Any] | None]) -> dict[str, dict[str, Any]]:
+            ratings: Mapping[str, Mapping[str, Any]], checks: Mapping[str, list[dict[str, Any]]] | None = None) -> dict[str, dict[str, Any]]:
     """What only the Detail page needs. Rooms keep the order they have in the list."""
     kosts = {b['id']: {'lat': b['lat'], 'lon': b['lon'], 'shared': {}, 'rules': {}, 'photos': [], 'near': [], 'rooms': []} for b in published}
     for offer in offers:
@@ -123,26 +130,22 @@ def details(offers: Iterable[Mapping[str, Any]], published: Iterable[Mapping[str
             'rent': offer['rent'], 'electricity': {'included': True, 'separate': False}.get(offer['electricity']), 'has': has,
             'size': of_room.get('size'), 'photos': _shots(photos, 8), 'thumb': card_photo(photos[0]['u']) if photos else None,
             'deposit': round(offer['rent'] * int(share[1]) / 100) if share else offer['deposit'], 'min_months': offer['min_months'], 'source': offer['source']})
-    for key, kost in kosts.items():
+    for key, kost in list(kosts.items()):
         if 'curfew' in kost['rules']:  # one room type with a curfew is enough to ask
             kost['rules'].pop('open', None)
         place = ratings.get(key)
         if place and place['rating']:
-            kost['rating'], kost['place'] = place['rating'], place['google']
+            kost |= {'rating': place['rating'], 'reviews': place.get('reviews'), 'place': place['google']}
+            kosts[key] = kost
     homes = list(kosts.values())
     pages = {}
     for key, kost in kosts.items():
         rooms = [_present({k: v for k, v in room.items() if k not in ('rent', 'electricity') and v != []}
                           | {'value': room_value(kost, room, homes)}) for room in kost['rooms']]
         pages[key] = _present({'shared': kost['shared'], 'rules': kost['rules'], 'near': kost['near'], 'photos': _shots(kost['photos'], 10),
-                               'rating': kost.get('rating'), 'place': kost.get('place'), 'rooms': rooms})
+                               'rating': kost.get('rating'), 'reviews': kost.get('reviews'), 'place': kost.get('place'),
+                               'checks': (checks or {}).get(key), 'rooms': rooms})
     return pages
-
-
-def latest_ratings(folder: Path) -> dict[str, Any]:
-    """The newest Google Maps lookup, or nothing: the value works without it."""
-    found = sorted(folder.glob('google-maps-*.json'))
-    return json.loads(found[-1].read_text(encoding='utf-8')) if found else {}
 
 
 def _write(path: Path, data: Any) -> None:
@@ -152,22 +155,26 @@ def _write(path: Path, data: Any) -> None:
 PIN_OFF_M = 500  # an ad can carry the pin of another street
 
 
-def well_placed(offers: Iterable[Mapping[str, Any]], ratings: Mapping[str, Mapping[str, Any] | None]) -> list[Mapping[str, Any]]:
+def well_placed(offers: Iterable[Mapping[str, Any]], ratings: Mapping[str, Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     """Leave out ads whose kost is found somewhere else on Google Maps, unless their pin was corrected since."""
     def wrong(offer: Mapping[str, Any]) -> bool:
         place = ratings.get(offer['building'])
         return bool(place and offer['lat'] is not None and place['metres'] > PIN_OFF_M
-                    and distance_km(offer, dict(zip(('lat', 'lon'), place['pin']))) < 0.1)
+                    and distance_km(offer, {'lat': place['pin_lat'], 'lon': place['pin_lon']}) < 0.1)
     return [offer for offer in offers if not wrong(offer)]
 
 
-def publish(conn: Any, target: Path, ratings: Mapping[str, Any] | None = None) -> dict[str, int]:
+def publish(conn: Any, target: Path) -> dict[str, int]:
     def rows(sql: str) -> list[dict[str, Any]]:
         cursor = conn.execute(sql)
         names = [column.name for column in cursor.description]
         return [dict(zip(names, row)) for row in cursor.fetchall()]
 
-    offers = well_placed(rows(_OFFERS), ratings or {})
+    ratings = {row['building']: row for row in rows(_RATINGS)}
+    checks: dict[str, list[dict[str, Any]]] = {}
+    for row in rows(_CHECKS):
+        checks.setdefault(row.pop('building'), []).append(row)
+    offers = well_placed(rows(_OFFERS), ratings)
     data = {
         'at': f'{datetime.now(timezone.utc):%Y-%m-%d}',
         'buildings': buildings(offers),
@@ -178,7 +185,7 @@ def publish(conn: Any, target: Path, ratings: Mapping[str, Any] | None = None) -
     if not data['buildings']:
         raise ValueError('nothing to publish; the previous file is kept')
     target.parent.mkdir(parents=True, exist_ok=True)
-    pages = details(offers, data['buildings'], ratings or {})
+    pages = details(offers, data['buildings'], ratings, checks)
     for building in data['buildings']:  # Simpanan ranks and suggests kosts without opening their pages
         for room, page in zip(building['rooms'], pages[building['id']]['rooms'], strict=True):
             if 'value' in page:
@@ -194,4 +201,5 @@ def publish(conn: Any, target: Path, ratings: Mapping[str, Any] | None = None) -
     fresh.replace(folder)
     draft.replace(target)  # last, so the list never names a page that is not there yet
     return {'buildings': len(data['buildings']), 'rooms': sum(len(b['rooms']) for b in data['buildings']),
-            'photos': sum('photo' in b for b in data['buildings']), 'rated': sum('rating' in p for p in pages.values()), 'bytes': target.stat().st_size}
+            'photos': sum('photo' in b for b in data['buildings']), 'rated': sum('rating' in p for p in pages.values()),
+            'with_checks': sum('checks' in p for p in pages.values()), 'bytes': target.stat().st_size}

@@ -29,11 +29,11 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(buildings([offer(lat=None, lon=None)]), [])
 
     def test_a_pin_far_from_the_real_place_is_left_out(self):
-        pin = [offer()['lat'], offer()['lon']]
-        self.assertEqual(well_placed([offer()], {'b1': {'metres': 1066, 'pin': pin}}), [])
-        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 90, 'pin': pin}})), 1)
-        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 1066, 'pin': [pin[0] + 0.01, pin[1]]}})), 1)  # corrected since
-        self.assertEqual(len(well_placed([offer()], {'b1': None})), 1)
+        pin = {'pin_lat': offer()['lat'], 'pin_lon': offer()['lon']}
+        self.assertEqual(well_placed([offer()], {'b1': {'metres': 1066} | pin}), [])
+        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 90} | pin})), 1)
+        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 1066} | pin | {'pin_lat': pin['pin_lat'] + 0.01}})), 1)  # corrected since
+        self.assertEqual(len(well_placed([offer()], {})), 1)
 
     def test_photos_are_asked_for_at_card_size(self):
         self.assertEqual(card_photo('https://images.rukita.co/a.jpg?tr=c-at_max%2Cw-1200'), 'https://images.rukita.co/a.jpg?tr=w-256,h-256,fo-auto')
@@ -58,13 +58,15 @@ class PublishTests(unittest.TestCase):
         second = first | {'label': 'B', 'bath': False, 'text': '', 'deposit': 300_000, 'min_months': 3,
                           'building_details': {'shared': {}, 'rules': {'curfew': ''}, 'photos': [{'u': 'lobby'}]},
                           'room_details': {'has': {'bath': ''}, 'size': None, 'photos': []}}
-        page = details([first, second], buildings([first, second]), {'b1': {'rating': 4.5, 'google': 'Kost Contoh'}})['b1']
+        page = details([first, second], buildings([first, second]), {'b1': {'rating': 4.5, 'reviews': 12, 'google': 'Kost Contoh'}},
+                       {'b1': [{'topic': 'water', 'mentions': 2, 'last': '2026-05', 'of': 5}]})['b1']
         self.assertEqual([(r['deposit'], r.get('min_months'), r['has']) for r in page['rooms']],
                          [(750_000, None, {'ac': '', 'bath': ''}), (300_000, 3, {})])
         self.assertEqual((page['rules'], page['photos'], page['rating']), ({'curfew': ''}, [{'u': 'lobby'}], 4.5))
         self.assertEqual(page['near'], [['rail', 'Tebet', 400]])  # 2.6 km away is not around the kost
         self.assertEqual(page['rooms'][0]['value']['rating']['score'], 75)
         self.assertNotIn('text', page['rooms'][0])
+        self.assertEqual((page['reviews'], page['checks'][0]['topic']), (12, 'water'))
 
     def test_gallery_photos_are_asked_for_at_page_size(self):
         self.assertEqual(page_photo('https://images.rukita.co/a.jpg'), 'https://images.rukita.co/a.jpg?tr=w-1000')
