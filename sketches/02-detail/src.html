@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Kost Compass</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500..800&display=swap">
+<style>
+:root { --ink: #15211c; --soft: #55645d; --line: #dfe6e2; --wash: #f2f6f4; --brand: #08704e; --tint: #e2f2eb; --heart: #d93a49;
+  --good: #08704e; --mid: #9a5b00; --low: #b42635; --out: cubic-bezier(0.23, 1, 0.32, 1); --drawer: cubic-bezier(0.32, 0.72, 0, 1); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { font: 500 15px/1.5 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--ink); background: #fff; -webkit-font-smoothing: antialiased; }
+body.locked { overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; text-align: left; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+h1 { font-size: 26px; line-height: 1.18; font-weight: 800; letter-spacing: -0.028em; text-wrap: balance; }
+h1.long { font-size: 21px; line-height: 1.25; }
+h2 { font-size: 19px; line-height: 1.25; font-weight: 800; letter-spacing: -0.02em; }
+h3 { font-size: 13px; font-weight: 600; color: var(--soft); }
+.soft { color: var(--soft); }
+.num { font-variant-numeric: tabular-nums; }
+
+.top { position: absolute; z-index: 20; inset: 0 0 auto; display: flex; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 12px 0; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #fff; box-shadow: 0 1px 4px #15211c40; transition: transform 140ms var(--out); }
+.round:active, .btn:active { transform: scale(0.96); }
+.top .gap { flex: 1; }
+.love[aria-pressed='true'] { color: var(--heart); }
+.love[aria-pressed='true'] svg { fill: currentColor; }
+
+.shots { position: relative; background: var(--wash); }
+.reel { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; aspect-ratio: 5 / 4; }
+.reel::-webkit-scrollbar { display: none; }
+.reel button { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.reel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.count { position: absolute; right: 12px; bottom: 34px; padding: 4px 11px; border-radius: 14px; background: #15211ccc; color: #fff; font-size: 13px; font-weight: 600; pointer-events: none; }
+.blank { aspect-ratio: 5 / 2; }
+
+.page { position: relative; }
+.body { position: relative; z-index: 2; margin-top: -22px; border-radius: 22px 22px 0 0; background: #fff; padding: 22px 20px 116px; }
+.lead p { margin-top: 6px; color: var(--soft); }
+section { padding-top: 26px; margin-top: 26px; border-top: 1px solid var(--line); }
+section > h2 { margin-bottom: 14px; }
+
+.room { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 8px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow 160ms var(--out), background-color 160ms; }
+.room + .room { margin-top: 8px; }
+.room img, .room .no { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--wash); display: grid; place-items: center; color: var(--soft); }
+.room b { display: block; font-weight: 700; line-height: 1.3; }
+.room small { display: block; font-size: 13px; color: var(--soft); }
+.room .price { text-align: right; padding-right: 6px; white-space: nowrap; }
+.room[aria-checked='true'] { background: var(--tint); box-shadow: inset 0 0 0 2px var(--brand); }
+.room.out b, .room.out img { opacity: 0.6; }
+.room .full { color: var(--low); font-weight: 600; }
+.more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; margin-top: 6px; font-weight: 700; color: var(--brand); }
+
+.score { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.score output { font-size: 60px; line-height: 1; font-weight: 800; letter-spacing: -0.05em; color: var(--c); }
+.score b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+.score small { font-size: 13px; color: var(--soft); }
+.why { display: grid; gap: 14px; list-style: none; }
+.why li { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 1px 14px; align-items: center; }
+.why b { font-weight: 700; }
+.why span { grid-column: 1; font-size: 14px; color: var(--soft); }
+.why i { grid-area: 1 / 2 / 3 / 3; height: 8px; border-radius: 4px; background: #15211c14; overflow: hidden; }
+.why i::after { content: ''; display: block; height: 100%; width: var(--w); border-radius: 4px; background: var(--c); transition: width 420ms var(--out); }
+.why a { font-weight: 600; color: var(--brand); text-underline-offset: 3px; }
+.good { --c: var(--good); } .mid { --c: #c77a0a; } .low { --c: var(--low); }
+.score.mid { --c: var(--mid); }
+
+dl div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; }
+dd { font-weight: 600; text-align: right; }
+dt { color: var(--soft); }
+dl .sum { border-top: 1px solid var(--line); margin-top: 7px; padding-top: 13px; font-size: 18px; }
+dl .sum dt, dl .sum dd { font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
+dl .sum + div { margin-top: 12px; }
+
+.facts { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 12px 0 24px; }
+.facts:last-child { margin-bottom: 0; }
+.facts li { display: flex; gap: 11px; align-items: flex-start; line-height: 1.35; }
+.facts svg { color: var(--brand); }
+.facts small { display: block; font-size: 13px; color: var(--soft); }
+.rules { list-style: none; display: grid; gap: 14px; }
+.rules li { display: flex; gap: 12px; }
+.rules svg { color: var(--soft); }
+.rules .no svg { color: var(--low); }
+.rules b { font-weight: 600; display: block; }
+.rules small { font-size: 14px; color: var(--soft); display: block; text-wrap: pretty; }
+.near { list-style: none; }
+.near li { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.near svg { color: var(--soft); }
+.near span { flex: 1; min-width: 0; }
+.near b { font-weight: 700; white-space: nowrap; }
+
+.alike { display: grid; gap: 8px; }
+.alike .room { grid-template-columns: 84px minmax(0, 1fr); }
+.alike .room img, .alike .room .no { width: 84px; height: 84px; }
+.alike .pay { font-weight: 800; letter-spacing: -0.02em; margin-top: 3px; }
+
+.bar { position: fixed; z-index: 30; inset: auto 0 0; display: flex; align-items: center; gap: 12px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); }
+.bar p { flex: 1; min-width: 0; line-height: 1.25; }
+.bar p b { font-size: 21px; font-weight: 800; letter-spacing: -0.03em; }
+.bar p small { display: block; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 14px; background: var(--brand); color: #fff; font-weight: 700; text-decoration: none; white-space: nowrap; transition: transform 140ms var(--out); }
+.btn.line { background: #fff; color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); }
+.btn:disabled { background: #e6ebe8; color: var(--soft); cursor: default; transform: none; }
+.btn svg { width: 19px; height: 19px; }
+
+dialog { border: 0; padding: 0; color: inherit; background: #fff; }
+dialog::backdrop { background: #15211c73; }
+.ask { position: fixed; inset: auto 0 0; width: 100%; max-width: none; border-radius: 22px 22px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); transition: transform 280ms var(--drawer); }
+@starting-style { .ask[open] { transform: translateY(100%); } }
+.ask header, .all header, .try header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ask header button, .all header button, .try header button { width: 44px; height: 44px; margin: -8px -10px -8px 0; display: grid; place-items: center; }
+.ask blockquote { margin: 14px 0 16px; padding: 14px 16px; border-radius: 4px 18px 18px 18px; background: var(--tint); text-wrap: pretty; }
+.ask .two { display: grid; gap: 8px; }
+.all { width: 100%; max-width: none; height: 100%; max-height: none; overflow: auto; }
+.all header, .try header { position: sticky; top: 0; z-index: 2; background: #fff; padding: 14px 20px; }
+.all .grid { display: grid; gap: 6px; padding: 0 0 24px; }
+.all figure { background: var(--wash); }
+.all img { width: 100%; display: block; min-height: 160px; }
+.all h3 { padding: 14px 20px 4px; font-size: 15px; font-weight: 700; color: var(--ink); }
+.try { margin: auto; width: min(560px, 100%); height: min(760px, 92%); border-radius: 20px; overflow: auto; }
+.try input { width: calc(100% - 40px); margin: 0 20px 8px; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; }
+.try .pick { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 9px 20px; }
+.try .pick strong { font-size: 19px; font-weight: 800; color: var(--c, var(--soft)); }
+.try .pick small { display: block; font-size: 13px; color: var(--soft); }
+
+@media (hover: hover) { .room:hover { box-shadow: inset 0 0 0 1px #9fb1a8; } .room[aria-checked='true']:hover { box-shadow: inset 0 0 0 2px var(--brand); } .try .pick:hover { background: var(--wash); } }
+
+@media (min-width: 900px) {
+  h1 { font-size: 34px; } h1.long { font-size: 27px; } h2 { font-size: 21px; }
+  .page { max-width: 1128px; margin: 0 auto; padding: 84px 24px 80px; }
+  .top { inset: 20px 24px auto; padding: 0; }
+  .round { box-shadow: inset 0 0 0 1px var(--line); }
+  .reel { display: grid; grid-template: 1fr 1fr / 2fr 1fr 1fr; gap: 8px; aspect-ratio: auto; height: 420px; border-radius: 20px; overflow: hidden; }
+  .reel button:nth-child(n + 6) { display: none; }
+  .reel button:first-child { grid-row: 1 / 3; }
+  .reel button { min-height: 0; }
+  .reel.few { grid-template: 1fr / repeat(auto-fit, minmax(0, 1fr)); }
+  .reel.few button:first-child { grid-row: auto; }
+  .shots { background: none; }
+  .count { bottom: 16px; right: 16px; }
+  .blank { display: none; }
+  .body { margin: 28px 0 0; padding: 0; border-radius: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 0 56px; align-items: start; }
+  .side { grid-column: 2; grid-row: 1 / 3; position: sticky; top: 24px; border-radius: 20px; box-shadow: 0 0 0 1px var(--line), 0 10px 32px #15211c14; padding: 20px; max-height: calc(100vh - 48px); overflow: auto; }
+  .side section:first-child, .side .rooms { border: 0; margin: 0; padding: 0; }
+  .main { grid-column: 1; }
+  .why { max-width: 500px; }
+  .bar { position: static; padding: 18px 0 0; margin-top: 18px; }
+  .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; }
+  .near { columns: 2; column-gap: 40px; } .near li { break-inside: avoid; }
+  .alike { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .alike .room { grid-template-columns: 1fr; margin: 0; align-content: start; } .alike .room img, .alike .room .no { width: 100%; height: 130px; }
+  .ask { inset: 0; margin: auto; width: 460px; height: fit-content; border-radius: 22px; padding: 24px; }
+  @starting-style { .ask[open] { transform: translateY(12px); } }
+  .all { width: min(1000px, 94%); height: 92%; margin: auto; border-radius: 20px; }
+  .all .grid { grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 20px 24px; } .all img { height: 340px; object-fit: cover; border-radius: 10px; } .all h3 { grid-column: 1 / -1; padding: 14px 0 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 1ms !important; } }
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<dialog class="ask" id="ask" aria-labelledby="ask-title"></dialog>
+<dialog class="all" id="all" aria-label="Semua foto"></dialog>
+<dialog class="try" id="try" aria-label="Pilih kost"></dialog>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent)
+const $ = (s, from = document) => from.querySelector(s), $$ = (s, from = document) => [...from.querySelectorAll(s)]
+const byId = new Map(D.kosts.map((k) => [k.id, k]))
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${D.icons[n]}</svg>`
+const id = (n, o) => n.toLocaleString('id-ID', o)
+const short = (n) => n < 1e6 ? `${Math.round(n / 1000)} rb` : `${id(Math.round(n / 1e4) / 100, { maximumFractionDigits: 2 })} jt`
+const rp = (n) => `Rp${short(n)}`
+const metres = (m) => m < 1000 ? `${id(Math.round(m / 10) * 10)} m` : `${id(m / 1000, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`
+const km = (a, b) => { const r = Math.PI / 180; return 12742 * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2)) }
+const RANK = { available: 0, unknown: 1, full: 2 }
+const GENDER = { putri: 'Kost putri', putra: 'Kost putra', campur: 'Kost campur' }
+const small = (u) => u.includes('images.rukita.co') ? u.replace('w-1000', 'w-200,h-200,fo-auto') : u.replace('rs:fit:1000:750', 'rs:fill:256:256')
+const saved = new Set()
+let kost, room, open
+
+const RULES = {
+  open: ['key-round', 'Akses 24 jam', 0], curfew: ['moon', 'Ada jam malam', 1], guest: ['users', 'Tamu', 0], stay: ['bed-single', 'Tamu menginap', 0],
+  couple: ['user-round-check', 'Pasutri boleh', 0], nocouple: ['users', 'Tidak untuk pasutri', 1], child: ['baby', 'Anak boleh', 0], nochild: ['baby', 'Tidak untuk anak', 1],
+  pet: ['paw-print', 'Hewan boleh', 0], nopet: ['paw-print', 'Tanpa hewan peliharaan', 1], nosmoke: ['cigarette-off', 'Tidak boleh merokok', 1],
+}
+const level = (v) => v >= 75 ? 'good' : v >= 55 ? 'mid' : 'low'
+const part = (s) => s >= 60 ? 'good' : s >= 30 ? 'mid' : 'low'
+const VERDICT = { good: 'Layak disurvei', mid: 'Cukup layak', low: 'Pikir dua kali' }
+
+function reasons(k, r) {
+  const p = r.value.p, out = []
+  if (p.price?.length > 1) {
+    const [s, gap, , n] = p.price
+    out.push([s, 40, 'Harga', Math.abs(gap) < 3 ? `Setara dengan ${n} kost sejenis di sekitarnya` : `${Math.abs(gap)}% lebih ${gap < 0 ? 'murah' : 'mahal'} dari ${n} kost sejenis di sekitarnya`])
+  }
+  if (p.room) out.push([p.room[0], 20, 'Fasilitas kamar', `${p.room[1]} dari ${p.room[2]} fasilitas utama`])
+  if (p.shared) out.push([p.shared[0], 20, 'Fasilitas umum', `${p.shared[1]} dari ${p.shared[2]} fasilitas utama`])
+  if (p.google) out.push([p.google[0], k.google.r < 3 ? 99 : 20, 'Rating Google', `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.google.n + ' ' + (k.city ?? ''))}" target="_blank" rel="noopener">${id(k.google.r, { minimumFractionDigits: 1 })} di Google Maps</a>`])
+  return out.sort((a, b) => Math.abs(b[0] - 60) * b[1] - Math.abs(a[0] - 60) * a[1])
+}
+
+/** What the ad leaves open, as a message ready to send. */
+function message(k, r) {
+  const q = []
+  const which = r.name ? `kamar ${r.name}` : 'kamarnya'
+  if (r.state !== 'available') q.push(`${which} masih tersedia?`)
+  const money = []
+  if (r.elec === undefined && !r.token) money.push('listriknya sudah termasuk')
+  if (!r.deposit) money.push('depositnya berapa')
+  if (!r.min) money.push('minimal sewa berapa bulan')
+  if (money.length) q.push(`${money.join(', ').replace(/, ([^,]*)$/, money.length > 2 ? ', dan $1' : ' dan $1')}?`)
+  if (r.value?.p.price?.[1] <= -25) q.push('Harganya sudah termasuk apa saja?')
+  if (!('open' in k.rules) && k.rules.curfew === undefined) q.push('Ada jam malam?')
+  const cap = (s) => s[0].toUpperCase() + s.slice(1)
+  const hello = `Halo, saya tertarik dengan ${r.state === 'available' && r.name ? `kamar ${r.name} di ` : ''}${k.name}.`
+  return [hello, ...q.map(cap), 'Boleh minta video singkat kamar mandi dengan keran menyala, jendela, lorong, dan jalan di depannya? Terima kasih.'].join(' ')
+}
+
+const pics = (k, r) => { const seen = new Set(); return [...(r.photos ?? []), ...k.photos].filter((p) => !seen.has(p.u) && seen.add(p.u)) }
+
+function roomRow(r, i) {
+  const pic = r.photos?.[0]
+  const facts = [r.size, r.has?.bed].filter(Boolean).join(', ')
+  return `<button class="room ${r.state === 'full' ? 'out' : ''}" role="radio" aria-checked="${r === room}" data-room="${i}">
+    ${pic ? `<img src="${esc(small(pic.u))}" alt="" loading="lazy" width="64" height="64">` : `<span class="no">${ic('bed-double')}</span>`}
+    <span><b>${esc(r.name ?? 'Kamar')}</b><small>${esc(facts)}</small></span>
+    <span class="price num"><b>${rp(r.cost)}</b><small class="${r.state === 'full' ? 'full' : ''}">${{ available: 'Tersedia', unknown: 'Tanya dulu', full: 'Penuh' }[r.state]}</small></span></button>`
+}
+
+function draw(keep) {
+  const k = kost, r = room, photos = pics(k, r)
+  const order = k.rooms.map((x, i) => [x, i]).sort(([a], [b]) => RANK[a.state] - RANK[b.state] || a.cost - b.cost)
+  const few = open || order.length <= 4 ? order : order.slice(0, 3)
+  if (!few.some(([x]) => x === r)) few.push(order.find(([x]) => x === r))
+  const away = km(k, D.goal), has = r.has ?? {}
+  const allFull = k.rooms.every((x) => x.state === 'full')
+  const list = (table, from) => Object.entries(table).filter(([key]) => key in from).map(([key, [label, icon]]) => {
+    const v = from[key], named = key === 'bed' || key === 'window'
+    return `<li>${ic(icon)}<span>${esc(named && v ? v : label)}${v && !named ? `<small>${esc(v)}</small>` : ''}</span></li>`
+  }).join('')
+  const roomFacts = (r.size ? `<li>${ic('maximize-2')}<span>${r.size}</span></li>` : '') + list(D.room, has)
+  const rules = Object.entries(RULES).filter(([key]) => key in k.rules)
+  const near = (k.near ?? []).filter(([, , m]) => m <= 2500)
+  const val = r.value, lv = val && level(val.v)
+  const x = keep ? $('.reel')?.scrollLeft : 0
+  $('#page').innerHTML = `
+  <div class="top"><button class="round" data-do="back" aria-label="Kembali">${ic('arrow-left')}</button><span class="gap"></span>
+    <button class="round" data-do="share" aria-label="Bagikan">${ic('share-2')}</button>
+    <button class="round love" data-do="love" aria-label="Simpan" aria-pressed="${saved.has(k.id)}">${ic('heart')}</button></div>
+  <div class="shots">${photos.length ? `<div class="reel ${photos.length < 5 ? 'few' : ''}">${photos.map((p, i) => `<button data-do="photos" aria-label="Foto ${i + 1}"><img src="${esc(p.u)}" alt="${esc(p.l ?? '')}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></button>`).join('')}</div><span class="count num">1/${photos.length}</span>` : '<div class="blank"></div>'}</div>
+  <div class="body">
+    <div class="lead"><h1 class="${k.name.length > 44 ? 'long' : ''}">${esc(k.name)}</h1><p>${[GENDER[r.gender], [k.area, k.city].filter(Boolean).join(', ')].filter(Boolean).join(' di ')}<br>${id(away, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km dari ${esc(D.goal.name)}</p></div>
+    <div class="side">
+      ${k.rooms.length > 1 ? `<section class="rooms"><h2>Pilih kamar</h2><div role="radiogroup" aria-label="Kamar">${few.map(([x, i]) => roomRow(x, i)).join('')}</div>
+        ${few.length < order.length ? `<button class="more" data-do="more">Lihat ${order.length - few.length} kamar lain ${ic('chevron-down')}</button>` : ''}</section>` : ''}
+      <div class="bar"><p class="num"><b>${rp(r.cost)}</b><small>${r.elec ? 'per bulan, termasuk listrik' : 'per bulan dengan listrik'}</small></p>
+        ${allFull ? `<button class="btn" data-do="alike">Lihat kost mirip</button>` : r.state === 'full' ? '<button class="btn" disabled>Kamar penuh</button>' : '<button class="btn" data-do="ask">Hubungi pemilik</button>'}</div>
+    </div>
+    <div class="main">
+      ${allFull && k.similar.length ? `<section id="alike"><h2>Penuh. Ini yang mirip di sekitarnya</h2><div class="alike">${k.similar.map(([i, d]) => {
+        const o = byId.get(i), b = best(o), pic = pics(o, b)[0]
+        return `<button class="room" data-go="${i}">${pic ? `<img src="${esc(pic.u)}" alt="" loading="lazy">` : `<span class="no">${ic('house')}</span>`}<span><b>${esc(o.name)}</b><small>${id(d)} km dari sini</small><span class="pay num">${rp(b.cost)}</span></span></button>` }).join('')}</div></section>` : ''}
+      ${val ? `<section><h2>Nilai kost</h2><div class="score ${lv}"><output class="num">${val.v}</output><div><b>${VERDICT[lv]}</b><small>dari 100</small></div></div>
+        <ul class="why">${reasons(k, r).map(([s, , t, why]) => `<li class="${part(s)}"><b>${t}</b><span>${why}</span><i style="--w:${Math.max(4, s)}%"></i></li>`).join('')}</ul></section>` : ''}
+      <section><h2>Biaya</h2><dl class="num"><div><dt>Sewa</dt><dd>${rp(r.rent)}</dd></div><div><dt>${r.elec ? 'Listrik' : r.token ? 'Listrik token' : 'Listrik'}</dt><dd>${r.elec ? 'Termasuk' : '±Rp250 rb'}</dd></div>
+        <div class="sum"><dt>Per bulan</dt><dd>${rp(r.cost)}</dd></div>
+        ${r.deposit ? `<div><dt>Deposit</dt><dd>${rp(r.deposit)}</dd></div>` : ''}${r.min ? `<div><dt>Minimal sewa</dt><dd>${r.min} bulan</dd></div>` : ''}</dl></section>
+      ${roomFacts || Object.keys(k.shared).length ? `<section><h2>Fasilitas</h2>${roomFacts ? `<h3>Di kamar</h3><ul class="facts">${roomFacts}</ul>` : ''}${Object.keys(k.shared).length ? `<h3>Dipakai bersama</h3><ul class="facts">${list(D.shared, k.shared)}</ul>` : ''}</section>` : ''}
+      ${rules.length ? `<section><h2>Aturan</h2><ul class="rules">${rules.map(([key, [icon, label, no]]) => `<li class="${no ? 'no' : ''}">${ic(icon)}<div><b>${label}</b>${k.rules[key] && key !== 'open' ? `<small>${esc(k.rules[key])}</small>` : ''}</div></li>`).join('')}</ul></section>` : ''}
+      ${near.length ? `<section><h2>Sekitar kost</h2><ul class="near num">${near.map(([icon, label, m]) => `<li>${ic(icon)}<span>${esc(label)}</span><b>${metres(m)}</b></li>`).join('')}</ul></section>` : ''}
+    </div>
+  </div>`
+  document.title = `${k.name} | Kost Compass`
+  const reel = $('.reel')
+  if (reel) {
+    if (keep) reel.scrollLeft = x
+    const count = () => { $('.count').textContent = innerWidth >= 900 ? `${photos.length} foto` : `${Math.round(reel.scrollLeft / reel.clientWidth) + 1}/${photos.length}` }
+    reel.addEventListener('scroll', count, { passive: true }); count()
+    $$('img', reel).forEach((img) => { img.onerror = () => { img.parentElement.remove(); photos.splice(photos.findIndex((p) => p.u === img.src), 1); count() } })
+  }
+}
+
+const best = (k) => [...k.rooms].sort((a, b) => RANK[a.state] - RANK[b.state] || a.cost - b.cost)[0]
+function go(i) {
+  kost = byId.get(i) ?? D.kosts[0]; room = best(kost); open = false
+  if (location.hash.slice(1) !== kost.id) history.pushState(null, '', '#' + kost.id)
+  draw(); scrollTo(0, 0)
+}
+function show(dialog, html) {
+  dialog.innerHTML = html; dialog.showModal(); document.body.classList.add('locked')
+}
+for (const d of $$('dialog')) {
+  d.addEventListener('close', () => document.body.classList.remove('locked'))
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close() })
+}
+const shut = `<button data-close aria-label="Tutup">${ic('x')}</button>`
+const ACT = {
+  love: (b) => { saved.has(kost.id) ? saved.delete(kost.id) : saved.add(kost.id); b.setAttribute('aria-pressed', saved.has(kost.id)) },
+  share: async (b) => { const link = { title: kost.name, url: location.href }; if (navigator.share) await navigator.share(link).catch(() => {}); else { await navigator.clipboard?.writeText(link.url).catch(() => {}); b.innerHTML = ic('check'); setTimeout(() => (b.innerHTML = ic('share-2')), 1400) } },
+  more: () => { open = true; draw(true) },
+  alike: () => $('#alike').scrollIntoView({ behavior: 'smooth' }),
+  photos: () => { const own = room.photos ?? [], rest = pics(kost, room).slice(own.length)
+    const grid = (list) => list.map((p) => `<figure><img src="${esc(p.u)}" alt="${esc(p.l ?? '')}" loading="lazy"></figure>`).join('')
+    show($('#all'), `<header><h2>Semua foto</h2>${shut}</header><div class="grid">${own.length && rest.length ? `<h3>${esc(room.name ?? 'Kamar')}</h3>` : ''}${grid(own)}${rest.length ? `<h3>Gedung dan area bersama</h3>${grid(rest)}` : ''}</div>`) },
+  ask: () => { const text = message(kost, room)
+    show($('#ask'), `<header><h2 id="ask-title">Pesan untuk pemilik</h2>${shut}</header><blockquote>${esc(text)}</blockquote><div class="two"><button class="btn" data-do="copy">${ic('copy')}Salin pesan</button><a class="btn line" href="${esc(room.url)}" target="_blank" rel="noopener noreferrer">Buka iklan di ${room.host}${ic('external-link')}</a></div>`) },
+  copy: async (b) => { await navigator.clipboard?.writeText(message(kost, room)).catch(() => {}); b.innerHTML = ic('check') + 'Tersalin' },
+  back: () => { const row = (k) => { const v = best(k).value?.v; return `<button class="pick ${v == null ? '' : level(v)}" data-go="${k.id}" data-close><strong class="num">${v ?? ''}</strong><span>${esc(k.name)}<small>${esc(k.area ?? '')}</small></span><b class="num">${rp(best(k).cost)}</b></button>` }
+    const all = [...D.kosts].sort((a, b) => (best(b).value?.v ?? -1) - (best(a).value?.v ?? -1))
+    show($('#try'), `<header><h2>Coba kost lain</h2>${shut}</header><input type="search" placeholder="Cari nama kost" aria-label="Cari nama kost"><div id="picks">${all.map(row).join('')}</div>`)
+    $('#try input').oninput = (e) => { const q = e.target.value.toLowerCase(); $('#picks').innerHTML = all.filter((k) => k.name.toLowerCase().includes(q)).map(row).join('') } },
+}
+document.addEventListener('click', (e) => {
+  const act = e.target.closest('[data-do]'), pick = e.target.closest('[data-room]'), to = e.target.closest('[data-go]')
+  if (act) ACT[act.dataset.do](act)
+  else if (pick) { room = kost.rooms[+pick.dataset.room]; draw(); $('[aria-checked=true]')?.focus({ preventScroll: true }) }
+  else if (to) go(to.dataset.go)
+})
+addEventListener('popstate', () => go(location.hash.slice(1)))
+go(location.hash.slice(1) || D.kosts.find((k) => k.name.includes('Southern Stay')).id)
+</script>
+</body>
+</html>

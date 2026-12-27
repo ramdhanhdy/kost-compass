@@ -99,7 +99,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 ## Page 2: Detail kost
 
-**Status:** story proposed 27 December 2026, waiting for approval.
+**Status:** story and weights approved 27 December 2026. Mockup on real data in `sketches/02-detail/`, waiting for approval.
 
 **Story.** As someone who found a kost that looks right, I want to see the room, the monthly cost and the house rules in one place, so that I can decide whether to contact the owner.
 
@@ -130,7 +130,10 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 
 - **Rating.** It weighs less than a full review would: Google Maps shows no review count without signing in, so a 5.0 may come from one person. Review text can take a larger share later, once we have an official key.
 - **Harga.** Far below comparable kosts is not a plus by itself. It adds a question to the message for the owner.
-- **A missing part is left out** and the other weights are scaled up. Without a rating the value still works.
+- **A missing part is left out** and the other weights are scaled up. Without a rating the value still works. Price is the exception: with fewer than five comparable kosts it counts as neutral, so that facilities alone cannot reach 100.
+- **A rating below 3 caps the value at 50.** Good facilities must not hide what guests warn about.
+- **Words.** 75 and up "Layak disurvei", 55 to 74 "Cukup layak", below 55 "Pikir dua kali".
+- **Comparable** means the same private bathroom and AC. Room size and kitchens are not compared yet, so a studio looks expensive beside plain rooms.
 - **When it runs.** After each refresh. We keep the rating, the place name and the date.
 - **Matching.** The Google place must have a matching name and lie close to our pin. In doubt, no match.
 - **No survey.** The app never asks renters to report back.
