@@ -18,7 +18,7 @@ def value(one, others=()):
 
 class ValueTests(unittest.TestCase):
     def test_a_fair_price_scores_sixty_and_far_below_is_no_plus(self):
-        self.assertEqual([round(price_score(gap)) for gap in (0, -0.25, -0.41, 0.5)], [60, 100, 60, 0])
+        self.assertEqual([round(price_score(gap)) for gap in (0, -0.25, -0.325, -0.4, -0.6, 0.5)], [60, 100, 80, 60, 60, 0])
 
     def test_the_four_parts_and_their_weights(self):
         found = value(home(rating=5.0), [home() for _ in range(5)])

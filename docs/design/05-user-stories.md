@@ -129,7 +129,7 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 | Fasilitas umum | 20 | The ad |
 
 - **Rating.** It weighs less than a full review would: Google Maps shows no review count without signing in, so a 5.0 may come from one person. Review text can take a larger share later, once we have an official key.
-- **Harga.** Far below comparable kosts is not a plus by itself. It adds a question to the message for the owner.
+- **Harga.** The score is best at 25% below comparable kosts and slides back to neutral at 40% below: far below is not a plus by itself. It adds a question to the message for the owner.
 - **A missing part is left out** and the other weights are scaled up. Without a rating the value still works. Price is the exception: with fewer than five comparable kosts it counts as neutral, so that facilities alone cannot reach 100.
 - **A rating below 3 caps the value at 50.** Good facilities must not hide what guests warn about.
 - **Words.** 75 and up "Layak disurvei", 55 to 74 "Cukup layak", below 55 "Pikir dua kali".

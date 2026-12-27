@@ -48,10 +48,10 @@ def peer_costs(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence
 
 
 def price_score(gap: float) -> float:
-    """``gap`` is the share above (+) or below (-) the median. Far below is a question, not a plus."""
-    if gap < -0.4:
-        return FAIR
-    return min(100, FAIR - 160 * gap) if gap <= 0 else max(0, FAIR - 120 * gap)
+    """``gap`` is the share above (+) or below (-) the median. Best at a quarter below; much further is a question, not a plus."""
+    if gap > 0:
+        return max(0, FAIR - 120 * gap)
+    return FAIR - 160 * gap if gap >= -0.25 else max(FAIR, 100 + (gap + 0.25) * 40 / 0.15)
 
 
 def room_value(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
