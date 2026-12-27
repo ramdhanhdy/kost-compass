@@ -103,39 +103,37 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 **Story.** As someone who found a kost that looks right, I want to see the room, the monthly cost and the house rules in one place, so that I can decide whether to contact the owner.
 
-**Opens from** a pin card, the list or a shared link. On a phone it covers the map; on a desktop it takes the place of the list and the map stays. Back returns to the same map position, filters and list position.
+**Opens from** a pin card, the list or a shared link. It is its own page on phone and desktop, with no map on it. Back returns to the same map position, filters and list position.
 
 ### What the person does
 
 1. **Looks.** Photos first, large, swiped sideways. Name, type of kost, area and distance to their destination sit right under them.
 2. **Picks a room.** Each room type shows its price and whether it is available. Choosing one changes the price, the facilities and the photo. A building with one room type skips this.
-3. **Sees whether it is worth a visit.** See "Layak disurvei?" below.
+3. **Sees whether it is worth a visit.** See "Nilai kost" below.
 4. **Checks the cost.** Rent, electricity and the monthly total. Deposit and minimum stay appear when the ad states them.
 5. **Checks daily life.** Facilities in the room, shared facilities, then the rules people get caught by: gate hours, guests, couples, pets, smoking.
-6. **Checks the surroundings.** A small map with the nearest station, busway stop, minimarket, laundry, clinic and mall, in metres.
+6. **Checks the surroundings.** A list with the nearest station, busway stop, minimarket, laundry, clinic and mall, in metres.
 7. **Acts.** A bar that stays at the bottom: monthly cost, heart, and "Hubungi pemilik", which opens the original ad.
 
-### Layak disurvei?
+### Nilai kost
 
-**Story.** As someone who has wasted days surveying kosts that turned out nothing like their ad, I want to know what the photos do not show before I leave the house, so that I only visit the ones worth the trip.
+**Story.** As someone who has wasted days surveying kosts that turned out nothing like their ad, I want one value that also counts what past guests say, so that I only visit the ones worth the trip.
 
-One block, right under the room choice. It opens with a verdict, "Layak disurvei", "Tanya dulu" or "Cari yang lain", and the reasons in plain words. There is no score out of 100: a number would hide the reason.
+One block, right under the room choice: a value out of 100, then the reasons in plain words, the strongest first. It is our own recommendation, worked out behind the scenes. Review text never appears.
 
-| Part | Question it answers | Where it comes from |
-|---|---|---|
-| Harga | Is it fair for what you get? | Our data: the median of comparable kosts nearby |
-| Di dalam kamar | What is in the room at this price? | Our data: the ad |
-| Fasilitas umum | What is shared? | Our data: the ad |
-| Hasil survei | Was it like the ad? | Our users, after their visit; free text is read by a decision model as it arrives |
-| Kata penghuni | What do people who lived there say? | Open: see "Google reviews" below |
+| Part | Weight (first proposal) | Where it comes from |
+|---|---:|---|
+| Review | 40 | Google reviews of the kost, read by a decision model |
+| Harga | 30 | The median of comparable kosts within 2.5 km |
+| Fasilitas kamar | 15 | The ad |
+| Fasilitas umum | 15 | The ad |
 
-- **The verdict uses the first four.** Google reviews stay out of it unless Google agrees in writing.
-- **A price far below comparable kosts is not praise.** It becomes "Tanya dulu", with what to ask.
-- **A part we know nothing about does not appear.**
-
-**Google reviews.** Reading them live with a model solves storage, not the rest. The Google Maps Platform terms (section 3.2.3) also forbid creating content from Google Maps content, using the service in a listings or directory service, and using it with or near a non-Google map. Ours is all three. Until Google agrees, the page carries a plain link that opens the kost on Google Maps.
-
-**Hasil survei** is the part nobody else has. A few days after someone taps "Hubungi pemilik", the app asks once: "Jadi survei ke sini?" One tap says "Sesuai iklan" or "Ada yang beda", then what: ukuran kamar, lembap atau bau, bising, air, panas, kamar mandi, fasilitas umum, sekitar. No typing needed. The next visitor sees "3 dari 4 orang bilang sesuai iklan. Yang beda: air kecil."
+- **Review.** The model marks complaints per review: smell or damp, cleanliness, water, noise, AC, wifi, management, and "not like the photos". Recent reviews count more. A kost with few reviews is pulled towards the average, so that two happy reviews do not beat fifty.
+- **Harga.** Far below comparable kosts is not a plus by itself. It adds a question to the message for the owner.
+- **A missing part is left out** and the other weights are scaled up. Without reviews the value still works.
+- **When it runs.** After each refresh, or when the page opens if the value is old. We keep the value, the complaint counts and the place ID, not the review text or reviewers' names.
+- **Matching.** The Google place must have a matching name and lie close to our pin. In doubt, no match.
+- **No survey.** The app never asks renters to report back.
 
 ### Asking the owner
 
@@ -153,7 +151,7 @@ What the ad does not state is not listed as missing. It becomes a short message,
 
 - **Full:** marked beside the price; similar kosts nearby take the place of "Hubungi pemilik".
 - **Availability unknown:** the message asks it first.
-- **No photo:** the map takes the top.
+- **No photo:** the name and price take the top.
 - **The ad is gone:** the kost leaves the app at the next refresh; an old link opens the map around it.
 
 ### Done when
@@ -182,8 +180,9 @@ Of the 138 published buildings, how many ads mention it:
 - Google Maps: of ten kosts looked up by hand, four were found with certainty, all with a rating. Kosts with generic names are hard to match, and a wrong match is worse than none.
 - Google returns at most five reviews per place and charges USD 25 per 1,000 detail views with reviews, after 1,000 free each month (price list of 16 December 2026).
 - Reading reviews live is fast enough. On 286 real Indonesian guest reviews of budget hotels (HoASA test set, human labels, six kinds of complaint), jev-1.14.0 caught 279 of 298 complaints with 93 false alarms at a 0.5 cut-off; median 225 ms per review. Most false alarms were cleanliness (40) and service (28). Kost reviews are untested.
+- Reviews need a Google Maps Platform key with billing on. Google hides reviews from visitors who are not signed in, its free demo key excludes them, and no public dataset found covers Jakarta kosts.
+- Google's terms (section 3.2.3) forbid creating content from its reviews and using them in a listings service, with no exemption for non-commercial apps. The owner accepts this risk. If Google cuts access, the review part drops out and the rest keeps working.
 - ScaleDown classify-1 could not be tested on 27 December 2026: every request timed out or failed.
-- Hasil survei starts empty, and needs a small online service to store the answers. The app has none today.
 - Facilities and rules are still plain ad text. They have to be sorted into fixed items before this page can show them.
 - The saved pages hold more photos than the one we use. Collection has to store the building's own set and leave out photos of neighbouring listings.
 - Owners' phone numbers are removed on purpose, so contact goes through the original ad.
