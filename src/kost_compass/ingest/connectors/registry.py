@@ -21,6 +21,7 @@ class SourceSpec:
     cities: Mapping[str, str] = field(default_factory=dict)  # city -> how this site writes it in ``{city}`` above
     changed_pattern: str | None = None  # on a results page: the path of an ad, then the day it last changed
     bulk_change_days: tuple[str, ...] = ()  # days the site itself touched every ad
+    newest_first: bool = False  # results run from new to old, so a row of outdated ads means only older ones follow
     default_area: str | None = None
     min_delay_seconds: float = 2.0
     multi_room_per_url: bool = False
@@ -109,6 +110,7 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         start_url='https://www.sewakost.com/kost/jakarta/{city}/',
         page_url='https://www.sewakost.com/kost/jakarta/{city}/index{n}/',
         cities={'jakarta-selatan': 'jakarta-selatan', 'jakarta-pusat': 'jakarta-pusat'},
+        newest_first=True,
         detail_pattern=r'^https://(?:www\.)?sewakost\.com/kost/jakarta/jakarta-[a-z]+/[a-z0-9-]+-\d+/?$',
         extraction_strategy='scoped_dom',
         default_area='Jakarta Selatan',

@@ -103,6 +103,15 @@ class SiteReaderTests(unittest.TestCase):
             return read('sewakost', page).extracted_json['building']['title']
         self.assertEqual((title('Wirya Residence'), title('Kost Putri'), title('None')), ('Wirya Residence', 'Kos Bu Contoh', 'Kos Bu Contoh'))
 
+    def test_sewakost_ads_are_dated_by_their_photo_folder_or_number(self):
+        def changed(page, number=201949):
+            url = f'https://www.sewakost.com/kost/jakarta/jakarta-pusat/kos-{number}/'
+            return unpacker_for('sewakost').unpack(page.encode(), url=url).extracted_json['building']['changed_on']
+        photo = '<img src="https://cdn.contoh.id/listings/02-2022/ad7/kamar_large.webp">'
+        self.assertEqual(changed(pages.sewakost() + photo), '2022-02-01')
+        self.assertEqual(changed(pages.sewakost(), 1394), '2024-11-01')
+        self.assertIsNone(changed(pages.sewakost()))
+
     def test_sewakost_weekly_price_in_the_box(self):
         about = '\u2022 Harian : Rp 300.000,- \u2022 Mingguan : Rp 1.500.000 \u2022 Bulanan : Rp 4.500.000'
         self.assertEqual(rooms('sewakost', pages.sewakost('Rp 1.500.000', about=about))[0]['period_raw'], 'minggu')

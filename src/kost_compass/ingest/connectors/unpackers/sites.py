@@ -296,6 +296,7 @@ def pinhome(page: str, url: str) -> dict[str, Any]:
 
 _SEWA_FIELD = re.compile(r'id="df_field_(\w+)"(.*?)<!-- field output tpl end -->', re.S)
 _SEWA_PHOTO = re.compile(r'https://[^"\'\s]+/listings/[^"\'\s)]+?_large\.webp')
+_SEWA_NUMBERED = (182_848, '2024-11-01')  # ad numbers rise with time: a lower one was placed in this month or before
 _SEWA_SKIP = frozenset({'telepon', 'nomorhp', 'whatsapp', 'address', 'price', 'aircon', 'free_wifi',
                         'kamar_mandi_dalam', 'nama_kost'})
 
@@ -347,6 +348,11 @@ def sewakost(page: str, url: str) -> dict[str, Any]:
     photos = _SEWA_PHOTO.findall(page)
     folder = photos[0].rpartition('/')[0] + '/' if photos else ''  # every ad keeps its photos in its own folder
     _add_details(building, room, [link for link in photos if link.startswith(folder)])
+    placed = re.search(r'/listings/(\d\d)-(\d{4})/', folder)  # the page shows no date, but the folder is named after the month
+    if placed:
+        building['changed_on'] = f'{placed[2]}-{placed[1]}-01'
+    elif key.isdigit() and int(key) < _SEWA_NUMBERED[0]:
+        building['changed_on'] = _SEWA_NUMBERED[1]
     return {'building': building, 'rooms': [room]}
 
 

@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Sequence
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -30,6 +30,7 @@ LAKE = Path('var/lake/raw/blobs')
 # Mamikos answers plain requests with a browser check, so it is loaded from saved pages only.
 FETCHED_SOURCES = ('rukita', 'cove', 'pinhome', 'infokost', 'sewakost')
 KEEP_DAYS = 7  # a page this recent is not asked for again
+OUTDATED_DAYS, OUTDATED_ROW = 730, 30  # as ``outdated_ad_days`` in dbt; so many old ads in a row end a site that lists new ones first
 STAGING = ('build', '--select', 'active_provider_routing', 'staging', '--indirect-selection', 'cautious')
 PLACES = ('build', '--select', 'int_places__matched', 'fct_kost_ratings', 'fct_survey_checks')
 MARTS = ('build', '--select', 'snapshots', 'intermediate', 'marts', '--indirect-selection', 'cautious')
@@ -56,16 +57,23 @@ def collect(conn: Any, source_id: str, *, city: str = CITIES[0], max_pages: int 
     backend = CustomHttpBackend(transport=RequestsTransport(), bounds=bounds, allowed_domains=spec.allowed_domains,
                                 source_id=source_id, get_policy=default_policies().get)
     run_id = f'{source_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}'
-    pages, stopped = 0, None
+    pages, old, ended, stopped = 0, 0, None, None
+    oldest = f'{datetime.now(timezone.utc) - timedelta(days=OUTDATED_DAYS):%Y-%m-%d}'
     try:
         for row in iter_captures(RegistrySourceCollector(source_id, city=city), backend, LocalBlobStore(lake),
                                  unpacker_for(source_id), bounds, run_id=run_id, skip=_recent(conn, source_id)):
             pages += load_captures(conn, source_id, [row])
+            changed_on = row['extracted_json']['building'].get('changed_on')
+            old = old + 1 if changed_on and changed_on < oldest else 0
+            if spec.newest_first and old >= OUTDATED_ROW:
+                ended = 'only outdated ads follow'
+                break
             if pages >= max_listings:
+                ended = f'limit of {max_listings} pages reached'
                 break
     except (StopSource, FetchFailed, SchemaDrift) as error:
         stopped = str(error)
-    result = {'source': source_id, 'city': city if spec.cities else None, 'pages': pages}
+    result = {'source': source_id, 'city': city if spec.cities else None, 'pages': pages} | ({'ended': ended} if ended else {})
     return result | ({'stopped': stopped} if stopped else {})
 
 

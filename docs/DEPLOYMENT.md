@@ -53,6 +53,7 @@ pnpm preview
 ```
 
 - `publish` writes `app/public/listings.json` and one file of details per kost in `app/public/kost/`. It refuses to replace them with nothing.
+- Ads placed or last changed more than two years ago are held back as `outdated_ad`. SewaKost shows no date; its photo folders and ad numbers give the month. It lists new ads first, so its collection ends by itself after 30 outdated ads in a row. A result that says `limit of ... reached` was cut short: raise the limit.
 - `kost-compass refresh --city jakarta-pusat` collects another city; repeat `--city` for several. A city is added in `registry.py`: its name on each site's results page. Its streets must lie inside the box in `warehouse/osm.py`, and its districts in `ingest/streets.py`.
 - `kost-compass places` looks kosts up on Google Maps and stores rating, number of reviews and review text. Run it before `publish`; without it, Nilai kost is worked out from price and facilities.
   - It asks Parallel first (free without a key, but with a low limit that varies; it waits when refused. `PARALLEL_API_KEY` raises it to 600 a minute, billed after the free credit), then Exa (`EXA_API_KEY`, about USD 0.007 a search) for kosts still not found. `--max-usd` caps what a run may spend.
