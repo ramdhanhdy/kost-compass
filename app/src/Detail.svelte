@@ -1,32 +1,34 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { NEAR, ROOM, RULES, SHARED, SOURCES, VERDICT, cost, gallery, level, message, metres, partLevel, reasons, similar, type Facts } from './lib/detail.ts'
+  import Ask from './Ask.svelte'
+  import { NEAR, ROOM, RULES, SHARED, VERDICT, gallery, level, metres, partLevel, reasons, similar, type Facts } from './lib/detail.ts'
   import { GENDERS, distance, fit, km, rp, type Building, type Room, type State } from './lib/fit.ts'
   import { ICONS, type DetailIcon } from './lib/icons.ts'
+  import { STATES, roomOf } from './lib/saved.ts'
   import { store } from './lib/store.svelte.ts'
 
   let { building: b, onback, onopen }: { building: Building; onback: () => void; onopen: (id: string) => void } = $props()
 
   const FEW = 3
   const RANK: Record<State, number> = { available: 0, unknown: 1, full: 2 }
-  const STATES: Record<State, string> = { available: 'Tersedia', unknown: 'Tanya dulu', full: 'Penuh' }
 
   let picked = $state<number | null>(null)
   let every = $state(false)
   let at = $state(0)
-  let copied = $state(false)
   let shared = $state(false)
   let broken = $state.raw<ReadonlySet<string>>(new Set())
   let title = $state<HTMLElement>()
   let reel = $state<HTMLElement>()
-  let ask = $state<HTMLDialogElement>()
+  let ask = $state<ReturnType<typeof Ask>>()
   let all = $state<HTMLDialogElement>()
   let alike = $state<HTMLElement>()
 
-  const order = $derived(b.rooms.map((room, i) => ({ room, i })).sort((x, y) => RANK[x.room.state] - RANK[y.room.state] || cost(x.room) - cost(y.room)))
-  /** The room that fits the filters, or else the first that may be free. */
+  const held = $derived(store.saved.get(b.id))
+  const order = $derived(b.rooms.map((room, i) => ({ room, i })).sort((x, y) => RANK[x.room.state] - RANK[y.room.state] || x.room.rent - y.room.rent))
+  /** The room that was kept, else the one that fits the filters, else the first that may be free. */
   const chosen = $derived.by(() => {
     if (picked !== null) return picked
+    if (held) return b.rooms.indexOf(roomOf(b, held))
     const best = fit(b, store.choice)?.room
     return best ? b.rooms.indexOf(best) : order[0]!.i
   })
@@ -43,10 +45,9 @@
   const rest = $derived(photos.filter((p) => !own.includes(p)))
   const allFull = $derived(b.rooms.every((r) => r.state === 'full'))
   const others = $derived(allFull ? similar(b, room, store.listings?.buildings ?? []) : [])
-  const saved = $derived(store.saved.has(b.id))
+  const saved = $derived(held !== undefined && roomOf(b, held) === room)
   const goal = $derived(store.choice.goal)
   const where = $derived([b.area, b.city].filter(Boolean).join(', '))
-  const text = $derived(message(b, room, detail, more))
   const lv = $derived(level(more?.value?.total ?? 0))
   const rules = $derived(Object.entries(RULES).filter(([key]) => detail && key in detail.rules))
   const mapLink = $derived(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([detail?.place, b.city].filter(Boolean).join(' '))}`)
@@ -81,6 +82,11 @@
     await tick()
     group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
   }
+  function toggle() {
+    picked = chosen // letting go of the kept room must not turn the page to another one
+    if (saved) store.drop(b.id)
+    else store.save(b, room)
+  }
   const lost = (u: string) => (broken = new Set(broken).add(u))
   async function copy(what: string) {
     try {
@@ -96,10 +102,6 @@
     shared = await copy(link)
     setTimeout(() => (shared = false), 1600)
   }
-  async function copyText() {
-    copied = await copy(text)
-    if (!copied) getSelection()?.selectAllChildren(ask!.querySelector('blockquote')!) // the person can copy it by hand
-  }
   const outside = (e: MouseEvent & { currentTarget: HTMLDialogElement }) => { if (e.target === e.currentTarget) e.currentTarget.close() }
 </script>
 
@@ -114,7 +116,7 @@
   <button class={['pick', r.state === 'full' && 'out']} role="radio" aria-checked={i === chosen} tabindex={i === chosen ? 0 : -1} onclick={() => pick(i)}>
     {@render thumb(detail?.rooms[i]?.thumb ?? b.photo, 'bed-double')}
     <span><b>{r.name ?? 'Kamar'}</b><small>{[detail?.rooms[i]?.size, detail?.rooms[i]?.has.bed].filter(Boolean).join(', ')}</small></span>
-    <span class="pay"><b>{rp(cost(r))}</b><small class={{ gone: r.state === 'full' }}>{STATES[r.state]}</small></span>
+    <span class="pay"><b>{rp(r.rent)}</b><small class={{ gone: r.state === 'full' }}>{STATES[r.state]}</small></span>
   </button>
 {/snippet}
 
@@ -123,7 +125,7 @@
     <div class="over">
       <button class="round" aria-label="Kembali" onclick={onback}>{@render ic('arrow-left')}</button>
       <button class="round share" aria-label={shared ? 'Tautan tersalin' : 'Bagikan'} onclick={share}>{@render ic(shared ? 'check' : 'share-2')}</button>
-      <button class="round heart" aria-label="Simpan" aria-pressed={saved} onclick={() => store.toggleSaved(b.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" /></svg></button>
+      <button class="round heart" aria-label="Simpan" aria-pressed={saved} onclick={toggle}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z" /></svg></button>
     </div>
 
     {#if photos.length}
@@ -153,10 +155,10 @@
           </section>
         {/if}
         <div class="act">
-          <p><b>{rp(cost(room))}</b><small>{room.electricity ? 'per bulan, termasuk listrik' : 'per bulan dengan listrik'}</small></p>
+          <p><b>{rp(room.rent)}</b><small>per bulan{room.electricity ? ', termasuk listrik' : ''}</small></p>
           {#if allFull && others.length}<button class="btn" onclick={() => alike?.scrollIntoView({ behavior: 'smooth' })}>Lihat kost mirip</button>
           {:else if room.state === 'full'}<button class="btn" disabled>Kamar penuh</button>
-          {:else}<button class="btn" onclick={() => { copied = false; ask?.showModal() }}>Hubungi pemilik</button>{/if}
+          {:else}<button class="btn" onclick={() => ask?.show()}>Hubungi pemilik</button>{/if}
         </div>
       </div>
 
@@ -166,7 +168,7 @@
             <h2>Penuh. Ini yang mirip di sekitarnya</h2>
             <div class="alike">
               {#each others as o (o.building.id)}
-                <button class="pick" onclick={() => onopen(o.building.id)}>{@render thumb(o.building.photo, 'house')}<span><b>{o.building.name}</b><small>{distance(o.km)} dari sini</small><strong>{rp(o.cost)}</strong></span></button>
+                <button class="pick" onclick={() => onopen(o.building.id)}>{@render thumb(o.building.photo, 'house')}<span><b>{o.building.name}</b><small>{distance(o.km)} dari sini</small><strong>{rp(o.rent)}</strong></span></button>
               {/each}
             </div>
           </section>
@@ -187,9 +189,8 @@
         <section>
           <h2>Biaya</h2>
           <dl>
-            <div><dt>Sewa</dt><dd>{rp(room.rent)}</dd></div>
-            <div><dt>{more?.token && !room.electricity ? 'Listrik token' : 'Listrik'}</dt><dd>{room.electricity ? 'Termasuk' : `±${rp(cost(room) - room.rent)}`}</dd></div>
-            <div class="sum"><dt>Per bulan</dt><dd>{rp(cost(room))}</dd></div>
+            <div><dt>Sewa per bulan</dt><dd>{rp(room.rent)}</dd></div>
+            {#if room.electricity}<div><dt>Listrik</dt><dd>Termasuk</dd></div>{/if}
             {#if more?.deposit !== undefined}<div><dt>Deposit</dt><dd>{more.deposit ? rp(more.deposit) : 'Tidak ada'}</dd></div>{/if}
             {#if more?.min_months}<div><dt>Minimal sewa</dt><dd>{more.min_months} bulan</dd></div>{/if}
           </dl>
@@ -221,14 +222,7 @@
     </div>
   </div>
 
-  <dialog class="ask-owner" aria-labelledby="ask-title" bind:this={ask} onclick={outside}>
-    <div class="head-row"><h2 id="ask-title">Pesan untuk pemilik</h2><button aria-label="Tutup" onclick={() => ask?.close()}>{@render ic('x')}</button></div>
-    <blockquote>{text}</blockquote>
-    <div class="two">
-      <button class="btn" onclick={copyText}>{@render ic(copied ? 'check' : 'copy')}{copied ? 'Tersalin' : 'Salin pesan'}</button>
-      <a class="btn line" href={room.url ?? b.url} target="_blank" rel="noopener noreferrer">Buka iklan{more ? ` di ${SOURCES[more.source] ?? 'situsnya'}` : ''}{@render ic('external-link')}</a>
-    </div>
-  </dialog>
+  <Ask building={b} {room} {detail} bind:this={ask} />
 
   <dialog class="all" aria-label="Semua foto" bind:this={all} onclick={outside}>
     <div class="head-row"><h2>Semua foto</h2><button aria-label="Tutup" onclick={() => all?.close()}>{@render ic('x')}</button></div>
@@ -305,9 +299,6 @@
   dl div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; }
   dd { font-weight: 600; text-align: right; }
   dt { color: var(--soft); }
-  .sum { border-top: 1px solid var(--line); margin-top: 7px; padding-top: 13px; font-size: 18px; }
-  .sum dt, .sum dd { font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
-  .sum + div { margin-top: 12px; }
 
   .has { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 12px 0 24px; }
   .has:last-child { margin-bottom: 0; }
@@ -337,17 +328,7 @@
   .act small { display: block; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 14px; white-space: nowrap; }
   .btn:disabled { background: #e6ebe8; color: var(--soft); cursor: default; transform: none; }
-  .detail .btn svg { width: 19px; height: 19px; }
-  .line { background: #fff; color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); }
 
-  dialog { border: 0; color: inherit; background: #fff; }
-  dialog::backdrop { background: #15211c73; }
-  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .head-row button { width: 44px; height: 44px; margin: -8px -10px -8px 0; display: grid; place-items: center; }
-  .ask-owner { position: fixed; inset: auto 0 0; width: 100%; max-width: none; border-radius: 22px 22px 0 0; padding: 22px 20px calc(20px + env(safe-area-inset-bottom)); transition: transform 280ms var(--drawer); }
-  @starting-style { .ask-owner[open] { transform: translateY(100%); } }
-  blockquote { margin: 14px 0 16px; padding: 14px 16px; border-radius: 4px 18px 18px 18px; background: var(--tint); text-wrap: pretty; user-select: text; }
-  .two { display: grid; gap: 8px; }
   .all { width: 100%; max-width: none; height: 100%; max-height: none; overflow: auto; overscroll-behavior: contain; }
   .all .head-row { position: sticky; top: 0; z-index: 2; background: #fff; padding: calc(14px + env(safe-area-inset-top)) 20px 14px; }
   .grid { display: grid; gap: 6px; padding-bottom: 24px; }
@@ -387,12 +368,10 @@
     .alike { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .alike .pick { grid-template-columns: 1fr; align-content: start; }
     .alike .pick :is(img, .blank) { width: 100%; height: 130px; }
-    .ask-owner { inset: 0; margin: auto; width: 460px; height: fit-content; border-radius: 22px; padding: 24px; }
-    @starting-style { .ask-owner[open] { transform: translateY(12px); } }
     .all { width: min(1000px, 94%); height: 92%; margin: auto; border-radius: 20px; }
     .grid { grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 20px 24px; }
     .grid img { height: 340px; object-fit: cover; border-radius: 10px; }
     .grid h3 { grid-column: 1 / -1; padding: 14px 0 0; }
   }
-  @media (prefers-reduced-motion: reduce) { .detail, .pick, .ask-owner { transition-duration: 1ms; } }
+  @media (prefers-reduced-motion: reduce) { .detail, .pick { transition-duration: 1ms; } }
 </style>

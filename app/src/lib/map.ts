@@ -7,7 +7,7 @@ const HOME: Point = { lat: -6.262, lon: 106.808 }
 const empty = (html = '') => L.divIcon({ className: '', iconSize: [0, 0], html })
 
 type Pin = { marker: L.Marker; button: HTMLElement; look: string }
-export type Look = { selected: string | null; hovered: string | null; saved: ReadonlySet<string> }
+export type Look = { selected: string | null; hovered: string | null; saved: { has(id: string): boolean } }
 /** Pixels at the top and bottom that the search bar and the sheet cover. */
 export type Cover = { top: number; bottom: number }
 
@@ -82,7 +82,7 @@ export class KostMap {
       if (!tight) taken.push(at)
       seen.add(b.id)
       const kind = `pin ${tight ? 'dot' : 'price'}${saved.has(b.id) ? ' saved' : ''}${lit(f) ? ' on' : ''}`
-      const text = tight ? '' : tag(f.cost)
+      const text = tight ? '' : tag(f.room.rent)
       const look = kind + text
       const old = this.pins.get(b.id)
       if (old?.look === look) continue
@@ -90,7 +90,7 @@ export class KostMap {
       pin.look = look
       pin.button.className = kind
       pin.button.textContent = text
-      pin.button.setAttribute('aria-label', `${b.name}, ${rp(f.cost)}`)
+      pin.button.setAttribute('aria-label', `${b.name}, ${rp(f.room.rent)}`)
       pin.marker.setZIndexOffset(lit(f) ? 2000 : tight ? 0 : 1000)
     }
     for (const [id, pin] of this.pins)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ANY, ELECTRICITY, away, distance, fit, fits, loosen, rp, suggest, tag, type Building, type Listings } from '../src/lib/fit.ts'
+import { ANY, away, distance, fit, fits, loosen, rp, suggest, tag, type Building, type Listings } from '../src/lib/fit.ts'
 
 const goal = { name: 'Kantor', lat: -6.2252, lon: 106.8087 }
 const kost = (id: string, rooms: Partial<Building['rooms'][number]>[], more: Partial<Building> = {}): Building => ({
@@ -8,10 +8,9 @@ const kost = (id: string, rooms: Partial<Building['rooms'][number]>[], more: Par
   rooms: rooms.map((r) => ({ rent: 2_000_000, state: 'available', ...r })),
 })
 
-test('the monthly cost is rent plus electricity, and a destination never changes it', () => {
-  assert.equal(fit(kost('a', [{ electricity: true }]), ANY)?.cost, 2_000_000)
-  assert.equal(fit(kost('a', [{}]), ANY)?.cost, 2_000_000 + ELECTRICITY)
-  assert.equal(fit(kost('a', [{}]), { ...ANY, goal })?.cost, 2_000_000 + ELECTRICITY)
+test('a budget is compared with the rent in the ad, nothing added', () => {
+  assert.ok(fit(kost('a', [{ electricity: false }]), { ...ANY, budget: 2_000_000 }))
+  assert.equal(fit(kost('a', [{ electricity: false }]), { ...ANY, budget: 1_999_999 }), null)
 })
 
 test('distance needs a destination', () => {

@@ -62,6 +62,13 @@ h2 + .row { margin-top: 12px; }
 .options button[aria-pressed='true'] { background: var(--brand); border-color: var(--brand); color: #fff; }
 .end { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
 .btn { display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 700; text-decoration: none; }
+.btn.line { background: #fff; color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); }
+.glyph { width: 22px; height: 22px; stroke-width: 1.7; display: block; }
+.btn .glyph { width: 19px; height: 19px; }
+dialog { border: 0; color: inherit; background: #fff; }
+dialog::backdrop { background: #15211c73; }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.head-row button { width: 44px; height: 44px; margin: -8px -10px -8px 0; display: grid; place-items: center; }
 .btn.ghost { background: none; color: var(--brand); padding: 0 8px; }
 
 .sug { left: 0; width: 100%; min-width: 340px; padding: 8px; max-height: min(480px, 70vh); overflow: auto; }
@@ -91,7 +98,7 @@ main { flex: 1; min-height: 0; display: flex; position: relative; overflow: hidd
 button.name::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
 .area { color: var(--soft); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cost { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; word-spacing: 0.08em; margin-top: 6px; line-height: 1.2; }
-.cost small { font-size: 13px; font-weight: 500; color: var(--soft); letter-spacing: 0; }
+.cost small { margin-left: 3px; font-size: 13px; font-weight: 500; color: var(--soft); letter-spacing: 0; }
 .parts { font-size: 12.5px; color: var(--soft); margin-top: 1px; }
 .facts { font-size: 13px; font-weight: 600; margin-top: 6px; }
 .facts span { display: block; }

@@ -75,7 +75,6 @@
         <button class="quiet" onclick={() => choose(null)}>Belum tahu</button>
       {:else if step === 2}
         <h1 tabindex="-1" bind:this={title}>Budget sebulan berapa?</h1>
-        <p class="why">Sewa dan listrik.</p>
         <Budget />
         <p class="count" aria-live="polite">{count ? `${count} kost cocok` : 'Belum ada yang cocok'}</p>
         <button class="main" onclick={() => show(3)}>Lanjut</button>
@@ -98,6 +97,7 @@
   section { position: relative; width: min(520px, 100%); margin: 0 auto; padding: clamp(20px, 9vh, 104px) 20px 0; }
   .where { font-weight: 600; font-size: 14px; }
   h1 { font-size: clamp(32px, 8.6vw, 46px); line-height: 1.08; letter-spacing: -0.03em; word-spacing: 0.1em; font-weight: 800; margin: 6px 0 10px; outline: 0; text-wrap: balance; }
+  h1:has(+ :global(.budget)) { margin-bottom: 26px; }
   .why { font-size: 16px; margin-bottom: 26px; max-width: 40ch; }
   .field { height: 58px; border: 0; border-radius: 18px; font-size: 16px; box-shadow: 0 1px 2px #15211c1a, 0 10px 30px #15211c1f; color: var(--ink); }
   .quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }

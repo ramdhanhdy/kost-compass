@@ -40,7 +40,13 @@ tokenized AS (
             SELECT DISTINCT tok
             FROM UNNEST(STRING_TO_ARRAY(NULLIF(normalized_building_name, ''), ' ')) AS tok
             WHERE LENGTH(tok) >= 2
-        ) AS name_tokens
+        ) AS name_tokens,
+        -- "Bacang 6" and "Bacang 10" are neighbours, not one kost.
+        ARRAY(
+            SELECT DISTINCT num[1]
+            FROM REGEXP_MATCHES(normalized_building_name, '\y([0-9]+)\y', 'g') AS num
+            ORDER BY num[1]
+        ) AS name_numbers
     FROM base_rooms
 ),
 
@@ -72,6 +78,7 @@ candidate_pairs AS (
     FROM tokenized AS a
     INNER JOIN tokenized AS b
         ON a.source_id <> b.source_id
+       AND a.name_numbers = b.name_numbers
        AND (
            a.gender_policy IS NULL
            OR b.gender_policy IS NULL

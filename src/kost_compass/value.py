@@ -10,7 +10,7 @@ from math import asin, cos, radians, sin, sqrt
 from statistics import median
 from typing import Any
 
-ELECTRICITY_IDR = 250_000  # the same planning figure as the app
+ELECTRICITY_IDR = 250_000  # never shown: it only makes rents with and without electricity comparable
 WEIGHTS = {'price': 40, 'room': 20, 'shared': 20, 'rating': 20}
 ROOM_BASICS = ('ac', 'bath', 'hot', 'bed', 'wardrobe', 'desk')
 SHARED_BASICS = ('wifi', 'kitchen', 'laundry', 'cleaning', 'moto', 'cctv')

@@ -4,7 +4,7 @@
 
 ## Decision
 
-`kost-compass publish` writes the checked offers to one file, `app/public/listings.json`, and the photos, facilities, rules and value of each kost to its own small file, loaded when someone opens it. The app in `app/` (TypeScript, Svelte, Leaflet) loads that file and does all filtering, sorting and cost sums in the browser. PostGIS, dbt and Python stay behind the scenes. No request reaches them.
+`kost-compass publish` writes the checked offers to one file, `app/public/listings.json`, with the value of each room, and the photos, facilities, rules and value of each kost to its own small file, loaded when someone opens it. The app in `app/` (TypeScript, Svelte, Leaflet) loads that file and does all filtering, sorting and cost sums in the browser. PostGIS, dbt and Python stay behind the scenes. No request reaches them.
 
 ## Why
 

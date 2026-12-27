@@ -10,6 +10,7 @@
   import { GENDERS, WALK_M, rp } from './lib/fit.ts'
   import type { KostMap } from './lib/map.ts'
   import type DetailPage from './Detail.svelte'
+  import type SavedPage from './Saved.svelte'
   import { store } from './lib/store.svelte.ts'
 
   type Pop = 'money' | 'who' | 'more'
@@ -28,6 +29,7 @@
   let height = $state(0)
   let leaving = $state(false)
   let Detail = $state.raw<typeof DetailPage | null>(null)
+  let Saved = $state.raw<typeof SavedPage | null>(null)
 
   const c = $derived(store.choice)
   const extras = $derived(Number(c.bath) + Number(c.walk) + Number(c.full))
@@ -74,15 +76,14 @@
     addEventListener('resize', measure)
     const idle = globalThis.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200))
     store.load().then(() => {
-      const shared = new URLSearchParams(location.search).get('kost')
-      const b = store.listings?.buildings.find((x) => x.id === shared)
-      if (b) {
-        store.target = { point: b, zoom: 15 }
-        openPage(b.id, false)
-      } else if (store.started && c.goal) store.target = { point: c.goal, zoom: 13.5 }
+      const asked = spot()
+      const b = store.listings?.buildings.find((x) => x.id === asked.page)
+      turnTo(asked)
+      if (b) store.target = { point: b, zoom: 15 }
+      else if (store.started && c.goal) store.target = { point: c.goal, zoom: 13.5 }
       if (store.started) startMap()
       else idle(() => mapCode())
-      idle(() => pageCode())
+      idle(() => { pageCode(); savedCode() })
     })
     addEventListener('popstate', followAddress)
     return () => { removeEventListener('resize', measure); removeEventListener('popstate', followAddress) }
@@ -92,7 +93,7 @@
   $effect(() => {
     void [store.choice, store.saved, store.started]
     if (first) first = false
-    else untrack(() => store.keep())
+    else untrack(() => store.remember())
   })
 
   function finish() {
@@ -106,34 +107,50 @@
     store.loadDetail(id)
   }
 
-  // ---- One kost on its own page. The map stays underneath, so going back finds everything where it was.
+  // ---- Pages over the map: one kost, or the saved ones. What is underneath stays, so going back finds it where it was.
+  type Spot = { page: string | null; list: string | null }
   const pageCode = async () => (Detail ??= (await import('./Detail.svelte')).default)
-  let opener: Element | null = null
-  function openPage(id: string, push = true) {
-    if (!store.page) opener = document.activeElement
-    if (push) {
-      try {
-        history.pushState({ inside: true }, '', `?kost=${id}`)
-      } catch {
-        history.pushState({ inside: true }, '') // a file opened from a phone's storage may not change its address
-      }
+  const savedCode = async () => (Saved ??= (await import('./Saved.svelte')).default)
+  const openers: (Element | null)[] = []
+  /** Our own steps are kept with the history entry; a link only has its address. */
+  function spot(): Spot {
+    if (history.state?.inside) return history.state
+    const asked = new URLSearchParams(location.search)
+    return { page: asked.get('kost'), list: asked.get('simpanan') }
+  }
+  function turnTo({ page, list }: Spot) {
+    store.list = list
+    store.page = store.listings?.buildings.some((b) => b.id === page) ? page : null
+    if (list !== null) savedCode()
+    if (store.page) { store.loadDetail(store.page); pageCode() }
+  }
+  function go(to: Spot, address: string) {
+    openers.push(document.activeElement)
+    const state = { inside: true, ...to }
+    try {
+      history.pushState(state, '', address)
+    } catch {
+      history.pushState(state, '') // a file opened from a phone's storage may not change its address
     }
-    turnTo(id)
+    turnTo(to)
   }
-  function turnTo(id: string | null) {
-    store.page = id
-    store.detailFailed = false
-    if (id) { store.loadDetail(id); pageCode() }
-    else tick().then(() => (opener as HTMLElement | null)?.focus?.({ preventScroll: true }))
-  }
-  function closePage() {
+  const openPage = (id: string) => go({ page: id, list: store.list }, `?kost=${id}`)
+  const openSaved = () => { store.selected = null; go({ page: null, list: '' }, '?simpanan') }
+  function back() {
     if (history.state?.inside) return history.back()
     history.replaceState(null, '', location.pathname) // opened from a link: there is no earlier page of ours
-    turnTo(null)
+    followAddress()
   }
   function followAddress() {
-    const id = new URLSearchParams(location.search).get('kost')
-    turnTo(store.listings?.buildings.some((b) => b.id === id) ? id : null)
+    turnTo(spot())
+    const from = openers.pop() as HTMLElement | null | undefined
+    tick().then(() => from?.focus?.({ preventScroll: true }))
+  }
+  async function showSaved() {
+    store.onlySaved = true
+    back()
+    if (!looking) await startMap()
+    setTimeout(widen, 60) // after the page has closed and the list has changed
   }
   function widen() {
     const points = store.matches.map((f) => f.building)
@@ -194,17 +211,18 @@
 
 <svelte:document
   onpointerdown={(e) => { if (pop && !(e.target as Element).closest('#pop, [data-pop]')) pop = null }}
-  onkeydown={(e) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (store.page) closePage(); else { pop = null; picking = false; store.selected = null } }} />
+  onkeydown={(e) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (store.page || store.list !== null) back(); else { pop = null; picking = false; store.selected = null } }} />
 
 {#if !store.started || leaving}
   <div class={{ leaving }}><Start onplace={startMap} onfinish={finish} /></div>
 {/if}
 
 {#if store.shown && Detail}
-  {#key store.shown.id}<Detail building={store.shown} onback={closePage} onopen={(id) => openPage(id)} />{/key}
+  {#key store.shown.id}<Detail building={store.shown} onback={back} onopen={openPage} />{/key}
 {/if}
+{#if store.list !== null && Saved}<Saved onback={back} onmap={showSaved} onopen={openPage} />{/if}
 
-<div class="app" inert={!store.started || store.page !== null}>
+<div class="app" inert={!store.started || store.page !== null || store.list !== null}>
   <header class="bar" bind:this={bar}>
     <div class="logo">Kost Compass</div>
     <Where onpoint={() => { picking = true; store.selected = null }} onchoose={() => (stop = 'mid')} />
@@ -212,12 +230,12 @@
       <button class={['chip', c.budget !== null && 'on']} data-pop aria-expanded={pop === 'money'} onclick={(e) => show('money', e.currentTarget)}>{c.budget === null ? 'Budget' : `Maks. ${rp(c.budget)}`}</button>
       <button class={['chip', c.who.length > 0 && 'on']} data-pop aria-expanded={pop === 'who'} onclick={(e) => show('who', e.currentTarget)}>{c.who.map((g) => GENDERS[g]).join(', ') || 'Jenis kost'}</button>
       <button class={['chip', extras > 0 && 'on']} data-pop aria-expanded={pop === 'more'} onclick={(e) => show('more', e.currentTarget)}><Icon name="sliders" />Filter{extras ? ` (${extras})` : ''}</button>
-      <button class={['chip saved', store.onlySaved && 'on']} aria-pressed={store.onlySaved} aria-label="Tersimpan, {store.saved.size}" onclick={() => { store.onlySaved = !store.onlySaved; store.selected = null }}><Icon name="heart" /><span class="word">Tersimpan</span>{store.saved.size || ''}</button>
+      <button class={['chip saved', store.onlySaved && 'on']} aria-label="Tersimpan, {store.saved.size}" onclick={openSaved}><Icon name="heart" /><span class="word">Tersimpan</span>{store.saved.size || ''}</button>
     </div>
     {#if pop}
       <div class="pop" id="pop" role="dialog" aria-label="Pilihan" style:left="{popLeft}px">
         {#if pop === 'money'}
-          <h2>Budget per bulan</h2><p>Sewa dan listrik</p><Budget />
+          <h2>Budget per bulan</h2><Budget />
         {:else if pop === 'who'}
           <h2>Jenis kost</h2><p>Boleh pilih lebih dari satu</p><Who />
         {:else}
@@ -239,10 +257,11 @@
             <h1 aria-live="polite">{store.listings ? `${store.matches.length} kost ${store.onlySaved ? 'tersimpan' : 'cocok'}` : 'Memuat kost'}</h1>
             <p>{store.here.length} di area peta ini</p>
           </div>
-          {#if c.goal && store.here.length}<button class="sort" onclick={() => (store.nearest = !store.nearest)}>Urut: {store.nearest ? 'terdekat' : 'termurah'}</button>{/if}
+          {#if store.onlySaved}<button class="sort" onclick={() => (store.onlySaved = false)}>Tampilkan semua</button>
+          {:else if c.goal && store.here.length}<button class="sort" onclick={() => (store.nearest = !store.nearest)}>Urut: {store.nearest ? 'terdekat' : 'termurah'}</button>{/if}
         </div>
       </div>
-      {#if looking}<List onopen={(id) => openPage(id)} onwiden={widen} />{/if}
+      {#if looking}<List onopen={openPage} onwiden={widen} />{/if}
     </section>
     <div class="map" bind:this={mapHost} role="region" aria-label="Peta kost"></div>
     {#if picking}<div class="hint">Ketuk lokasi tujuanmu di peta <button onclick={() => (picking = false)}>Batal</button></div>{/if}

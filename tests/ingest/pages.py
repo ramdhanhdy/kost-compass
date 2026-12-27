@@ -35,10 +35,10 @@ def rukita(price=5_500_000):
             room(13, 'King C', 5_000_000, 5_000_000, False, '2027-01-02')]}})
 
 
-def infokost():
+def infokost(number=70, building=7, name='Rumah Contoh'):
     return flight({
-        'asset': {'id': 7, 'name': 'Rumah Contoh', 'coordinate': {'latitude': '-6.29', 'longitude': '106.80'}},
-        'variant': {'id': 70, 'name': 'King A', 'price': 5_500_000, 'gender': '0_BOTH'},
+        'asset': {'id': building, 'name': name, 'coordinate': {'latitude': '-6.29', 'longitude': '106.80'}},
+        'variant': {'id': number, 'name': 'King A', 'price': 5_500_000, 'gender': '0_BOTH'},
         'availability': 'NOT_AVAILABLE', 'locDisplay': {'districtName': 'Cilandak'},
         'variantAttributes': [], 'assetAttributes': [attribute('WATER_INCLUDED', 'Air')]})
 

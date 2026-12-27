@@ -23,10 +23,10 @@ Cost breakdown belongs in Detail kost. It is not a page.
 ## Rules for every page
 
 - The unit is a **building**, with its room types inside.
-- The main price is rent plus electricity. The advertised rent sits beside it.
+- The price is the rent in the ad, with nothing added. "Termasuk listrik" shows only when the ad says so; people already assume it is not included, so the usual case gets no label.
 - Budget and price never include travel: everyone travels differently, and we have no accurate routes yet. A destination adds the straight-line distance, and nothing more.
 - An estimate is marked with ±. A missing fact the renter needs reads "Tanya pemilik".
-- No caveats. The screen says what a figure is ("Sewa dan listrik"), never what it leaves out.
+- No caveats. The screen says what a figure is, never what it leaves out.
 - Only kosts with a checked position are published, so every count matches the map.
 - No evidence, claims, confidence, sources of extraction or review states. The link to the original ad stays, because that is where the renter makes contact.
 - A destination is optional. Without one, no distance appears.
@@ -37,7 +37,7 @@ Cost breakdown belongs in Detail kost. It is not a page.
 **Story.** As someone opening the app for the first time, I want to answer three short questions, so that the first map I see is already about me.
 
 1. **Mau ke mana tiap hari?** A place, a station or an area, or "Belum tahu". It comes first because it decides which part of the map to load.
-2. **Budget sebulan berapa?** A slider with a live count. The figure covers rent and electricity, not travel.
+2. **Budget sebulan berapa?** A slider with a live count. It is compared with the advertised rent.
 3. **Kost untuk siapa?** Putri, putra, campur; none chosen means all.
 
 - One question per screen. A day passes from morning to dusk over a row of kosts, and the lit windows are the share of kosts that match.
@@ -63,7 +63,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 ### Smaller stories
 
-- As a renter with a budget, I want electricity counted and the distance shown beside the price, so that a cheap room far away does not mislead me.
+- As a renter with a budget, I want the distance shown beside the price, so that a cheap room far away does not mislead me.
 - As someone without a vehicle, I want kosts within walking distance of a station or busway stop.
 - As a renter in a hurry, I want full buildings hidden, and to show them if I choose.
 - As a woman looking for a kost putri, I want to choose once and never see a kost putra again.
@@ -110,7 +110,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 1. **Looks.** Photos first, large, swiped sideways. Name, type of kost, area and distance to their destination sit right under them.
 2. **Picks a room.** Each room type shows its price and whether it is available. Choosing one changes the price, the facilities and the photo. A building with one room type skips this.
 3. **Sees whether it is worth a visit.** See "Nilai kost" below.
-4. **Checks the cost.** Rent, electricity and the monthly total. Deposit and minimum stay appear when the ad states them.
+4. **Checks the cost.** The rent. Deposit and minimum stay appear when the ad states them.
 5. **Checks daily life.** Facilities in the room, shared facilities, then the rules people get caught by: gate hours, guests, couples, pets, smoking.
 6. **Checks the surroundings.** A list with the nearest station, busway stop, minimarket, laundry, clinic and mall, in metres.
 7. **Acts.** A bar that stays at the bottom: monthly cost, heart, and "Hubungi pemilik", which opens the original ad.
@@ -192,7 +192,7 @@ Of the 138 published buildings, how many ads mention it:
 
 ## Page 3: Simpanan
 
-**Status:** story written and mocked up on real data in `sketches/03-simpanan/`, 27 December 2026. Waiting for approval.
+**Status:** approved and built, 27 December 2026.
 
 **Story.** As someone who liked five kosts that cost about the same, I want to see which one to contact first and how they really differ, so that I do not reopen every ad or spend a day visiting the wrong ones.
 
@@ -203,7 +203,7 @@ Of the 138 published buildings, how many ads mention it:
 1. **Sees who to contact first.** Four groups in this order: "Hubungi dulu", "Cadangan" (Nilai kost below 55), "Sudah dihubungi", "Penuh". In the first group "Layak disurvei" comes before "Cukup layak". Within the same verdict, a room that is available comes before one that has to be asked about, then the highest Nilai kost.
 2. **Reads why.** Each card shows the monthly cost, distance, availability, Nilai kost and its strongest reason. The cheapest, the nearest and the highest value among kosts that are not full carry that word.
 3. **Compares.** "Bandingkan" puts every saved kost side by side, without picking them first. Only what differs gets a row; what is the same everywhere is one line at the bottom. The best cost, distance and value stand out. The names stay in view while scrolling down.
-4. **Sees which choices are really left.** Above the table, one bar per kost that still has a room, best on top. It opens on Nilai kost and can be switched to price or distance, one measure at a time. A saved kost is "Kalah dari ..." when another saved one is no farther, no dearer and no lower in Nilai kost, and does not lose AC or an own bathroom. The rest are "Pilihan terkuat", in full green. One kost that is not saved yet joins the bars, in black, when it does the same to at least one of the strongest saved ones, has a room available, scores 75 or more, and leaves at most one main facility unmentioned. A dot chart of distance against price was tried first and dropped: reading two axes at once is too hard for most people. There is no cumulative line, because the values of different kosts do not add up to a total.
+4. **Sees which choices are really left.** Above the table, one bar per kost that still has a room, best on top. It opens on Nilai kost and can be switched to price or distance, one measure at a time. A saved kost is "Kalah dari ..." when another saved one is no farther, no dearer and no lower in Nilai kost, and does not lose AC, an own bathroom or included electricity. The rest are "Pilihan terkuat", in full green, except that a Nilai kost below 55 is never called strong, however cheap. One kost that is not saved yet joins the bars, in black, when it does the same to at least one of the strongest saved ones, has a room available, scores 75 or more, and leaves at most one main facility unmentioned. A dot chart of distance against price was tried first and dropped: reading two axes at once is too hard for most people. There is no cumulative line, because the values of different kosts do not add up to a total.
 5. **Contacts.** "Hubungi pemilik" opens the same ready message as Detail kost. Opening the ad from there moves the kost to "Sudah dihubungi". A tick on the card does the same, and undoes it.
 6. **Keeps the answer.** A contacted kost has one line for notes, such as the deposit or the visit day. The note also shows in the comparison.
 7. **Drops one.** Tapping the heart removes it, with "Urungkan" for a few seconds.
@@ -233,4 +233,5 @@ Of the 138 published buildings, how many ads mention it:
 
 - Every fact on the page already exists for Detail kost. Nothing new has to be collected.
 - Saved kosts, notes and ticks stay in the browser of that phone. There is no account; the shared link also carries the list to another device, without the notes.
+- One room per kost is kept. The heart in Detail kost belongs to the chosen room; keeping another room replaces it and the note stays.
 - Changes since saving need no price history on our side: the page compares what was kept with today's file.

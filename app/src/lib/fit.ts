@@ -1,11 +1,11 @@
-// What a kost really costs a month, and which ones fit. No browser code, so it is tested on its own.
+// Which kosts fit, by the rent in the ad. No browser code, so it is tested on its own.
 
 export type Gender = 'putri' | 'putra' | 'campur'
 export type State = 'available' | 'unknown' | 'full'
 export type Point = { lat: number; lon: number }
 export type Place = Point & { name: string }
 /** A missing field means the ad does not say. */
-export type Room = { name?: string; gender?: Gender; rent: number; bath?: boolean; electricity?: boolean; state: State; url?: string }
+export type Room = { name?: string; gender?: Gender; rent: number; bath?: boolean; electricity?: boolean; state: State; value?: number; url?: string }
 export type Building = Point & {
   id: string; name: string; area?: string; city?: string; url: string; photo?: string; rail_m?: number; brt_m?: number; rooms: Room[]
 }
@@ -15,11 +15,10 @@ export type Listings = {
 export type Choice = {
   goal: Place | null; budget: number | null; who: Gender[]; bath: boolean; walk: boolean; full: boolean
 }
-export type Fit = { building: Building; room: Room; cost: number; electricity: number; away: number | null; state: State; free: number }
+export type Fit = { building: Building; room: Room; away: number | null; state: State; free: number }
 export type Box = { south: number; west: number; north: number; east: number }
 
 export const GENDERS: Record<Gender, string> = { putri: 'Putri', putra: 'Putra', campur: 'Campur' }
-export const ELECTRICITY = 250_000 // planning figure when the ad bills it separately or does not say
 export const WALK_M = 800
 export const ANY: Choice = { goal: null, budget: null, who: [], bath: false, walk: false, full: false }
 
@@ -46,12 +45,10 @@ export function fit(building: Building, c: Choice): Fit | null {
     if (!c.full && room.state === 'full') continue
     if (c.who.length && !(room.gender && c.who.includes(room.gender))) continue
     if (c.bath && !room.bath) continue
-    const electricity = room.electricity === true ? 0 : ELECTRICITY
-    const cost = room.rent + electricity
-    if (c.budget != null && cost > c.budget) continue
+    if (c.budget != null && room.rent > c.budget) continue
     if (room.state === 'available') free++
-    if (!best || (RANK[room.state] - RANK[best.state] || cost - best.cost) < 0)
-      best = { building, room, cost, electricity, away: null, state: room.state, free: 0 }
+    if (!best || (RANK[room.state] - RANK[best.state] || room.rent - best.room.rent) < 0)
+      best = { building, room, away: null, state: room.state, free: 0 }
   }
   return best && { ...best, away: away(building, c), free }
 }
@@ -59,7 +56,7 @@ export function fit(building: Building, c: Choice): Fit | null {
 export function fits(buildings: Building[], c: Choice, near = false): Fit[] {
   const found = buildings.map((b) => fit(b, c)).filter((f) => f !== null)
   return found.sort((a, b) => RANK[a.state] - RANK[b.state]
-    || (near ? (a.away ?? 0) - (b.away ?? 0) : 0) || a.cost - b.cost)
+    || (near ? (a.away ?? 0) - (b.away ?? 0) : 0) || a.room.rent - b.room.rent)
 }
 
 export type Loosen = { change: Partial<Choice>; label: string; count: number }
@@ -69,8 +66,8 @@ export function loosen(buildings: Building[], c: Choice): Loosen[] {
   const tries: Loosen[] = []
   const add = (change: Partial<Choice>, label: string) => tries.push({ change, label, count: fits(buildings, { ...c, ...change }).length })
   if (c.budget != null) {
-    const costs = fits(buildings, { ...c, budget: null }).map((f) => f.cost).sort((a, b) => a - b)
-    const enough = costs[Math.min(4, costs.length - 1)]
+    const rents = fits(buildings, { ...c, budget: null }).map((f) => f.room.rent).sort((a, b) => a - b)
+    const enough = rents[Math.min(4, rents.length - 1)]
     if (enough) {
       const budget = Math.ceil(enough / 1e5) * 1e5
       add({ budget }, `Naikkan budget ke ${rp(budget)}`)

@@ -54,7 +54,7 @@ class PublishTests(unittest.TestCase):
                          [(750_000, None, {'ac': '', 'bath': ''}), (300_000, 3, {})])
         self.assertEqual((page['rules'], page['photos'], page['rating']), ({'curfew': ''}, [{'u': 'lobby'}], 4.5))
         self.assertEqual(page['near'], [['rail', 'Tebet', 400]])  # 2.6 km away is not around the kost
-        self.assertEqual((page['rooms'][0]['token'], page['rooms'][0]['value']['rating']['score']), (True, 75))
+        self.assertEqual(page['rooms'][0]['value']['rating']['score'], 75)
         self.assertNotIn('text', page['rooms'][0])
 
     def test_gallery_photos_are_asked_for_at_page_size(self):

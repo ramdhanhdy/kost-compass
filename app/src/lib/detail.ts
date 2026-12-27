@@ -1,5 +1,5 @@
 // What the Detail page says about a kost. No browser code, so it is tested on its own.
-import { ELECTRICITY, km, type Building, type Gender, type Room } from './fit.ts'
+import { km, type Building, type Gender, type Room } from './fit.ts'
 import type { DetailIcon } from './icons.ts'
 
 export type Photo = { u: string; l?: string }
@@ -9,7 +9,7 @@ export type Value = { total: number; price?: Part & { gap: number; peers: number
 /** A key is there only when the ad says so; its text may be empty. */
 export type Facts = Record<string, string>
 export type RoomDetail = {
-  has: Facts; size?: string; photos?: Photo[]; thumb?: string; deposit?: number; min_months?: number; token?: boolean; source: string; value?: Value
+  has: Facts; size?: string; photos?: Photo[]; thumb?: string; deposit?: number; min_months?: number; source: string; value?: Value
 }
 export type Detail = {
   shared: Facts; rules: Facts; near: [kind: string, name: string | null, metres: number][]; photos: Photo[]; rating?: number; place?: string; rooms: RoomDetail[]
@@ -43,7 +43,6 @@ export const VERDICT: Record<Level, string> = { good: 'Layak disurvei', mid: 'Cu
 export const level = (total: number): Level => (total >= 75 ? 'good' : total >= 55 ? 'mid' : 'low')
 /** A part is judged against a fair price, which scores 60. */
 export const partLevel = (score: number): Level => (score >= 60 ? 'good' : score >= 30 ? 'mid' : 'low')
-export const cost = (r: Room) => r.rent + (r.electricity === true ? 0 : ELECTRICITY)
 
 const LOW_RATING = 3
 
@@ -74,7 +73,6 @@ export function message(b: Building, room: Room, detail: Detail | null, more: Ro
   if (!free) asks.push(`${room.name ? `Kamar ${room.name}` : 'Kamarnya'} masih tersedia?`)
   if (detail && more) {
     const money: string[] = []
-    if (room.electricity === undefined && !more.token) money.push('listriknya sudah termasuk')
     if (more.deposit === undefined) money.push('depositnya berapa')
     if (!more.min_months) money.push('minimal sewa berapa bulan')
     if (money.length) asks.push(`${capital(listed(money))}?`)
@@ -87,13 +85,12 @@ export function message(b: Building, room: Room, detail: Detail | null, more: Ro
 
 const suits = (a?: Gender, b?: Gender) => !b || a === b || a === 'campur' || b === 'campur'
 
-/** For a full kost: the nearest ones with a room that may be free at about the same cost. */
-export function similar(b: Building, room: Room, all: Building[]): { building: Building; cost: number; km: number }[] {
-  const target = cost(room)
+/** For a full kost: the nearest ones with a room that may be free at about the same rent. */
+export function similar(b: Building, room: Room, all: Building[]): { building: Building; rent: number; km: number }[] {
   return all.filter((o) => o.id !== b.id).flatMap((o) => {
-    const costs = o.rooms.filter((r) => r.state !== 'full' && suits(room.gender, r.gender) && Math.abs(cost(r) - target) <= 0.3 * target).map(cost)
+    const rents = o.rooms.filter((r) => r.state !== 'full' && suits(room.gender, r.gender) && Math.abs(r.rent - room.rent) <= 0.3 * room.rent).map((r) => r.rent)
     const away = km(b, o)
-    return costs.length && away <= 4 ? [{ building: o, cost: Math.min(...costs), km: away }] : []
+    return rents.length && away <= 4 ? [{ building: o, rent: Math.min(...rents), km: away }] : []
   }).sort((x, y) => x.km - y.km).slice(0, 3)
 }
 

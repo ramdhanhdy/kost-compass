@@ -120,8 +120,7 @@ def details(offers: Iterable[Mapping[str, Any]], published: Iterable[Mapping[str
         kost['rooms'].append({
             'rent': offer['rent'], 'electricity': {'included': True, 'separate': False}.get(offer['electricity']), 'has': has,
             'size': of_room.get('size'), 'photos': _shots(photos, 8), 'thumb': card_photo(photos[0]['u']) if photos else None,
-            'deposit': round(offer['rent'] * int(share[1]) / 100) if share else offer['deposit'], 'min_months': offer['min_months'],
-            'token': re.search(r'\btoken\b', offer['text'] or '', re.I) is not None or None, 'source': offer['source']})
+            'deposit': round(offer['rent'] * int(share[1]) / 100) if share else offer['deposit'], 'min_months': offer['min_months'], 'source': offer['source']})
     for key, kost in kosts.items():
         if 'curfew' in kost['rules']:  # one room type with a curfew is enough to ask
             kost['rules'].pop('open', None)
@@ -166,6 +165,10 @@ def publish(conn: Any, target: Path, ratings: Mapping[str, Any] | None = None) -
         raise ValueError('nothing to publish; the previous file is kept')
     target.parent.mkdir(parents=True, exist_ok=True)
     pages = details(offers, data['buildings'], ratings or {})
+    for building in data['buildings']:  # Simpanan ranks and suggests kosts without opening their pages
+        for room, page in zip(building['rooms'], pages[building['id']]['rooms'], strict=True):
+            if 'value' in page:
+                room['value'] = page['value']['total']
     draft, folder = target.with_suffix('.tmp'), target.with_name('kost')
     fresh = target.with_name('kost.tmp')
     shutil.rmtree(fresh, ignore_errors=True)

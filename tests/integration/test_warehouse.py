@@ -47,6 +47,7 @@ class WarehouseTests(unittest.TestCase):
         captures += [('sewakost', pages.URLS['sewakost'].replace('201949', number), page) for number, page in (
             ('201950', pages.sewakost('Rp 2')), ('201951', pages.sewakost(pin='34.30,74.16')),
             ('201952', pages.sewakost(pin='-6.23,106.85')))]
+        captures.append(('infokost', 'https://infokost.id/listings/king-a-71', pages.infokost(71, 8, 'Rumah Contoh 10')))
         for seq, (source, url, page) in enumerate(captures):
             payload = AcquiredPayload(url=url, status=200, body=page.encode(), payload_format='raw_html',
                                       acquisition_provider='test', acquisition_version='1', elapsed_ms=0)
@@ -86,6 +87,10 @@ class WarehouseTests(unittest.TestCase):
         self.assertNotIn('infokost:70', offers)
         self.assertEqual({o.source_id for o in offers['rukita:11'].observations}, {'rukita', 'infokost'})
         self.assertIn('rukita:12', offers)  # a similar price is not the same room
+
+    def test_another_house_number_is_another_kost(self):
+        found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))
+        self.assertNotEqual(found['infokost:71'], found['rukita:11'])
 
     def test_terms_carry_their_evidence(self):
         offer = self.offers()['rukita:11'].offer
