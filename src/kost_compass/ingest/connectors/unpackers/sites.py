@@ -289,6 +289,8 @@ def pinhome(page: str, url: str) -> dict[str, Any]:
         key=unit['id'], label=label, url=url, price_raw=unit.get('price') or None, availability_raw=left[-1] if left else None,
         period_raw=(unit.get('rentPeriod') or '').rpartition('.')[2] or None,
         min_months_raw=minimum and minimum[1], gender_raw=policy, text=text)
+    if re.search(r'sewa langsung \d+ kamar', text, re.I):
+        room['price_raw'] = None  # the price is for the whole house
     room['bath_raw'] = 'yes' if re.search(r'>\s*Kamar Mandi Dalam\s*<', summary[1] if summary else '') else None
     _add_details(building, room, _PINHOME_PHOTO.findall(page))  # this size is used for the ad itself, not for its neighbours
     return {'building': building, 'rooms': [room], 'warnings': warnings}
@@ -311,8 +313,23 @@ def _own_name(name: str | None) -> str | None:
 def _short_stay(price: str, about: str) -> str | None:
     """The price box has no period. An owner who lists several may have put the weekly or daily one in it."""
     amount = re.search(r'\d{1,3}(?:\.\d{3})+', price)
-    said = amount and re.search(r'(harian|mingguan)\s*:?\s*(?:rp\.?)?\s*' + re.escape(amount[0]) + r'(?![\d.]*\d)', about, re.I)
-    return {'harian': 'hari', 'mingguan': 'minggu'}[said[1].lower()] if said and re.search('bulan', about, re.I) else None
+    if amount is None:
+        return None
+    spelled = re.escape(amount[0]) + r'(?![\d.]*\d)'
+    if amount[0].endswith('.000'):
+        spelled += '|' + re.escape(amount[0][:-4]) + r'\s?(?:rb|ribu)\b'  # "harian 100rb"
+    said = re.search(rf'(harian|mingguan)\s*:?\s*(?:rp\.?)?\s*(?:{spelled})', about, re.I)
+    return {'harian': 'hari', 'mingguan': 'minggu'}[said[1].lower()] if said and re.search('bulan|bln', about, re.I) else None
+
+
+def _without_extra_zero(price: str, about: str) -> str:
+    """"Rp 17.000.000" in the box of an ad that says "Rp1.700.000 / bulan"."""
+    amount = re.search(r'\d{1,3}(?:\.\d{3})+', price)
+    tenth = amount and int(amount[0].replace('.', '')) / 10
+    for said in re.findall(r'(\d{1,3}(?:\.\d{3})+)\s*(?:/|per)\s*(?:bulan|bln)', about, re.I):
+        if tenth == int(said.replace('.', '')) >= 1_000_000:  # smaller sums are parking or laundry
+            return f'Rp {said}'
+    return price
 
 
 def sewakost(page: str, url: str) -> dict[str, Any]:
@@ -340,7 +357,7 @@ def sewakost(page: str, url: str) -> dict[str, Any]:
         subarea_raw=fields.get('lokasi_level3'))
     building['streets'] = street_keys(fields.get('address'))
     room = _room(
-        key=key, url=url, price_raw=amount if amount and re.search(r'\d', amount) else None,
+        key=key, url=url, price_raw=_without_extra_zero(amount, fields.get('additional_information', '')) if amount and re.search(r'\d', amount) else None,
         period_raw=_short_stay(amount or '', fields.get('additional_information', '')),
         gender_raw=fields.get('jenis'),
         text=_text([name, bath, *(v for k, v in fields.items() if k not in _SEWA_SKIP)]))

@@ -42,6 +42,9 @@ DESTINATIONS = {
     'gambir': ('Stasiun Gambir', -6.1766, 106.8306),
     'ui-salemba': ('Kampus UI Salemba', -6.1941, 106.8474),
     'yarsi': ('Kampus YARSI', -6.1697, 106.8698),
+    'unj': ('Kampus UNJ Rawamangun', -6.1948, 106.8782),
+    'uki': ('Kampus UKI Cawang', -6.2489, 106.8723),
+    'pulogadung': ('Kawasan Industri Pulogadung', -6.2062, 106.9155),
 }
 
 # Planning figures, not measurements. The app says so and the renter can override the result.

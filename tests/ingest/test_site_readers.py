@@ -117,6 +117,20 @@ class SiteReaderTests(unittest.TestCase):
         self.assertEqual(rooms('sewakost', pages.sewakost('Rp 1.500.000', about=about))[0]['period_raw'], 'minggu')
         self.assertIsNone(rooms('sewakost', pages.sewakost('Rp 4.500.000', about=about))[0]['period_raw'])
 
+    def test_sewakost_daily_price_written_short(self):
+        about = 'Terima kos harian 100rb AC, 850rb perbln'
+        self.assertEqual(rooms('sewakost', pages.sewakost('Rp 100.000', about=about))[0]['period_raw'], 'hari')
+        self.assertIsNone(rooms('sewakost', pages.sewakost('Rp 850.000', about=about))[0]['period_raw'])
+
+    def test_sewakost_price_with_a_zero_too_many(self):
+        self.assertEqual(rooms('sewakost', pages.sewakost('Rp 17.000.000', about='Rp1.700.000 / bulan'))[0]['price_raw'], 'Rp 1.700.000')
+        parking = pages.sewakost('Rp 3.500.000', about='Parkir mobil 350.000/bulan')
+        self.assertEqual(rooms('sewakost', parking)[0]['price_raw'], 'Rp 3.500.000')
+
+    def test_pinhome_price_of_a_whole_house_is_not_a_rent(self):
+        self.assertIsNone(rooms('pinhome', pages.pinhome(about='Rp45.000.000/tahun (sewa langsung 5 kamar)'))[0]['price_raw'])
+        self.assertIsNotNone(rooms('pinhome')[0]['price_raw'])
+
     def test_mamikos_visible_text(self):
         room, = rooms('mamikos')
         self.assertEqual((room['price_raw'], room['promo_raw'], room['availability_raw'], room['gender_raw']),

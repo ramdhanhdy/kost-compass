@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     refresh = sub.add_parser('refresh', help='Collect sources, then rebuild and check the warehouse')
     refresh.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
     refresh.add_argument('--source', action='append', default=[], help='Source to collect first; repeat for several')
-    refresh.add_argument('--city', action='append', help='jakarta-selatan (default) or jakarta-pusat; repeat for several')
+    refresh.add_argument('--city', action='append', help='jakarta-selatan (default), jakarta-pusat or jakarta-timur; repeat for several')
     refresh.add_argument('--max-pages', type=int, default=1, help='Result pages per source')
     refresh.add_argument('--max-listings', type=int, default=30, help='Listings per source')
     refresh.set_defaults(run=_refresh)

@@ -28,7 +28,14 @@ AREAS = sorted((name.split() for name in (
     'benhil', 'gelora', 'kampung bali', 'karet tengsin', 'kebon kacang', 'kebon melati', 'petamburan', 'menteng', 'cikini', 'gondangdia', 'kebon sirih', 'pegangsaan',
     'senen', 'bungur', 'kenari', 'kramat', 'kwitang', 'paseban', 'salemba', 'johar baru', 'galur', 'kampung rawa', 'tanah tinggi', 'cempaka putih', 'cempaka putih barat',
     'cempaka putih timur', 'rawasari', 'kemayoran', 'cempaka baru', 'gunung sahari', 'gunung sahari selatan', 'gunung sahari utara', 'harapan mulya', 'kebon kosong',
-    'serdang', 'sumur batu', 'utan panjang', 'sawah besar', 'karang anyar', 'kartini', 'mangga dua selatan', 'mangga besar', 'pasar baru')), key=len, reverse=True)
+    'serdang', 'sumur batu', 'utan panjang', 'sawah besar', 'karang anyar', 'kartini', 'mangga dua selatan', 'mangga besar', 'pasar baru',
+    'jakarta timur', 'jaktim', 'jak tim', 'cakung', 'cakung barat', 'cakung timur', 'jatinegara', 'penggilingan', 'pulo gebang', 'pulogebang', 'rawa terate',
+    'ujung menteng', 'cipayung', 'bambu apus', 'ceger', 'cilangkap', 'lubang buaya', 'munjul', 'pondok ranggon', 'ciracas', 'cibubur', 'kelapa dua wetan', 'rambutan',
+    'susukan', 'duren sawit', 'klender', 'malaka jaya', 'malaka sari', 'pondok bambu', 'pondok kelapa', 'pondok kopi', 'bali mester', 'bidara cina', 'cipinang',
+    'cipinang besar selatan', 'cipinang besar utara', 'cipinang cempedak', 'cipinang muara', 'cipinang melayu', 'kampung melayu', 'rawa bunga', 'kramat jati',
+    'bale kambang', 'balekambang', 'batu ampar', 'cawang', 'cililitan', 'makasar', 'halim', 'halim perdana kusuma', 'kebon pala', 'pinang ranti', 'matraman',
+    'kayu manis', 'kebon manggis', 'palmeriam', 'pisangan baru', 'pisangan timur', 'utan kayu', 'utan kayu selatan', 'utan kayu utara', 'pasar rebo', 'cijantung',
+    'gedong', 'kalisari', 'pekayon', 'pulo gadung', 'pulogadung', 'jatinegara kaum', 'kayu putih', 'rawamangun')), key=len, reverse=True)
 
 
 def _words(text: str) -> list[str]:
@@ -115,6 +122,8 @@ def _keys(spellings: list[list[str]]) -> list[str]:
 def house_number(address: str | None) -> str | None:
     """One house is often advertised several times."""
     found = re.search(r'\b(?:no|nomor|nomer)\b[.\s:]*(\d+)(?:\s?([a-z])\b)?', address or '', re.I)
+    if found is None:  # "Jl. Otista Raya 82 A"
+        found = re.search(r'\braya\s+(\d+)(?!\s?-)(?:\s?([a-z])\b)?', address or '', re.I)
     if found is None:  # "Jalan Industri Raya 9-11"
         ends = re.search(r'[a-z]\s+(\d+)\s?-\s?\d+\s*$', address or '', re.I)
         return ends and ends[1]

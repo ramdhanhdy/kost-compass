@@ -38,6 +38,6 @@ sources:
       - name: transit_stops
         description: "Public transit nodes for MRT, LRT, KRL Commuter Line, and TransJakarta BRT."
       - name: osm_streets
-        description: "OpenStreetMap streets in Jakarta Selatan and Pusat, one row per street, keyed by the spelling ads are compared by."
+        description: "OpenStreetMap streets in Jakarta Selatan, Pusat and Timur, one row per street, keyed by the spelling ads are compared by."
       - name: osm_pois
         description: "OpenStreetMap / Overture daily-needs and lifestyle POIs."

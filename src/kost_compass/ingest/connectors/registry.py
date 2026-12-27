@@ -29,7 +29,7 @@ class SourceSpec:
     risk_flags: tuple[str, ...] = ()
 
 
-CITIES = ('jakarta-selatan', 'jakarta-pusat')
+CITIES = ('jakarta-selatan', 'jakarta-pusat', 'jakarta-timur')
 
 SOURCE_REGISTRY: dict[str, SourceSpec] = {
     'mamikos': SourceSpec(
@@ -51,7 +51,7 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         allowed_domains=frozenset({'rukita.co', 'www.rukita.co'}),
         start_url='https://www.rukita.co/kost/{city}',
         page_url='https://www.rukita.co/kost/{city}?page={n}',
-        cities={'jakarta-selatan': 'jakarta-selatan', 'jakarta-pusat': 'jakarta-pusat'},
+        cities={'jakarta-selatan': 'jakarta-selatan', 'jakarta-pusat': 'jakarta-pusat', 'jakarta-timur': 'jakarta-timur'},
         detail_pattern=r'^https://(?:www\.)?rukita\.co/place/[^?#]+',
         extraction_strategy='hydration_json',
         default_area='Jakarta Selatan',
@@ -79,7 +79,8 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         allowed_domains=frozenset({'pinhome.id', 'www.pinhome.id'}),
         start_url='https://www.pinhome.id/kost/{city}',
         page_url='https://www.pinhome.id/kost/{city}?page={n}',
-        cities={'jakarta-selatan': 'kota-jakarta-selatan-92', 'jakarta-pusat': 'kota-jakarta-pusat-91'},
+        cities={'jakarta-selatan': 'kota-jakarta-selatan-92', 'jakarta-pusat': 'kota-jakarta-pusat-91',
+                'jakarta-timur': 'kota-jakarta-timur-93'},
         detail_pattern=r'^https://(?:www\.)?pinhome\.id/kost/kamar/[^?#]+',
         changed_pattern=r'"href":\[0,"(/kost/kamar/[^"]+)"\],"id":(?:(?!"href":).)*?"lastModifiedAt":\[0,"(\d{4}-\d\d-\d\d)T',
         bulk_change_days=('2025-06-11',),
@@ -109,7 +110,7 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         allowed_domains=frozenset({'sewakost.com', 'www.sewakost.com'}),
         start_url='https://www.sewakost.com/kost/jakarta/{city}/',
         page_url='https://www.sewakost.com/kost/jakarta/{city}/index{n}/',
-        cities={'jakarta-selatan': 'jakarta-selatan', 'jakarta-pusat': 'jakarta-pusat'},
+        cities={'jakarta-selatan': 'jakarta-selatan', 'jakarta-pusat': 'jakarta-pusat', 'jakarta-timur': 'jakarta-timur'},
         newest_first=True,
         detail_pattern=r'^https://(?:www\.)?sewakost\.com/kost/jakarta/jakarta-[a-z]+/[a-z0-9-]+-\d+/?$',
         extraction_strategy='scoped_dom',
