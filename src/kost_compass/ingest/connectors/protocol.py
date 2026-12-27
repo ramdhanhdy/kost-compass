@@ -11,7 +11,7 @@ import re
 from typing import Any, Literal, Protocol
 
 from ...warehouse.blobs import BlobStore
-from ..connector import Bounds, FetchFailed, check_url
+from ..connector import Bounds, FetchFailed, SchemaDrift, check_url
 from .registry import get_source_spec
 
 ArtifactRole = Literal['discovery_page', 'detail_page', 'api_json']
@@ -122,12 +122,49 @@ class RegistrySourceCollector:
             seen.add(candidate)
             refs.append(DiscoveredRef(url=candidate, artifact_role='detail_page',
                                       discovery_context={'list_rank': rank}))
+        if next_cursor is None and refs and self.spec.page_url:
+            before, after = map(re.escape, self.spec.page_url.split('{n}'))
+            here = re.fullmatch(f'{before}(\\d+){after}', cursor or '')
+            next_cursor = self.spec.page_url.format(n=int(here[1]) + 1 if here else 2)
         return DiscoveryBatch(refs=tuple(refs), next_cursor=next_cursor)
 
 
 def _capture_id(source_id: str, run_id: str, seq: int, url: str, blob_sha256: str) -> str:
     salt = hashlib.sha256(f'{run_id}\0{seq}\0{url}\0{blob_sha256}'.encode('utf-8')).hexdigest()[:8]
     return f'cap-{source_id}-{seq:05d}-{salt}'
+
+
+def capture_row(payload: AcquiredPayload, blob_store: BlobStore, unpacker: SourceUnpacker, *, source_id: str,
+                run_id: str, seq: int, fetched_at: datetime, artifact_role: ArtifactRole = 'detail_page',
+                discovery_context: dict[str, Any] | None = None,
+                is_shadow_benchmark: bool = False) -> dict[str, Any]:
+    """Store the page, unpack it, and return its ``raw.<source>_captures`` row."""
+    blob = blob_store.put_bytes(payload.body)
+    unpacked = unpacker.unpack(payload.body, url=payload.url, payload_format=payload.payload_format,
+                               discovery_context=discovery_context)
+    return {
+        'capture_id': _capture_id(source_id, run_id, seq, payload.url, blob.sha256),
+        'run_id': run_id,
+        'source_url': payload.url,
+        'canonical_url': payload.url,
+        'acquisition_provider': payload.acquisition_provider,
+        'acquisition_version': payload.acquisition_version,
+        'payload_format': payload.payload_format,
+        'is_shadow_benchmark': is_shadow_benchmark,
+        'artifact_role': artifact_role,
+        'http_status': payload.status,
+        'fetched_at': fetched_at.astimezone(timezone.utc).isoformat(timespec='seconds').replace('+00:00', 'Z'),
+        'fetch_elapsed_ms': payload.elapsed_ms,
+        'acquisition_cost_usd': payload.cost_usd,
+        'blob_sha256': blob.sha256,
+        'blob_uri': blob.uri,
+        'unpacker_version': unpacked.unpacker_version,
+        'extraction_strategy': unpacked.extraction_strategy,
+        'has_structured_price_box': unpacked.has_structured_price_box,
+        'has_coordinate_tokens': unpacked.has_coordinate_tokens,
+        'extracted_json': unpacked.extracted_json,
+        'parse_warnings': list(unpacked.parse_warnings),
+    }
 
 
 def collect_and_unpack_batch(
@@ -152,7 +189,7 @@ def collect_and_unpack_batch(
     pages = 0
     fetched_requests = 0
     fetched_bytes = 0
-    seq = 0
+    seq = drift = 0
 
     while pages < bounds.max_pages:
         batch = collector.discover(at_cursor, bounds, backend)
@@ -171,44 +208,18 @@ def collect_and_unpack_batch(
                 continue
             fetched_requests += 1
             fetched_bytes += len(payload.body)
-            blob_ref = blob_store.put_bytes(payload.body)
-            unpacked = unpacker.unpack(
-                payload.body,
-                url=payload.url,
-                payload_format=payload.payload_format,
-                discovery_context=ref.discovery_context,
-            )
-            fetched_at = clock_now().astimezone(timezone.utc)
             seq += 1
-            page_meta = unpacked.extracted_json.get('page_meta')
-            canonical_url = (
-                page_meta.get('canonical_url')
-                if isinstance(page_meta, dict) and page_meta.get('canonical_url')
-                else payload.url
-            )
-            captures.append({
-                'capture_id': _capture_id(collector.source_id, run_id, seq, payload.url, blob_ref.sha256),
-                'run_id': run_id,
-                'source_url': payload.url,
-                'canonical_url': canonical_url,
-                'acquisition_provider': payload.acquisition_provider,
-                'acquisition_version': payload.acquisition_version,
-                'payload_format': payload.payload_format,
-                'is_shadow_benchmark': is_shadow_benchmark,
-                'artifact_role': ref.artifact_role,
-                'http_status': payload.status,
-                'fetched_at': fetched_at.isoformat(timespec='seconds').replace('+00:00', 'Z'),
-                'fetch_elapsed_ms': payload.elapsed_ms,
-                'acquisition_cost_usd': payload.cost_usd,
-                'blob_sha256': blob_ref.sha256,
-                'blob_uri': blob_ref.uri,
-                'unpacker_version': unpacked.unpacker_version,
-                'extraction_strategy': unpacked.extraction_strategy,
-                'has_structured_price_box': unpacked.has_structured_price_box,
-                'has_coordinate_tokens': unpacked.has_coordinate_tokens,
-                'extracted_json': unpacked.extracted_json,
-                'parse_warnings': list(unpacked.parse_warnings),
-            })
+            try:
+                captures.append(capture_row(
+                    payload, blob_store, unpacker, source_id=collector.source_id, run_id=run_id, seq=seq,
+                    fetched_at=clock_now(), artifact_role=ref.artifact_role,
+                    discovery_context=ref.discovery_context, is_shadow_benchmark=is_shadow_benchmark))
+            except SchemaDrift:  # the page is in the blob store; one odd page is not a redesign
+                drift += 1
+                if drift >= bounds.max_drift:
+                    raise
+            else:
+                drift = 0
         at_cursor = batch.next_cursor
         if at_cursor is None:
             break
@@ -227,5 +238,6 @@ __all__ = [
     'SourceCollector',
     'SourceUnpacker',
     'UnpackedCapture',
+    'capture_row',
     'collect_and_unpack_batch',
 ]

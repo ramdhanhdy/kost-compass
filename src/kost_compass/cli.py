@@ -94,9 +94,10 @@ def _pipeline(args: argparse.Namespace) -> None:
 
 def _warehouse(args: argparse.Namespace) -> None:
     from .warehouse import (
-        backfill_legacy_listings,
+        LocalBlobStore,
         bootstrap_warehouse,
         connect_warehouse,
+        load_captures,
         render_warehouse_ddl,
     )
 
@@ -115,9 +116,20 @@ def _warehouse(args: argparse.Namespace) -> None:
             bootstrap_warehouse(conn)
             print('PostGIS warehouse schemas and tables initialized.')
             return
-        if command == 'backfill-listings':
-            counts = backfill_legacy_listings(conn, args.file)
-            print(json.dumps(counts, ensure_ascii=False, indent=2))
+        if command == 'load-saved':
+            from .ingest.saved_pages import saved_captures
+            from .warehouse import CAPTURE_SOURCES
+
+            blobs = LocalBlobStore(args.lake)
+            for source_id in CAPTURE_SOURCES:
+                found = list(saved_captures(args.folder / source_id, source_id, blobs, run_id=args.run_id))
+                rows = [row for _, row in found if isinstance(row, dict)]
+                loaded = load_captures(conn, source_id, rows)
+                rooms = sum(len(row['extracted_json']['rooms']) for row in rows)
+                print(f'{source_id}: {len(rows)} pages, {rooms} rooms, {loaded} new')
+                for page, reason in found:
+                    if isinstance(reason, str):
+                        print(f'  skipped {page.name}: {reason}')
             return
 
 
@@ -198,8 +210,10 @@ def main(argv: list[str] | None = None) -> int:
 
     wh_commands.add_parser('bootstrap', help='Create PostGIS extension, schemas, and raw/cache tables')
 
-    backfill = wh_commands.add_parser('backfill-listings', help='Backfill a listings.jsonl file into raw.<source>_captures')
-    backfill.add_argument('--file', type=Path, required=True, help='Path to listings.jsonl')
+    saved = wh_commands.add_parser('load-saved', help='Load saved listing pages into raw.<source>_captures')
+    saved.add_argument('folder', type=Path, help='Folder with one subfolder of pages per source')
+    saved.add_argument('--run-id', default='saved-pages')
+    saved.add_argument('--lake', type=Path, default=Path('var/lake/raw/blobs'))
 
     args = parser.parse_args(argv)
     try:

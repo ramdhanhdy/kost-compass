@@ -16,6 +16,7 @@ class SourceSpec:
     start_url: str
     detail_pattern: str
     extraction_strategy: ExtractionStrategy
+    page_url: str | None = None  # results page n; None: a single page
     default_area: str | None = None
     min_delay_seconds: float = 2.0
     multi_room_per_url: bool = False
@@ -42,6 +43,7 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         display_name='Rukita',
         allowed_domains=frozenset({'rukita.co', 'www.rukita.co'}),
         start_url='https://www.rukita.co/kost/jakarta-selatan',
+        page_url='https://www.rukita.co/kost/jakarta-selatan?page={n}',
         detail_pattern=r'^https://(?:www\.)?rukita\.co/place/[^?#]+',
         extraction_strategy='hydration_json',
         default_area='Jakarta Selatan',
@@ -67,7 +69,8 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         source_id='pinhome',
         display_name='Pinhome',
         allowed_domains=frozenset({'pinhome.id', 'www.pinhome.id'}),
-        start_url='https://www.pinhome.id/kost/kec-kebayoran-baru-1274',
+        start_url='https://www.pinhome.id/kost/kota-jakarta-selatan-92',
+        page_url='https://www.pinhome.id/kost/kota-jakarta-selatan-92?page={n}',
         detail_pattern=r'^https://(?:www\.)?pinhome\.id/kost/kamar/[^?#]+',
         extraction_strategy='json_ld_dom',
         default_area='Kebayoran Baru',
@@ -82,7 +85,7 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         allowed_domains=frozenset({'infokost.id', 'www.infokost.id'}),
         start_url='https://infokost.id/kost/jakarta-selatan',
         detail_pattern=r'^https://(?:www\.)?infokost\.id/listings/[^?#]+',
-        extraction_strategy='json_ld_dom',
+        extraction_strategy='hydration_json',
         default_area='Jakarta Selatan',
         min_delay_seconds=3.0,
         multi_room_per_url=False,
@@ -94,6 +97,7 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         display_name='SewaKost',
         allowed_domains=frozenset({'sewakost.com', 'www.sewakost.com'}),
         start_url='https://www.sewakost.com/kost/jakarta/jakarta-selatan/',
+        page_url='https://www.sewakost.com/kost/jakarta/jakarta-selatan/index{n}/',
         detail_pattern=r'^https://(?:www\.)?sewakost\.com/kost/jakarta/jakarta-selatan/[a-z0-9-]+-\d+/?$',
         extraction_strategy='scoped_dom',
         default_area='Jakarta Selatan',

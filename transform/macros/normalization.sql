@@ -62,7 +62,7 @@ END
 CASE
     WHEN LOWER(COALESCE(({{ raw_expr }})::text, '')) ~ '(putri|wanita|perempuan|female|cewek)' THEN 'putri'::text
     WHEN LOWER(COALESCE(({{ raw_expr }})::text, '')) ~ '(putra|pria|laki|male|cowok)' THEN 'putra'::text
-    WHEN LOWER(COALESCE(({{ raw_expr }})::text, '')) ~ '(campur|mixed|bebas|all)' THEN 'campur'::text
+    WHEN LOWER(COALESCE(({{ raw_expr }})::text, '')) ~ '(campur|mixed|both)' THEN 'campur'::text
     ELSE NULL::text
 END
 {%- endmacro %}
@@ -75,7 +75,7 @@ END
 CASE
     WHEN ({{ available_count_expr }}) IS NOT NULL AND ({{ available_count_expr }})::text ~ '^[0-9]+$' THEN
         CASE WHEN ({{ available_count_expr }})::integer > 0 THEN 'available'::text ELSE 'full'::text END
-    WHEN LOWER(COALESCE(({{ raw_expr }})::text, '')) ~ '(penuh|full|habis|sold|unavailable)' THEN 'full'::text
+    WHEN LOWER(COALESCE(({{ raw_expr }})::text, '')) ~ '(penuh|full|habis|sold|unavailable|not_available)' THEN 'full'::text
     WHEN LOWER(COALESCE(({{ raw_expr }})::text, '')) ~ '(tersedia|available|kosong|sisa)' THEN 'available'::text
     ELSE 'unknown'::text
 END

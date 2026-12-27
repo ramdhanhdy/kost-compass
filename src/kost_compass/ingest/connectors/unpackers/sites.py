@@ -1,0 +1,275 @@
+"""Read each listing site's own embedded data into one shape for the warehouse.
+
+``extracted_json`` is ``{"building": {...}, "rooms": [{...}], "discovery_context": ...}``.
+Every value is the site's token as text or null; dbt staging parses amounts and coordinates.
+Only the listing the page is about is read: these pages also embed prices and pins of
+neighbouring listings, so nothing here searches the page for "a price" or "a latitude".
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+from collections.abc import Callable, Iterable
+from typing import Any
+from urllib.parse import urlsplit
+
+from ...connector import SchemaDrift
+from ...redact import redact
+
+BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token')
+ROOM_KEYS = ('key', 'label', 'url', 'price_raw', 'promo_raw', 'period_raw', 'min_months_raw',
+             'availability_raw', 'gender_raw', 'text')
+
+_FLIGHT = re.compile(r'self\.__next_f\.push\(\[(1,".*?")\]\)</script>', re.S)
+_HIDDEN = re.compile(r'<(script|style|svg|noscript|template)\b.*?</\1>|<!--.*?-->', re.S | re.I)
+_BREAK = re.compile(r'<(?:br|/p|/div|/li|/h\d|/tr|/dd|/dt)\b[^>]*>', re.I)
+_TAG = re.compile(r'<[^>]+>')
+
+
+def clean_text(value: Any) -> str | None:
+    """Visible text of an HTML fragment or string, one block per line."""
+    if value is None:
+        return None
+    text = _TAG.sub(' ', _BREAK.sub('\n', _HIDDEN.sub(' ', str(value))))
+    lines = (re.sub(r'[^\S\n]+', ' ', line).strip() for line in html.unescape(text).splitlines())
+    return '\n'.join(line for line in lines if line) or None
+
+
+def _token(value: Any) -> str | None:
+    return None if value is None or isinstance(value, bool) else str(value).strip() or None
+
+
+def _text(parts: Iterable[Any]) -> str:
+    lines = [text for part in parts if (text := clean_text(part))]
+    return redact('\n'.join(dict.fromkeys(lines))).text
+
+
+def _building(**values: Any) -> dict[str, str | None]:
+    result = {name: _token(values.get(name)) for name in BUILDING_KEYS}
+    if result['title']:  # "Kos Bu Contoh" is the business name
+        result['title'] = redact(html.unescape(result['title']), keep_names=True).text
+    return result
+
+
+def _room(**values: Any) -> dict[str, str | None]:
+    return {name: _token(values.get(name)) for name in ROOM_KEYS}
+
+
+def _slug(url: str) -> str:
+    return urlsplit(url).path.rstrip('/').rsplit('/', 1)[-1]
+
+
+def _script(page: str, script_id: str) -> Any:
+    match = re.search(rf'<script[^>]*\bid="{script_id}"[^>]*>(.*?)</script>', page, re.S)
+    if match is None:
+        raise SchemaDrift(f'missing {script_id}')
+    return json.loads(match[1])
+
+
+def _flight_object(page: str, start: str) -> dict[str, Any]:
+    """One object out of the Next.js App Router stream, with its long texts put back in place."""
+    stream = ''.join(json.loads(f'[{m[1]}]')[1] for m in _FLIGHT.finditer(page))
+    at = stream.find(start)
+    if at < 0:
+        raise SchemaDrift(f'missing {start}')
+    data = json.JSONDecoder().raw_decode(stream, at)[0]
+    raw = stream.encode('utf-8')
+
+    def resolve(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {key: resolve(value) for key, value in node.items()}
+        if isinstance(node, list):
+            return [resolve(value) for value in node]
+        if isinstance(node, str) and re.fullmatch(r'\$[0-9a-f]+', node):  # "$50" points at "50:T<bytes>,"
+            chunk = re.search(rf'(?<![0-9a-f]){node[1:]}:T([0-9a-f]+),'.encode(), raw)
+            return raw[chunk.end():chunk.end() + int(chunk[1], 16)].decode('utf-8', 'replace') if chunk else None
+        return node
+
+    return resolve(data)
+
+
+def _attributes(items: Iterable[dict[str, Any]]) -> list[str]:
+    """What the site ticks as present. An unticked box is not a statement, except billing."""
+    lines = []
+    for item in items:
+        name, note = item.get('name') or item.get('attrName'), clean_text(item.get('displayString'))
+        if item.get('attrId') in ('ELECTRICITY_INCLUDED', 'WATER_INCLUDED'):
+            what = 'listrik' if item['attrId'].startswith('ELEC') else 'air'
+            if item.get('valueBool'):
+                lines.append(f'Termasuk {what}')
+            elif note:
+                lines.append(f'{what.capitalize()} {note.lower()}, tidak termasuk {what}')
+        elif item.get('valueBool') and name:
+            lines.append(f'{name}: {note}' if note else name)
+    return lines
+
+
+def rukita(page: str, url: str) -> dict[str, Any]:
+    data = _flight_object(page, '{"assetDetail"')
+    asset = data['assetDetail']
+    where, pin = asset.get('location') or {}, asset.get('coordinate') or {}
+    shared = [*_attributes(asset.get('assetAttributes') or ()), asset.get('depositInfoText'),
+              asset.get('aboutHtml'), asset.get('rulesHtml')]
+    rooms = []
+    for item in data['assetVariantAvailability']['list']:
+        price, sale = item.get('normalPrice') or None, item.get('salePrice') or None
+        start = item.get('availableFromDate')
+        rooms.append(_room(
+            key=item['id'], label=item['name'], url=url, price_raw=price, period_raw='month',
+            promo_raw=sale if price and sale and sale < price else None,
+            availability_raw='available' if item.get('isAvailable') or start else 'full',
+            gender_raw=item.get('gender'),
+            text=_text([asset['name'], item['name'], f'Tersedia mulai {start}' if start else None,
+                        *_attributes(item.get('attributes') or ()), *shared])))
+    return {'building': _building(
+        key=asset['slug'], title=asset['name'], gender_raw=asset.get('gender'),
+        area_raw=where.get('districtName'), lat_token=pin.get('latitude'),
+        lon_token=pin.get('longitude')), 'rooms': rooms}
+
+
+def infokost(page: str, url: str) -> dict[str, Any]:
+    data = _flight_object(page, '{"asset":{"id"')
+    asset, room = data['asset'], data['variant']
+    pin = asset.get('coordinate') or {}
+    return {'building': _building(
+        key=asset['id'], title=asset['name'], area_raw=(data.get('locDisplay') or {}).get('districtName'),
+        lat_token=pin.get('latitude'), lon_token=pin.get('longitude')), 'rooms': [_room(
+            key=room['id'], label=room['name'], url=url, price_raw=room.get('price') or None,
+            period_raw='month', availability_raw=data.get('availability'), gender_raw=room.get('gender'),
+            text=_text([asset['name'], room['name'], *_attributes(data.get('variantAttributes') or ()),
+                        *_attributes(data.get('assetAttributes') or ()), asset.get('description'),
+                        room.get('description')]))]}
+
+
+_COVE_FACTS = (('ac', 'AC'), ('water_heater', 'Pemanas air'), ('wardrobe', 'Lemari'), ('desk', 'Meja'),
+               ('mini_fridge', 'Kulkas kecil'), ('wifi', 'Wifi'), ('kitchen', 'Dapur'),
+               ('laundry', 'Laundry'), ('coin_laundry', 'Laundry koin'), ('moto_parking', 'Parkir motor'),
+               ('car_parking', 'Parkir mobil'))
+
+
+def cove(page: str, url: str) -> dict[str, Any]:
+    listing = _script(page, '__NEXT_DATA__')['props']['pageProps']['listing']
+    owner = listing['property']
+    building, meta = owner['building'], listing.get('homes_meta') or {}
+
+    def named(value: Any) -> Any:
+        return (value.get('id') or value.get('en')) if isinstance(value, dict) else value
+
+    terms = sorted((listing.get('prices') or {}).get('monthly') or (), key=lambda t: t['length_of_stay'])
+    shortest = terms[0] if terms else {}
+    price, promo = shortest.get('base_price'), shortest.get('price')
+    baths = meta.get('bathroom') or []
+    bath = {'private': 'Kamar mandi dalam', 'shared': 'Kamar mandi luar'}.get(baths[0]) if len(baths) == 1 else None
+    tags = [tag['slug'] for tag in owner.get('tags') or ()]
+    free = listing.get('available_now_monthly')
+    facts = [label for key, label in _COVE_FACTS if True in (meta.get(key), owner.get(key), building.get(key))]
+    return {'building': _building(
+        key=building['id'], title=named(building['name']), area_raw=named(building['area']['name']),
+        lat_token=building.get('lat'), lon_token=building.get('lng')), 'rooms': [_room(
+            key=listing['id'], label=named(listing['name']), url=url, price_raw=price, period_raw='month',
+            promo_raw=promo if price and promo and promo < price else None,
+            min_months_raw=owner.get('min_monthly_stay'),
+            availability_raw=None if free is None else 'available' if free > 0 else 'full',
+            gender_raw=next((t for t in tags if t in ('female-exclusive', 'male-exclusive')), None),
+            text=_text([named(building['name']), named(listing['name']), bath, *facts,
+                        named(listing.get('description')), named(building.get('description'))]))]}
+
+
+_PIN = re.compile(r'"latitude":"([^"]*)","longitude":"([^"]*)"')
+_PIN_GENDER = re.compile(r'\b(?:khusus|kost?|kos)\s+(pria|putra|laki|wanita|putri|perempuan|campur)', re.I)
+
+
+def pinhome(page: str, url: str) -> dict[str, Any]:
+    unit = _script(page, '__UNIT_DETAIL__')
+    district = (unit.get('location') or {}).get('district') or {}
+    pin = _PIN.search(page)
+    lat, lon = (part.strip('() ') for part in pin.groups()) if pin else (None, None)  # "(-6.26", "106.79)"
+    warnings = []
+    # An ad without its own pin gets the centre of its district.
+    if pin and district.get('coordinate', '').strip('()').split(',') == [lat, lon]:
+        lat = lon = None
+        warnings.append('pin_is_district_centre')
+    body = _HIDDEN.sub('', page)
+    price = re.search(r'data-testid="price-range"[^>]*>(.*?)</h2>(.*?)<h1', body, re.S)
+    minimum = re.search(r'Minimum sewa\s+(\d+)\s+bulan', price[2]) if price else None
+    summary = re.search(r'data-testid="price-range".*?</h1>.*?(<ul.*?</ul>)', body, re.S)
+    specs = re.search(r'Spesifikasi (?:&amp;|&) Fasilitas</h2>(.*?)</section>', body, re.S)
+    about = re.search(r'>\s*Deskripsi [^<]*</h2>(.*?)</section>', body, re.S)
+    text = _text([unit['name'], minimum and minimum[0], summary and summary[1],
+                  specs and specs[1], about and about[1]])
+    gender = _PIN_GENDER.search(text)
+    title = re.sub(r'\s+di\s+(?:Jl|Jln|Jalan|Gg|Gang)\b.*$', '', unit['name'], flags=re.I)
+    return {'building': _building(
+        key=unit['slug'], title=title, area_raw=district.get('title'), lat_token=lat, lon_token=lon),
+        'rooms': [_room(
+            key=unit['id'], url=url, price_raw=unit.get('price') or None,
+            period_raw=(unit.get('rentPeriod') or '').rpartition('.')[2] or None,
+            min_months_raw=minimum and minimum[1], gender_raw=gender and gender[1], text=text)],
+        'warnings': warnings}
+
+
+_SEWA_FIELD = re.compile(r'id="df_field_(\w+)"(.*?)<!-- field output tpl end -->', re.S)
+_SEWA_SKIP = frozenset({'telepon', 'nomorhp', 'whatsapp', 'address', 'price', 'aircon', 'free_wifi',
+                        'kamar_mandi_dalam', 'nama_kost'})
+
+
+def sewakost(page: str, url: str) -> dict[str, Any]:
+    price = re.search(r'id="df_field_price">(.*?)</div>', page, re.S)
+    title = re.search(r'<h1[^>]*>(.*?)</h1>', page, re.S)
+    if price is None or title is None:
+        raise SchemaDrift('missing price box or title')
+    fields = {}
+    for name, block in _SEWA_FIELD.findall(page):
+        value = re.search(r'class="value">(.*)</div>', block, re.S)
+        if name != 'price' and value and (text := clean_text(value[1])):
+            fields[name] = text
+    about = re.search(r'id="df_field_additional_information".*?class="value">(.*?)</div>', page, re.S)
+    if about:
+        fields['additional_information'] = clean_text(about[1]) or ''
+    pin = re.search(r"latLng: '([^',]+),([^']+)'", page)
+    amount = clean_text(price[1])
+    bath = {'Ya': 'Kamar mandi dalam', 'Tidak': 'Kamar mandi dalam: tidak'}.get(fields.get('kamar_mandi_dalam', ''))
+    listing_id = re.search(r'-(\d+)$', _slug(url))
+    key = listing_id[1] if listing_id else _slug(url)
+    name = clean_text(title[1])
+    return {'building': _building(
+        key=key, title=name, area_raw=fields.get('lokasi_level2') or fields.get('lokasi_level1'),
+        lat_token=pin and pin[1], lon_token=pin and pin[2]), 'rooms': [_room(
+            key=key, url=url, price_raw=amount if amount and re.search(r'\d', amount) else None,
+            gender_raw=fields.get('jenis'),
+            text=_text([name, bath, *(v for k, v in fields.items() if k not in _SEWA_SKIP)]))]}
+
+
+def mamikos(page: str, url: str) -> dict[str, Any]:
+    """Visible text of the rendered page: the site serves plain requests a browser check."""
+    text = clean_text(page) or ''
+    head = re.search(r'^(?P<title>.+)\nKos (?P<gender>Campur|Putra|Putri)\n(?:\u00b7\n)?(?P<area>[^\n]+)', text, re.M)
+    box = re.search(r'\nLaporkan\n(.*?)\nEstimasi pembayaran(.*?)(?:\nHome|\Z)', text, re.S)
+    if head is None or box is None:
+        raise SchemaDrift('missing title or price box')
+    amounts = re.findall(r'Rp[\d.]+', box[1])
+    first_month = '(Bulan pertama)' in box[1] and len(amounts) > 1
+    left = re.search(r'^Tersisa \d+ kamar', text, re.M)
+    state = ('full' if 'Daftar Tunggu' in box[2] else
+             'available' if left or 'Ajukan Sewa' in box[2] else None)
+    title = head['title']
+    building = re.split(r'\s+Tipe\s+', title)[0]
+    label = title[len(building):].strip() or None
+    about = re.search(r'\nCerita pemilik tentang kos ini\n(.*?)\n(?:Selengkapnya|Ketentuan pengajuan sewa)', text, re.S)
+    return {'building': _building(
+        key=f"{building}, {head['area']}".lower(), title=building, area_raw=head['area'].removeprefix('Kecamatan ')),
+        'rooms': [_room(
+            key=_slug(url), label=label, url=url, price_raw=amounts[0] if amounts else None,
+            promo_raw=amounts[1] if first_month else None,
+            period_raw='month' if first_month or '/bulan' in box[1] else None,
+            availability_raw=state, gender_raw=head['gender'],
+            text=_text([title, left and left[0], 'Promo bulan pertama' if first_month else None,
+                        about and about[1]]))]}
+
+
+READERS: dict[str, Callable[[str, str], dict[str, Any]]] = {
+    'mamikos': mamikos, 'rukita': rukita, 'cove': cove,
+    'pinhome': pinhome, 'infokost': infokost, 'sewakost': sewakost,
+}

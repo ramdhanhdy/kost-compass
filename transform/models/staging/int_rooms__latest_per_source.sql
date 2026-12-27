@@ -1,51 +1,14 @@
 {{ config(materialized='table') }}
 
 WITH active_staged_rooms AS (
+    {%- for source_id in ['mamikos', 'rukita', 'cove', 'pinhome', 'infokost', 'sewakost'] %}
+    {% if not loop.first %}UNION ALL{% endif %}
     SELECT r.*
-    FROM {{ ref('stg_mamikos__rooms') }} AS r
-    INNER JOIN {{ source('raw', 'mamikos_captures') }} AS c
+    FROM {{ ref('stg_' ~ source_id ~ '__rooms') }} AS r
+    INNER JOIN {{ source('raw', source_id ~ '_captures') }} AS c
         ON c.capture_id = r.capture_id
     WHERE c.is_shadow_benchmark = FALSE
-
-    UNION ALL
-
-    SELECT r.*
-    FROM {{ ref('stg_rukita__rooms') }} AS r
-    INNER JOIN {{ source('raw', 'rukita_captures') }} AS c
-        ON c.capture_id = r.capture_id
-    WHERE c.is_shadow_benchmark = FALSE
-
-    UNION ALL
-
-    SELECT r.*
-    FROM {{ ref('stg_cove__rooms') }} AS r
-    INNER JOIN {{ source('raw', 'cove_captures') }} AS c
-        ON c.capture_id = r.capture_id
-    WHERE c.is_shadow_benchmark = FALSE
-
-    UNION ALL
-
-    SELECT r.*
-    FROM {{ ref('stg_pinhome__rooms') }} AS r
-    INNER JOIN {{ source('raw', 'pinhome_captures') }} AS c
-        ON c.capture_id = r.capture_id
-    WHERE c.is_shadow_benchmark = FALSE
-
-    UNION ALL
-
-    SELECT r.*
-    FROM {{ ref('stg_infokost__rooms') }} AS r
-    INNER JOIN {{ source('raw', 'infokost_captures') }} AS c
-        ON c.capture_id = r.capture_id
-    WHERE c.is_shadow_benchmark = FALSE
-
-    UNION ALL
-
-    SELECT r.*
-    FROM {{ ref('stg_sewakost__rooms') }} AS r
-    INNER JOIN {{ source('raw', 'sewakost_captures') }} AS c
-        ON c.capture_id = r.capture_id
-    WHERE c.is_shadow_benchmark = FALSE
+    {%- endfor %}
 ),
 
 fresh_rooms AS (

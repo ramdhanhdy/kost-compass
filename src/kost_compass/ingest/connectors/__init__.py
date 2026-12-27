@@ -33,14 +33,7 @@ from .protocol import (
     collect_and_unpack_batch,
 )
 from .registry import SOURCE_REGISTRY, SourceSpec, get_source_spec
-from .unpackers import (
-    HydrationJsonUnpacker,
-    InfokostCollector,
-    JsonLdDomUnpacker,
-    PinhomeCollector,
-    ScopedDomUnpacker,
-    unpacker_for,
-)
+from .unpackers import SiteUnpacker, unpacker_for
 
 __all__ = [
     'ADAPTER_VERSION',
@@ -55,19 +48,15 @@ __all__ = [
     'ExaAcquisitionBackend',
     'GenericHtmlConnector',
     'HtmlDocument',
-    'HydrationJsonUnpacker',
-    'InfokostCollector',
-    'JsonLdDomUnpacker',
     'ParallelAcquisitionBackend',
     'PayloadFormat',
-    'PinhomeCollector',
     'REQUIRED_KEYS',
     'RegistrySourceCollector',
     'RequestsTransport',
     'SOURCE_CONFIGS',
     'SOURCE_REGISTRY',
     'ScaleDownAcquisitionBackend',
-    'ScopedDomUnpacker',
+    'SiteUnpacker',
     'SourceCollector',
     'SourceConfig',
     'SourceSpec',

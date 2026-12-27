@@ -9,7 +9,6 @@ from .blobs import (
     bytes_digest,
 )
 from .loaders import (
-    backfill_legacy_listings,
     load_admin_polygons,
     load_captures,
     load_evidence_runs,
@@ -39,7 +38,6 @@ __all__ = [
     'LocalBlobStore',
     'S3CompatibleBlobStore',
     'SCHEMAS',
-    'backfill_legacy_listings',
     'bootstrap_warehouse',
     'bytes_digest',
     'capture_table_ddl',
