@@ -92,6 +92,8 @@ models:
           - not_null
           - accepted_values:
               values: ['available', 'full', 'unknown']
+      - name: ticked_private_bathroom
+        data_type: boolean
       - name: redacted_text
         data_type: text
         tests:

@@ -11,7 +11,8 @@ WITH rooms AS (
         billing_period,
         price_period_stated,
         structured_min_months,
-        structured_availability
+        structured_availability,
+        ticked_private_bathroom
     FROM {{ ref('int_rooms__latest_per_source') }}
 ),
 
@@ -192,8 +193,9 @@ SELECT
 
     -- Facilities
     CASE
-        WHEN p.private_bathroom_status = 'conflicting' THEN NULL::boolean
-        ELSE p.text_private_bathroom
+        -- The text often also mentions a guest toilet. What the site ticks for the room itself settles it.
+        WHEN p.private_bathroom_status = 'conflicting' THEN r.ticked_private_bathroom
+        ELSE COALESCE(p.text_private_bathroom, r.ticked_private_bathroom)
     END AS has_private_bathroom,
 
     -- Availability (structured badge or verified text room-vacancy claim)

@@ -54,6 +54,7 @@ SELECT
     CASE WHEN (b ->> 'changed_on')::date < fetched_at::date - {{ var('vacancy_trust_days', 90) }}
          THEN REPLACE({{ normalize_availability("room ->> 'availability_raw'") }}, 'available', 'unknown')
          ELSE {{ normalize_availability("room ->> 'availability_raw'") }} END AS structured_availability,
+    (room ->> 'bath_raw' = 'yes')::boolean AS ticked_private_bathroom,
     COALESCE(room ->> 'text', '')::text AS redacted_text,
     {{ compute_text_sha256("room ->> 'text'") }} AS text_sha256,
     (b -> 'details')::jsonb AS building_details,

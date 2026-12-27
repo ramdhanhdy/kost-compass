@@ -50,6 +50,7 @@ SELECT
     is_from_price,
     structured_min_months,
     structured_availability,
+    ticked_private_bathroom,
     redacted_text,
     text_sha256,
     building_details,

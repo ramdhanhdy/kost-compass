@@ -283,6 +283,7 @@ def pinhome(page: str, url: str) -> dict[str, Any]:
         key=unit['id'], label=label, url=url, price_raw=unit.get('price') or None, availability_raw=left[-1] if left else None,
         period_raw=(unit.get('rentPeriod') or '').rpartition('.')[2] or None,
         min_months_raw=minimum and minimum[1], gender_raw=policy, text=text)
+    room['bath_raw'] = 'yes' if re.search(r'>\s*Kamar Mandi Dalam\s*<', summary[1] if summary else '') else None
     _add_details(building, room, _PINHOME_PHOTO.findall(page))  # this size is used for the ad itself, not for its neighbours
     return {'building': building, 'rooms': [room], 'warnings': warnings}
 
@@ -336,6 +337,7 @@ def sewakost(page: str, url: str) -> dict[str, Any]:
         period_raw=_short_stay(amount or '', fields.get('additional_information', '')),
         gender_raw=fields.get('jenis'),
         text=_text([name, bath, *(v for k, v in fields.items() if k not in _SEWA_SKIP)]))
+    room['bath_raw'] = 'yes' if fields.get('kamar_mandi_dalam') == 'Ya' else None
     photos = _SEWA_PHOTO.findall(page)
     folder = photos[0].rpartition('/')[0] + '/' if photos else ''  # every ad keeps its photos in its own folder
     _add_details(building, room, [link for link in photos if link.startswith(folder)])
@@ -365,6 +367,7 @@ def mamikos(page: str, url: str) -> dict[str, Any]:
         period_raw='month' if first_month or '/bulan' in box[1] else None,
         availability_raw=state, gender_raw=head['gender'],
         text=_text([title, left and left[0], 'Promo bulan pertama' if first_month else None, about and about[1]]))
+    room['bath_raw'] = None
     _add_details(home, room, [])
     return {'building': home, 'rooms': [room]}
 

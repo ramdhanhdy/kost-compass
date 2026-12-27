@@ -18,7 +18,7 @@ _NUMBER = re.compile(r'-?\d+(?:\.\d+)?')
 @dataclass(frozen=True, slots=True)
 class SiteUnpacker:
     source_id: str
-    unpacker_version: str = 'sites-12'
+    unpacker_version: str = 'sites-13'
 
     def unpack(self, payload: bytes, *, url: str, payload_format: PayloadFormat = 'raw_html',
                discovery_context: dict[str, Any] | None = None) -> UnpackedCapture:
@@ -27,6 +27,8 @@ class SiteUnpacker:
         structured = payload_format in ('raw_html', 'rendered_dom')
         data = READERS[self.source_id](page, url) if structured else _text_only(page, url)
         building, rooms = data['building'], data['rooms']
+        for room in rooms:  # sites that tick facilities per room; the others say it in their own field
+            room.setdefault('bath_raw', 'yes' if 'bath' in (room.get('details') or {}).get('has', {}) else None)
         building['photo_url'] = shared_photo(page) if structured else None
         days = [day for day in (building['changed_on'], (discovery_context or {}).get('changed_on')) if day]
         building['changed_on'] = max(days, default=None)

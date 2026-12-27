@@ -68,7 +68,7 @@ class WarehouseTests(unittest.TestCase):
             ('404', pages.sewakost('Rp 1.400.000', '-6.3182,106.7930', 'Jl. Panjang No. 8').replace('Kos Bu Contoh', 'Kos Empat')),
             ('305', pages.sewakost('Rp 7.000.000', '-6.3001,106.8003').replace('Kos Bu Contoh', 'Kos nol lebih')))]
         for number, page in ((32, {'address': 'Jalan Mawar 2 no.3', 'price': 2_000_000, 'state': 'Sisa 1 Kamar', 'posted': '2026-01-01'}),
-                             (33, {'posted': '2023-01-01'}), (34, {'state': 'Kamar Penuh', 'posted': '2026-01-01', 'price': 1_600_000})):
+                             (33, {'posted': '2023-01-01'}), (34, {'state': 'Kamar Penuh', 'posted': '2026-01-01', 'price': 1_600_000, 'more': 'Toilet tamu: kamar mandi luar'})):
             captures.append(('pinhome', f'{pages.URLS["pinhome"]}-{number}',
                              pages.pinhome('(-6.3001', '106.7911)', key=number, name=f'Kost Nomor {number}', kind='Kost Putri', about='', **page)))
         captures.append(('infokost', 'https://infokost.id/listings/king-a-72', pages.infokost(72, 9, 'Cilandak House')))
@@ -135,6 +135,9 @@ class WarehouseTests(unittest.TestCase):
         found = dict(self.rows("SELECT source_id || ':' || source_room_key, canonical_property_id FROM intermediate.int_properties__resolved"))
         self.assertEqual(found['pinhome:32'], found['sewakost:401'])  # Mawar II No. 3
         self.assertNotEqual(found['pinhome:32'], found['sewakost:402'])  # Mawar II No. 9
+
+    def test_a_guest_toilet_does_not_hide_the_private_bathroom(self):
+        self.assertEqual(self.rows("SELECT has_private_bathroom FROM marts.fct_active_offers WHERE offer_id = 'pinhome:34'"), [(True,)])
 
     def test_an_old_ad_is_not_believed_about_free_rooms(self):
         found = dict(self.rows('SELECT source_room_key, structured_availability FROM staging.int_rooms__latest_per_source'))
