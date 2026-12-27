@@ -6,18 +6,21 @@ Run with: dagster dev -m orchestration.definitions
 import dagster as dg
 
 from kost_compass.places import find_places, read_reviews
-from kost_compass.refresh import FETCHED_SOURCES, MARTS, PLACES, STAGING, collect, dbt, enrich
+from kost_compass.refresh import FETCHED_SOURCES, MARTS, PLACES, STAGING, cities_of, collect, dbt, enrich
 from kost_compass.warehouse import connect_warehouse
 
 
 def _source_asset(source_id: str) -> dg.AssetsDefinition:
     @dg.asset(name=f'raw_{source_id}_captures', group_name='ingestion', pool=source_id)
-    def captures(context: dg.AssetExecutionContext) -> dict:
+    def captures(context: dg.AssetExecutionContext) -> list[dict]:
+        results = []
         with connect_warehouse(None) as conn:
-            result = collect(conn, source_id, max_pages=3, max_listings=60)
-        if 'stopped' in result:  # one refusing site must not hold back the others
-            context.log.warning('%s stopped: %s', source_id, result['stopped'])
-        return result
+            for city in cities_of(source_id):
+                results.append(collect(conn, source_id, city=city, max_pages=3, max_listings=60))
+                if 'stopped' in results[-1]:  # one refusing site must not hold back the others
+                    context.log.warning('%s stopped: %s', source_id, results[-1]['stopped'])
+                    break
+        return results
 
     return captures
 

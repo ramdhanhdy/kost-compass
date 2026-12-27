@@ -18,7 +18,7 @@ _NUMBER = re.compile(r'-?\d+(?:\.\d+)?')
 @dataclass(frozen=True, slots=True)
 class SiteUnpacker:
     source_id: str
-    unpacker_version: str = 'sites-13'
+    unpacker_version: str = 'sites-16'
 
     def unpack(self, payload: bytes, *, url: str, payload_format: PayloadFormat = 'raw_html',
                discovery_context: dict[str, Any] | None = None) -> UnpackedCapture:

@@ -97,7 +97,7 @@ export function suggest(data: Listings, typed: string): { title: string; items: 
   return [
     { title: 'Tujuan', items: data.places.filter((p) => hit(p.name)).slice(0, 6).map((p) => goal(p)) },
     { title: 'Stasiun', items: q ? data.stations.filter((s) => hit(s.name)).slice(0, 5).map((s) => goal(s, s.kind.toUpperCase())) : [] },
-    { title: 'Area', items: data.areas.filter((a) => hit(a.name) || (q !== '' && hit(a.city))).slice(0, 5)
+    { title: 'Area', items: data.areas.filter((a) => hit(a.name) || (q !== '' && hit(a.city))).slice(0, q ? 10 : 5)
       .map((a) => ({ name: a.name, lat: a.lat, lon: a.lon, kind: 'area' as const, note: a.city })) },
   ].filter((group) => group.items.length)
 }

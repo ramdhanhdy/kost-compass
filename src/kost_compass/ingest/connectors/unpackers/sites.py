@@ -151,7 +151,7 @@ def rukita(page: str, url: str) -> dict[str, Any]:
                             'size': room_size('', item.get('sizeMeter'))}})
     facts, rules = ticked(asset.get('assetAttributes'), shared=True)
     return {'building': _building(
-        key=asset['slug'], title=asset['name'], gender_raw=asset.get('gender'),
+        key=asset['slug'], title=re.sub(r'\s*\(available\b[^)]*\)', '', asset['name'], flags=re.I), gender_raw=asset.get('gender'),
         area_raw=where.get('districtName'), lat_token=pin.get('latitude'), lon_token=pin.get('longitude')) | {
             'details': {'shared': facts, 'rules': rules, 'photos': pictures(asset.get('medias'))}}, 'rooms': rooms}
 
@@ -224,8 +224,13 @@ _PIN_GENDER = re.compile(r'\b(?:khusus|kost?|kos)\s+(pria|putra|laki|wanita|putr
 _SALES_TALK = re.compile(
     r'(?<=\s)(?:kost?|kosan|kontrakan|petakan|kamar|tipe|type|(?:non\s+)?ac|full|lokasi|letak|strategis|dekat|khusus|only|disewa(?:kan)?|terima|menyewakan|'
     r'murah|murmer|lengkap|rapi|nyaman|aman|bersih|bebas|siap|standar[dt]?|singg?[el]{2}|single|deluxe|reguler|medium|studio|exclusive|eks?k?lusif|exlusive|daerah|area|unit|satu|luas|'
-    r'fasilitas|harga|bisa|pet|di|dengan|tersedia|promo|lantai|campur|putr[ai]|karyawan|pria|wanita|include|free|jakarta|jaksel|brand|bulanan|ukuran|'
+    r'fasilitas|harga|bisa|pet|di|dengan|tersedia|promo|lantai|campur|putr[ai]|karyawan|pria|wanita|include|free|jakarta|jaksel|jakpus|brand|bulanan|ukuran|'
     r'\d+[.,]\d+|\d+x\d+|\[\w+\])(?![\w])|[(,]', re.I)
+
+
+def _street_name(address: str) -> str | None:
+    street = re.match(r'(?:jl|jln|jalan)\b\.?\s*([a-z][a-z .]*?)(?=\s*(?:,|\d|\b(?:no|nomor|rt|rw|gg|gang|blok|kav)\b|$))', address, re.I)
+    return street and f'Kost Jalan {street[1].strip().title()}'
 
 
 def _pinhome_name(name: str, address: str) -> tuple[str, str | None]:
@@ -246,7 +251,8 @@ def _pinhome_name(name: str, address: str) -> tuple[str, str | None]:
         short = re.sub(r'\s+dan$', '', name[:sold.start()].strip(' ,.-(/'), flags=re.I)
         if _own_name(short) and short.lower().removeprefix('kost ').split() not in AREAS:
             return short, kind and kind[0]
-    return re.sub(r'https?://\S+', '', name).strip(), kind and kind[0]
+    name = re.sub(r'https?://\S+', '', name).strip()
+    return name if _own_name(name) else _street_name(address) or name, kind and kind[0]  # "Disewakan Kost" is not a name
 
 
 def pinhome(page: str, url: str) -> dict[str, Any]:
@@ -296,7 +302,7 @@ _SEWA_SKIP = frozenset({'telepon', 'nomorhp', 'whatsapp', 'address', 'price', 'a
 
 def _own_name(name: str | None) -> str | None:
     """What the kost is called. The headline is often only "Kost murah"; so, sometimes, is this field."""
-    plain = re.sub(r'\b(?:kos|kost|kosan|indekost?|putr[ai]|pria|wanita|campur|khusus|baru|bersih|nyaman|murah|disewakan|kamar|di|jakarta|selatan|none|strategis|karyawan|kontrakan|petakan|tipe|type|rumah(?:an)?|lengkap|dekat|dan)\b|[\W_]',
+    plain = re.sub(r'\b(?:kos|kost|kosan|indekost?|putr[ai]|pria|wanita|campur|khusus|baru|bersih|nyaman|murah|disewakan|kamar|di|jakarta|selatan|pusat|barat|timur|utara|none|strategis|karyawan|karyawati|pasutri|terima|untuk|kontrakan|petakan|tipe|type|rumah(?:an)?|lengkap|dekat|dan)\b|[\W_]',
                    '', name or '', flags=re.I)
     return name if len(plain) >= 2 else None
 

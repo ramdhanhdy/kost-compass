@@ -20,7 +20,7 @@ from .evidence.router import EvidenceRouter, TaskRouteConfig
 from .ingest.connector import Bounds, FetchFailed, SchemaDrift, StopSource
 from .ingest.connectors import CustomHttpBackend, RegistrySourceCollector, RequestsTransport, unpacker_for
 from .ingest.connectors.protocol import iter_captures
-from .ingest.connectors.registry import get_source_spec
+from .ingest.connectors.registry import CITIES, get_source_spec
 from .ingest.policy import default_policies
 from .warehouse import DEFAULT_DATABASE_URL, LocalBlobStore, load_captures, load_evidence_runs
 from .warehouse.schema import resolve_capture_table
@@ -43,24 +43,29 @@ def _recent(conn: Any, source_id: str) -> set[str]:
     return found
 
 
-def collect(conn: Any, source_id: str, *, max_pages: int = 1, max_listings: int = 30, lake: Path = LAKE) -> dict[str, Any]:
+def cities_of(source_id: str, cities: Sequence[str] = CITIES) -> Sequence[str]:
+    """A site without results per city is read once."""
+    return cities if get_source_spec(source_id).cities else CITIES[:1]
+
+
+def collect(conn: Any, source_id: str, *, city: str = CITIES[0], max_pages: int = 1, max_listings: int = 30, lake: Path = LAKE) -> dict[str, Any]:
     """Fetch one source within its bounds, storing each page as it arrives. A refusal by the site ends that source only."""
     spec = get_source_spec(source_id)
-    bounds = Bounds(regions=(spec.default_area or 'all',), max_pages=max_pages, max_requests=2 * max_listings + max_pages,
+    bounds = Bounds(regions=(city,), max_pages=max_pages, max_requests=2 * max_listings + max_pages,
                     max_bytes=400_000_000, max_seconds=max(3600, (max_listings + max_pages) * (spec.min_delay_seconds + 10)), min_delay_seconds=spec.min_delay_seconds)
     backend = CustomHttpBackend(transport=RequestsTransport(), bounds=bounds, allowed_domains=spec.allowed_domains,
                                 source_id=source_id, get_policy=default_policies().get)
     run_id = f'{source_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}'
     pages, stopped = 0, None
     try:
-        for row in iter_captures(RegistrySourceCollector(source_id), backend, LocalBlobStore(lake),
+        for row in iter_captures(RegistrySourceCollector(source_id, city=city), backend, LocalBlobStore(lake),
                                  unpacker_for(source_id), bounds, run_id=run_id, skip=_recent(conn, source_id)):
             pages += load_captures(conn, source_id, [row])
             if pages >= max_listings:
                 break
     except (StopSource, FetchFailed, SchemaDrift) as error:
         stopped = str(error)
-    result = {'source': source_id, 'pages': pages}
+    result = {'source': source_id, 'city': city if spec.cities else None, 'pages': pages}
     return result | ({'stopped': stopped} if stopped else {})
 
 
@@ -93,10 +98,11 @@ def enrich(conn: Any, *, router: EvidenceRouter | None = None) -> dict[str, int]
         conn, batch.evidence_runs, batch.extracted_claims, batch.extracted_summaries)
 
 
-def refresh(conn: Any, *, sources: Sequence[str] = (), dsn: str | None = None, max_pages: int = 1,
+def refresh(conn: Any, *, sources: Sequence[str] = (), cities: Sequence[str] = CITIES[:1], dsn: str | None = None, max_pages: int = 1,
             max_listings: int = 30, say: Any = print) -> None:
     for source_id in sources:
-        say(collect(conn, source_id, max_pages=max_pages, max_listings=max_listings))
+        for city in cities_of(source_id, cities):
+            say(collect(conn, source_id, city=city, max_pages=max_pages, max_listings=max_listings))
     say(dbt(STAGING, dsn=dsn))
     say(enrich(conn))
     say(dbt(MARTS, dsn=dsn))

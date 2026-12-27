@@ -43,6 +43,9 @@ class StreetTests(unittest.TestCase):
         self.assertEqual(list(street_keys('Gunung Balong')), ['hint'])
         self.assertIn('pondokjaya 3', exact('Pondok Jaya 3 Nomor 1A'))
 
+    def test_a_range_at_the_end_is_a_house_number(self):
+        self.assertEqual([house_number(a) for a in ('Jalan Industri Raya 9-11', 'Jalan Melati 9')], ['9', None])
+
     def test_a_house_number_keeps_its_letter(self):
         self.assertEqual([house_number(a) for a in ('Jl X No.15 H RT09', 'no 4 RT 5', 'no.14a, cipete', 'Jl X')], ['15H', '4', '14A', None])
 

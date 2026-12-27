@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from ...warehouse.blobs import BlobStore
 from ..connector import Bounds, FetchFailed, SchemaDrift, check_url
-from .registry import get_source_spec
+from .registry import CITIES, get_source_spec
 
 ArtifactRole = Literal['discovery_page', 'detail_page', 'api_json']
 PayloadFormat = Literal['raw_html', 'rendered_dom', 'provider_markdown', 'provider_json']
@@ -101,12 +101,15 @@ class SourceUnpacker(Protocol):
 class RegistrySourceCollector:
     """Default ``SourceCollector`` backed by ``SOURCE_REGISTRY`` metadata."""
 
-    def __init__(self, source_id: str, *, query_or_seed_url: str | None = None) -> None:
+    def __init__(self, source_id: str, *, query_or_seed_url: str | None = None, city: str = CITIES[0]) -> None:
         spec = get_source_spec(source_id)
         self.spec = spec
         self.source_id = spec.source_id
         self.allowed_domains = spec.allowed_domains
-        self.query_or_seed_url = query_or_seed_url or spec.start_url
+        if spec.cities and city not in spec.cities:
+            raise ValueError(f'{source_id} has no results page for {city!r}')
+        self.query_or_seed_url = query_or_seed_url or spec.start_url.replace('{city}', spec.cities.get(city, ''))
+        self._page_url = spec.page_url and spec.page_url.replace('{city}', spec.cities.get(city, ''))
         self._detail_pattern = re.compile(spec.detail_pattern)
 
     def _changed(self, page: bytes) -> dict[str, dict[str, str]]:
@@ -131,10 +134,10 @@ class RegistrySourceCollector:
             seen.add(candidate)
             refs.append(DiscoveredRef(url=candidate, artifact_role='detail_page',
                                       discovery_context={'list_rank': rank} | changed.get(urlsplit(candidate).path, {})))
-        if next_cursor is None and refs and self.spec.page_url:
-            before, after = map(re.escape, self.spec.page_url.split('{n}'))
+        if next_cursor is None and refs and self._page_url:
+            before, after = map(re.escape, self._page_url.split('{n}'))
             here = re.fullmatch(f'{before}(\\d+){after}', cursor or '')
-            next_cursor = self.spec.page_url.format(n=int(here[1]) + 1 if here else 2)
+            next_cursor = self._page_url.format(n=int(here[1]) + 1 if here else 2)
         return DiscoveryBatch(refs=tuple(refs), next_cursor=next_cursor)
 
 

@@ -2,6 +2,7 @@
 
 import unittest
 
+from kost_compass.ingest.connectors.unpackers.sites import _pinhome_name
 from kost_compass.ingest.connectors import RegistrySourceCollector
 from kost_compass.ingest.connector import SchemaDrift
 from kost_compass.ingest.connectors.unpackers import unpacker_for
@@ -71,6 +72,16 @@ class SiteReaderTests(unittest.TestCase):
             return ('"href":[0,"/kost/kamar/%s"],"id":[0,1],"lastModifiedAt":[0,"%sT10:00:00Z"]' % (slug, day)).replace('"', '&quot;')
         found = RegistrySourceCollector('pinhome')._changed((card('kost-a', '2026-12-20') + card('kost-b', '2025-06-11')).encode())
         self.assertEqual(found, {'/kost/kamar/kost-a': {'changed_on': '2026-12-20'}})  # the site touched every ad on the other day
+
+    def test_an_ad_without_a_name_is_called_after_its_street(self):
+        self.assertEqual(_pinhome_name('Disewakan Kost', 'Jalan Haji Ung RT 11 RW 2 No 362')[0], 'Kost Jalan Haji Ung')
+        self.assertEqual(_pinhome_name('Kost Melia', 'Jalan Haji Ung No 362')[0], 'Kost Melia')
+
+    def test_each_city_has_its_own_results_pages(self):
+        self.assertEqual(RegistrySourceCollector('pinhome', city='jakarta-pusat').query_or_seed_url, 'https://www.pinhome.id/kost/kota-jakarta-pusat-91')
+        self.assertEqual(RegistrySourceCollector('sewakost').query_or_seed_url, 'https://www.sewakost.com/kost/jakarta/jakarta-selatan/')
+        with self.assertRaises(ValueError):
+            RegistrySourceCollector('rukita', city='bandung')
 
     def test_a_district_centre_is_not_a_pin(self):
         capture = read('pinhome', pages.pinhome('(-6.2845', '106.8001)'))

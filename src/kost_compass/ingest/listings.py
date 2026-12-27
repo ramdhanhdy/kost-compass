@@ -29,6 +29,7 @@ ROOM_LABELS = {'putri': 'Kost putri', 'putra': 'Kost putra', 'campur': 'Kost cam
 DESTINATIONS = {
     'scbd': ('SCBD', -6.2252, 106.8087),
     'sudirman': ('Sudirman (Dukuh Atas)', -6.2008, 106.8228),
+    'thamrin': ('Thamrin (Bundaran HI)', -6.1950, 106.8227),
     'kuningan': ('Mega Kuningan', -6.2297, 106.8266),
     'blok-m': ('Blok M', -6.2443, 106.8006),
     'tb-simatupang': ('TB Simatupang', -6.2925, 106.8030),
@@ -37,6 +38,10 @@ DESTINATIONS = {
     'upn': ('Kampus UPN Veteran Pondok Labu', -6.3158, 106.7951),
     'pancasila': ('Kampus Universitas Pancasila', -6.3389, 106.8335),
     'ui': ('Kampus UI Depok', -6.3606, 106.8272),
+    'monas': ('Monas', -6.1754, 106.8272),
+    'gambir': ('Stasiun Gambir', -6.1766, 106.8306),
+    'ui-salemba': ('Kampus UI Salemba', -6.1941, 106.8474),
+    'yarsi': ('Kampus YARSI', -6.1697, 106.8698),
 }
 
 # Planning figures, not measurements. The app says so and the renter can override the result.

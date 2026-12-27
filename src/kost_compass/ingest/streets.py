@@ -23,7 +23,12 @@ AREAS = sorted((name.split() for name in (
     'grogol utara', 'pondok pinang', 'cilandak', 'cilandak barat', 'cipete selatan', 'gandaria selatan', 'lebak bulus', 'pondok labu', 'kebayoran baru', 'cipete utara',
     'gandaria utara', 'gunung', 'kramat pela', 'melawai', 'petogogan', 'pulo', 'rawa barat', 'selong', 'senayan', 'pancoran', 'cikoko', 'duren tiga', 'kalibata',
     'pengadegan', 'rawajati', 'jagakarsa', 'ciganjur', 'cipedak', 'lenteng agung', 'srengseng sawah', 'tanjung barat', 'pesanggrahan', 'bintaro', 'petukangan selatan',
-    'petukangan utara', 'ulujami', 'radio dalam', 'kemang', 'fatmawati')), key=len, reverse=True)
+    'petukangan utara', 'ulujami', 'radio dalam', 'kemang', 'fatmawati',
+    'jakarta pusat', 'jakpus', 'jak pus', 'gambir', 'cideng', 'duri pulo', 'kebon kelapa', 'petojo', 'petojo selatan', 'petojo utara', 'tanah abang', 'bendungan hilir',
+    'benhil', 'gelora', 'kampung bali', 'karet tengsin', 'kebon kacang', 'kebon melati', 'petamburan', 'menteng', 'cikini', 'gondangdia', 'kebon sirih', 'pegangsaan',
+    'senen', 'bungur', 'kenari', 'kramat', 'kwitang', 'paseban', 'salemba', 'johar baru', 'galur', 'kampung rawa', 'tanah tinggi', 'cempaka putih', 'cempaka putih barat',
+    'cempaka putih timur', 'rawasari', 'kemayoran', 'cempaka baru', 'gunung sahari', 'gunung sahari selatan', 'gunung sahari utara', 'harapan mulya', 'kebon kosong',
+    'serdang', 'sumur batu', 'utan panjang', 'sawah besar', 'karang anyar', 'kartini', 'mangga dua selatan', 'mangga besar', 'pasar baru')), key=len, reverse=True)
 
 
 def _words(text: str) -> list[str]:
@@ -110,7 +115,10 @@ def _keys(spellings: list[list[str]]) -> list[str]:
 def house_number(address: str | None) -> str | None:
     """One house is often advertised several times."""
     found = re.search(r'\b(?:no|nomor|nomer)\b[.\s:]*(\d+)(?:\s?([a-z])\b)?', address or '', re.I)
-    return found and found[1] + (found[2] or '').upper()
+    if found is None:  # "Jalan Industri Raya 9-11"
+        ends = re.search(r'[a-z]\s+(\d+)\s?-\s?\d+\s*$', address or '', re.I)
+        return ends and ends[1]
+    return found[1] + (found[2] or '').upper()
 
 
 def street_keys(address: str | None) -> dict[str, list[str]]:

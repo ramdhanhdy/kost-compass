@@ -53,6 +53,7 @@ pnpm preview
 ```
 
 - `publish` writes `app/public/listings.json` and one file of details per kost in `app/public/kost/`. It refuses to replace them with nothing.
+- `kost-compass refresh --city jakarta-pusat` collects another city; repeat `--city` for several. A city is added in `registry.py`: its name on each site's results page. Its streets must lie inside the box in `warehouse/osm.py`, and its districts in `ingest/streets.py`.
 - `kost-compass places` looks kosts up on Google Maps and stores rating, number of reviews and review text. Run it before `publish`; without it, Nilai kost is worked out from price and facilities.
   - It asks Parallel first (free, about 85 searches an hour; it waits when told to), then Exa (`EXA_API_KEY`, about USD 0.007 a search) for kosts still not found. `--max-usd` caps what a run may spend.
   - Whole answers stay in `raw.place_searches`. Parallel is asked again after 30 days, Exa after 180. `--reread` goes over the stored answers with a changed reader and pays nothing.

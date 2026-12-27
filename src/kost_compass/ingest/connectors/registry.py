@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Literal
 
 ExtractionStrategy = Literal['hydration_json', 'json_ld_dom', 'scoped_dom']
@@ -17,6 +18,7 @@ class SourceSpec:
     detail_pattern: str
     extraction_strategy: ExtractionStrategy
     page_url: str | None = None  # results page n; None: a single page
+    cities: Mapping[str, str] = field(default_factory=dict)  # city -> how this site writes it in ``{city}`` above
     changed_pattern: str | None = None  # on a results page: the path of an ad, then the day it last changed
     bulk_change_days: tuple[str, ...] = ()  # days the site itself touched every ad
     default_area: str | None = None
@@ -25,6 +27,8 @@ class SourceSpec:
     production_enabled: bool = True
     risk_flags: tuple[str, ...] = ()
 
+
+CITIES = ('jakarta-selatan', 'jakarta-pusat')
 
 SOURCE_REGISTRY: dict[str, SourceSpec] = {
     'mamikos': SourceSpec(
@@ -44,8 +48,9 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         source_id='rukita',
         display_name='Rukita',
         allowed_domains=frozenset({'rukita.co', 'www.rukita.co'}),
-        start_url='https://www.rukita.co/kost/jakarta-selatan',
-        page_url='https://www.rukita.co/kost/jakarta-selatan?page={n}',
+        start_url='https://www.rukita.co/kost/{city}',
+        page_url='https://www.rukita.co/kost/{city}?page={n}',
+        cities={'jakarta-selatan': 'jakarta-selatan', 'jakarta-pusat': 'jakarta-pusat'},
         detail_pattern=r'^https://(?:www\.)?rukita\.co/place/[^?#]+',
         extraction_strategy='hydration_json',
         default_area='Jakarta Selatan',
@@ -71,8 +76,9 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         source_id='pinhome',
         display_name='Pinhome',
         allowed_domains=frozenset({'pinhome.id', 'www.pinhome.id'}),
-        start_url='https://www.pinhome.id/kost/kota-jakarta-selatan-92',
-        page_url='https://www.pinhome.id/kost/kota-jakarta-selatan-92?page={n}',
+        start_url='https://www.pinhome.id/kost/{city}',
+        page_url='https://www.pinhome.id/kost/{city}?page={n}',
+        cities={'jakarta-selatan': 'kota-jakarta-selatan-92', 'jakarta-pusat': 'kota-jakarta-pusat-91'},
         detail_pattern=r'^https://(?:www\.)?pinhome\.id/kost/kamar/[^?#]+',
         changed_pattern=r'"href":\[0,"(/kost/kamar/[^"]+)"\],"id":(?:(?!"href":).)*?"lastModifiedAt":\[0,"(\d{4}-\d\d-\d\d)T',
         bulk_change_days=('2025-06-11',),
@@ -100,9 +106,10 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         source_id='sewakost',
         display_name='SewaKost',
         allowed_domains=frozenset({'sewakost.com', 'www.sewakost.com'}),
-        start_url='https://www.sewakost.com/kost/jakarta/jakarta-selatan/',
-        page_url='https://www.sewakost.com/kost/jakarta/jakarta-selatan/index{n}/',
-        detail_pattern=r'^https://(?:www\.)?sewakost\.com/kost/jakarta/jakarta-selatan/[a-z0-9-]+-\d+/?$',
+        start_url='https://www.sewakost.com/kost/jakarta/{city}/',
+        page_url='https://www.sewakost.com/kost/jakarta/{city}/index{n}/',
+        cities={'jakarta-selatan': 'jakarta-selatan', 'jakarta-pusat': 'jakarta-pusat'},
+        detail_pattern=r'^https://(?:www\.)?sewakost\.com/kost/jakarta/jakarta-[a-z]+/[a-z0-9-]+-\d+/?$',
         extraction_strategy='scoped_dom',
         default_area='Jakarta Selatan',
         min_delay_seconds=10.0,
