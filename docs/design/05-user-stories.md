@@ -119,7 +119,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 **Story.** As someone who has wasted days surveying kosts that turned out nothing like their ad, I want one value that also counts how others rated it, so that I only visit the ones worth the trip.
 
-One block, right under the room choice: a value out of 100, then the reasons in plain words, the strongest first. It is our own recommendation, worked out behind the scenes. Review text never appears.
+One block, right under the room choice: a value out of 100, then the reasons in plain words, the strongest first. It is our own recommendation, worked out behind the scenes. Review text never appears word for word.
 
 | Part | Weight | Where it comes from |
 |---|---:|---|
@@ -137,6 +137,14 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 - **When it runs.** After each refresh. Ratings and reviews are looked up weekly, each kost at most once a month.
 - **Matching.** The Google place must have the kost's own name. In doubt, no match. A match more than 500 m from our pin means the pin is wrong, and the kost is not published until that is fixed.
 - **No survey.** The app never asks renters to report back.
+
+### Yang perlu dicek saat survei
+
+**Status:** approved and built, 28 December 2026.
+
+**Story.** As someone about to visit a kost, I want to know what earlier guests complained about, so that I check exactly that while I am there.
+
+Right under Nilai kost, only when there is something to check. Each kind of complaint becomes one thing to do ("Nyalakan keran dan shower"), with the number of complaints and the month of the latest. It covers reviews of the last three years, most mentioned first. It does not change the value: the rating already does.
 
 ### Asking the owner
 
