@@ -1,28 +1,11 @@
--- WAP Circuit Breaker 2: No Free-Text Rent
--- Enforces the core financial invariant that every active offer's rent charge
--- comes exclusively from a structured price box / hydration field, never free text.
-
-WITH rent_claims AS (
-    SELECT
-        o.offer_id,
-        o.source_id,
-        o.rent_claim_method,
-        claim_elem ->> 'claim_id' AS claim_id,
-        claim_elem ->> 'field' AS claim_field,
-        claim_elem ->> 'method' AS claim_method
-    FROM {{ ref('fct_active_offers') }} AS o
-    LEFT JOIN LATERAL jsonb_array_elements(
-        COALESCE(o.offer_bundle_base -> 'claims', '[]'::jsonb)
-    ) AS claim_elem
-        ON (claim_elem ->> 'field') = 'rent_ordinary'
-)
-
+-- Rent comes only from the site's own price field, never from the ad's free text.
 SELECT
-    offer_id,
-    source_id,
-    rent_claim_method,
-    claim_id,
-    claim_method
-FROM rent_claims
-WHERE rent_claim_method IS DISTINCT FROM 'structured_price_box'
-   OR claim_method IS DISTINCT FROM 'structured_price_box'
+    o.offer_id,
+    o.ordinary_rent_idr,
+    r.price_idr
+FROM {{ ref('fct_active_offers') }} AS o
+LEFT JOIN {{ ref('int_rooms__latest_per_source') }} AS r
+    ON r.source_id = o.source_id
+   AND r.source_room_key = o.source_room_key
+WHERE o.rent_claim_method IS DISTINCT FROM 'structured_price_box'
+   OR o.ordinary_rent_idr IS DISTINCT FROM r.price_idr

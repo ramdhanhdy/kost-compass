@@ -55,6 +55,7 @@ active_valid_claims AS (
         CASE
             WHEN c.task = 'classify' AND c.field = 'electricity' THEN 'electricity_billing'
             WHEN c.task = 'classify' AND c.field = 'bathroom' THEN 'private_bathroom'
+            WHEN c.field = 'facility' THEN 'private_bathroom'  -- the only facility readers are asked about
             ELSE c.field
         END AS canonical_field,
         c.raw_quote,
@@ -137,10 +138,6 @@ pivoted AS (
         BOOL_OR(CASE WHEN canonical_field = 'private_bathroom' AND field_status <> 'conflicting'
                      THEN (resolved_value #>> '{}')::boolean END) AS text_private_bathroom,
         MAX(CASE WHEN canonical_field = 'private_bathroom' THEN field_status END) AS private_bathroom_status,
-        BOOL_OR(CASE WHEN canonical_field = 'facility' AND LOWER(COALESCE(claims_json::text, '')) ~ 'air_conditioning|\yac\y'
-                     THEN TRUE END) AS text_has_ac,
-        BOOL_OR(CASE WHEN canonical_field = 'facility' AND LOWER(COALESCE(claims_json::text, '')) ~ 'internet|wi-?fi'
-                     THEN TRUE END) AS text_has_internet,
         MAX(CASE WHEN canonical_field = 'availability' THEN resolved_value #>> '{}' END) AS text_availability,
         MAX(CASE WHEN canonical_field = 'availability' THEN field_status END) AS text_availability_status,
         ARRAY_REMOVE(ARRAY_AGG(CASE WHEN field_status = 'conflicting' THEN canonical_field END), NULL) AS conflicting_fields,
@@ -194,12 +191,10 @@ SELECT
     COALESCE(p.text_min_months_claim_ids, ARRAY[]::text[]) AS min_commitment_claim_ids,
 
     -- Facilities
-    p.text_has_ac AS has_ac,
     CASE
         WHEN p.private_bathroom_status = 'conflicting' THEN NULL::boolean
         ELSE p.text_private_bathroom
     END AS has_private_bathroom,
-    p.text_has_internet AS has_internet,
 
     -- Availability (structured badge or verified text room-vacancy claim)
     CASE

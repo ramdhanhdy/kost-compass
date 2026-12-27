@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import mimetypes
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
+from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from urllib.parse import urlencode
@@ -16,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from ..contracts import ContractError, DestinationPin, SpatialFilters, Store, TravelMode
+from ..contracts import ContractError, DestinationPin, OfferBundle, SpatialFilters, Store, TravelMode
 from ..decision import compare_offers
 from ..geo import haversine_km
 from ..ingest.listings import DESTINATIONS
@@ -86,7 +87,7 @@ class _Page:
         self.pairs = request.query_params.multi_items()
         self.kept = [(k, v) for k, v in self.pairs if is_state_key(k)]
         everything = self.state.offers
-        self.real = self.state.listings is not None
+        self.real = self.state.published is not None
         self.choices = filter_choices(everything) if self.real else None
         params = dict(self.kept)
         self.errors: list[dict] = []
@@ -181,16 +182,12 @@ class _LiveStateSpatialCatalog:
         destination: DestinationPin | None,
         filters: SpatialFilters,
         *,
-        dest_h3: str | None = None,
-        primary_mode: TravelMode | None = None,
         limit: int = 250,
     ) -> tuple[SpatialCandidate, ...]:
         inner = InMemorySpatialCatalog.from_bundles(self._state.offers)
         return inner.query_candidates(
             destination,
             filters,
-            dest_h3=dest_h3,
-            primary_mode=primary_mode,
             limit=limit,
         )
 
@@ -202,8 +199,6 @@ def _attach_custom_pin_routes(
     radius_m: int,
 ) -> tuple:
     """Filter rooms within ``radius_m`` of a custom office pin and attach H3-cached commute routes."""
-    from datetime import datetime, timezone
-
     label, dest_lat, dest_lon = office_pin
     dest = DestinationPin(
         label=label,
@@ -211,50 +206,30 @@ def _attach_custom_pin_routes(
         lon=dest_lon,
         modes=(TravelMode.RIDE_HAILING, TravelMode.MOTORCYCLE),
     )
-    dest_h3 = latlng_to_res9_cell(dest_lat, dest_lon)
-    now = datetime.now(timezone.utc)
-    routed = []
+    near = []
     for bundle in offers:
         loc = bundle.location
         if loc is None or loc.lat is None or loc.lon is None:
             continue
-        dist_km = haversine_km(loc.lat, loc.lon, dest_lat, dest_lon)
-        if dist_km * 1000.0 > radius_m:
-            continue
-        origin_h3 = latlng_to_res9_cell(loc.lat, loc.lon)
-        mode_routes = {}
-        for mode in dest.modes:
-            cached = service.route_cache.get_many((origin_h3,), dest_h3, mode).get(origin_h3)
-            if cached is None:
-                computed = service.osrm_client.route_cells(
-                    ((origin_h3, loc.lat, loc.lon),),
-                    dest_h3=dest_h3,
-                    dest_lat=dest_lat,
-                    dest_lon=dest_lon,
-                    mode=mode,
-                )[origin_h3]
-                service.route_cache.put_many((computed,))
-                cached = computed
-            mode_routes[mode] = cached
-        routed.append(
-            attach_office_routes(
-                bundle,
-                dest,
-                mode_routes,
-                retrieved_at=now,
-                straight_line_km=round(dist_km, 2),
-            )
-        )
-    return tuple(routed)
+        km = haversine_km(loc.lat, loc.lon, dest_lat, dest_lon)
+        if km * 1000.0 <= radius_m:
+            near.append((bundle, latlng_to_res9_cell(loc.lat, loc.lon), round(km, 2)))
+    routes, _ = service.routes_to({cell for _, cell, _ in near}, dest, dest.modes)
+    dest_h3, now = latlng_to_res9_cell(dest_lat, dest_lon), datetime.now(timezone.utc)
+    return tuple(
+        attach_office_routes(bundle, dest, {mode: routes[(cell, dest_h3, mode)] for mode in dest.modes},
+                             retrieved_at=now, straight_line_km=km)
+        for bundle, cell, km in near)
 
 
 def create_app(*, offline: bool = True, store: Store | None = None, token: str | None = None,
-               hosts: Sequence[str] | None = LOOPBACK_HOSTS, listings: Path | None = None,
+               hosts: Sequence[str] | None = LOOPBACK_HOSTS,
+               published: Callable[[], tuple[OfferBundle, ...]] | None = None,
                spatial_service: SpatialSearchService | None = None,
                spatial_catalog: SpatialCatalog | None = None) -> FastAPI:
     """``token`` null disables import and review. ``hosts`` null accepts any Host header."""
     app = FastAPI(title='Kost Compass', docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.kost = load_state(offline, store, listings)
+    app.state.kost = load_state(offline, store, published)
     app.state.token = token
     active_spatial = spatial_service or SpatialSearchService(
         spatial_catalog if spatial_catalog is not None else _LiveStateSpatialCatalog(app.state.kost)

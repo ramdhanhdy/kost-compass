@@ -66,7 +66,9 @@ candidate_pairs AS (
                  AND GREATEST(a.price_idr, b.price_idr) > 0
             THEN ABS(a.price_idr - b.price_idr)::double precision / GREATEST(a.price_idr, b.price_idr)::double precision
             ELSE 0.0
-        END AS price_rel_diff
+        END AS price_rel_diff,
+        -- Two named room types are the same room only under the same name.
+        COALESCE(LOWER(BTRIM(a.room_variant_label)) = LOWER(BTRIM(b.room_variant_label)), TRUE) AS same_label
     FROM tokenized AS a
     INNER JOIN tokenized AS b
         ON a.source_id <> b.source_id
@@ -93,7 +95,8 @@ verified_matches AS (
         left_building_key,
         right_building_key,
         CASE WHEN union_tokens > 0 THEN shared_tokens / union_tokens ELSE 0.0 END AS name_jaccard,
-        price_rel_diff
+        price_rel_diff,
+        same_label
     FROM candidate_pairs
     WHERE union_tokens > 0
       AND (shared_tokens / union_tokens) >= 0.50
@@ -111,7 +114,7 @@ building_clusters AS (
         LEAST(
             t.room_node_key,
             COALESCE(
-                MIN(CASE WHEN vm.price_rel_diff <= 0.10 THEN vm.right_room_key END),
+                MIN(CASE WHEN vm.price_rel_diff <= 0.10 AND vm.same_label THEN vm.right_room_key END),
                 t.room_node_key
             )
         ) AS canonical_room_root

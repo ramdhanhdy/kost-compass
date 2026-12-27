@@ -32,7 +32,7 @@ class RulesProvider(BaseProvider):
     def info(self, task: Task) -> ProviderInfo:
         return ProviderInfo(
             provider='rules', model=None, model_version=None, endpoint=None,
-            prompt_version='rules-1', prompt_digest=_code_digest(),
+            prompt_version='rules-2', prompt_digest=_code_digest(),
             schema_digest=text_digest(canonical_json(
                 {key: list(labels) for key, labels in CLASSIFICATION_LABELS.items()})),
             settings={})

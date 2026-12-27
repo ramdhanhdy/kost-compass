@@ -6,7 +6,7 @@ Changes live in the URL. They build a new ``Scenario``; stored offers are never 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,11 +16,10 @@ from ..contracts import (
     CONTRACT_VERSION, AssumptionField, ContractError, DataKind, FieldError, OfferBundle, Scenario, Store,
     read_offers, read_scenario,
 )
-from ..ingest.listings import DESTINATIONS, SOURCES, read_listings
+from ..ingest.listings import DESTINATIONS, SOURCES
 from ..store import open_store
 
 LOCAL_STORE = Path('var/private/kost.sqlite')
-LISTINGS = Path('var/private/listings.jsonl')
 ELECTRICITY = 250_000  # shared starting estimate where an ad gives no amount; the renter can change it
 _DEMO = Path('examples/demo')
 
@@ -88,12 +87,12 @@ class AppState:
     store: Store
     offline: bool
     demo_scenario: Scenario | None
-    listings: tuple[OfferBundle, ...] | None = None  # collected ads, read once
+    published: Callable[[], tuple[OfferBundle, ...]] | None = None  # offers from the warehouse
     leaders: dict = field(default_factory=dict)  # moving the office-days control must not recompute these
 
     @property
     def offers(self) -> tuple[OfferBundle, ...]:
-        return self.listings if self.listings is not None else self.store.list_offers()
+        return self.published() if self.published is not None else self.store.list_offers()
 
     @property
     def data_kind(self) -> DataKind:
@@ -105,7 +104,7 @@ class AppState:
     def base_scenario(self, offers: Sequence[OfferBundle], params: Mapping[str, str] | None = None) -> Scenario:
         if self.demo_scenario is not None:
             return self.demo_scenario
-        if self.listings is not None:
+        if self.published is not None:
             return _listing_scenario(params or {})
         destination = next((r.destination_id for o in offers for r in o.routes), 'tujuan')
         return Scenario.from_dict({
@@ -176,9 +175,10 @@ def filter_choices(offers: Sequence[OfferBundle]) -> dict[str, dict[str, str]]:
             'tempat': {k: v[0] for k, v in DESTINATIONS.items()}}
 
 
-def load_state(offline: bool, store: Store | None = None, listings: Path | None = None) -> AppState:
-    if listings is not None:
-        return AppState(store if store is not None else open_store(), offline, None, read_listings(listings))
+def load_state(offline: bool, store: Store | None = None,
+               published: Callable[[], tuple[OfferBundle, ...]] | None = None) -> AppState:
+    if published is not None:
+        return AppState(store if store is not None else open_store(), offline, None, published)
     scenario = None
     if offline:
         demo = _demo_dir()

@@ -33,63 +33,7 @@ def _demo(args: argparse.Namespace) -> None:
 def _app(args: argparse.Namespace) -> None:
     from .web import start
 
-    listings = args.listings
-    if args.dataset is not None:
-        from .pipeline import DataPaths, published_listings_path
-
-        listings = published_listings_path(DataPaths.resolve(args.dataset))
-    if not listings.is_file():
-        raise ValueError(f'no listings at {listings}; use "demo" for the invented example')
-    start('127.0.0.1', args.port, False, listings)
-
-
-def _pipeline(args: argparse.Namespace) -> None:
-    from .pipeline import (
-        DataPaths, RunLedger, clean_run, collect_source, import_raw, parse_run, publish_latest,
-        published_listings_path, run_pipeline, status_report,
-    )
-
-    paths = DataPaths.resolve(args.data_root)
-    paths.ensure()
-    with RunLedger(paths.ledger_path) as ledger:
-        command = args.pipeline_command
-        if command == 'run':
-            result = run_pipeline(paths, ledger, args.file, source_id=args.source, format=args.format)
-            print(json.dumps(result, ensure_ascii=False, indent=2))
-            print(f'Published listings: {published_listings_path(paths)}', flush=True)
-            return
-        if command == 'collect':
-            from .ingest.connector import Bounds
-
-            bounds = Bounds(regions=('jakarta-selatan',), max_pages=args.max_pages,
-                            max_requests=args.max_requests, max_bytes=args.max_bytes,
-                            max_seconds=args.max_seconds, min_delay_seconds=args.min_delay)
-            run = collect_source(paths, ledger, source_id=args.source, bounds=bounds)
-            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
-            print(f'Next: kost-compass pipeline parse --run {run.run_id}', flush=True)
-            return
-        if command == 'import-raw':
-            run = import_raw(paths, ledger, args.file, source_id=args.source, format=args.format)
-            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
-            print(f'Next: kost-compass pipeline parse --run {run.run_id}', flush=True)
-            return
-        if command == 'parse':
-            run = parse_run(paths, ledger, args.pipeline_run)
-            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
-            print(f'Next: kost-compass pipeline clean --run {run.run_id}', flush=True)
-            return
-        if command == 'clean':
-            run = clean_run(paths, ledger, args.pipeline_run)
-            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
-            version = (run.artifact or '').rsplit('/', 1)[-1]
-            print(f'Next: kost-compass pipeline publish --dataset {version}', flush=True)
-            return
-        if command == 'publish':
-            pointer = publish_latest(paths, ledger, dataset_version=args.dataset, clean_run_id=args.clean_run)
-            print(json.dumps(pointer, ensure_ascii=False, indent=2))
-            print(f'Published listings: {published_listings_path(paths)}', flush=True)
-            return
-        print(json.dumps(status_report(paths, ledger, limit=args.limit), ensure_ascii=False, indent=2))
+    start('127.0.0.1', args.port, False, warehouse=True, dsn=args.dsn)
 
 
 def _refresh(args: argparse.Namespace) -> None:
@@ -168,50 +112,10 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument('--port', type=_port, default=8000, help='Loopback port (default: %(default)s)')
     demo.set_defaults(run=_demo)
 
-    app = sub.add_parser('app', help='Serve the comparison app with collected listings on this computer')
-    app.add_argument('--listings', type=Path, default=Path('var/private/listings.jsonl'),
-                     help='Listing rows as JSON lines (default: %(default)s)')
-    app.add_argument('--dataset', type=Path, default=None,
-                     help='Pipeline data root; serve the current published snapshot instead')
+    app = sub.add_parser('app', help='Serve the comparison app over the warehouse on this computer')
+    app.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
     app.add_argument('--port', type=_port, default=8000, help='Loopback port (default: %(default)s)')
     app.set_defaults(run=_app)
-
-    pipeline = sub.add_parser('pipeline', help='Run production data pipeline stages')
-    pipeline.add_argument('--data-root', type=Path, default=None,
-                          help='Pipeline data folder (default: KOST_DATA_ROOT or var/data)')
-    pipeline.set_defaults(run=_pipeline)
-    commands = pipeline.add_subparsers(dest='pipeline_command', required=True)
-
-    run = commands.add_parser('run', help='Run import-raw, parse, clean and publish in order')
-    run.add_argument('--file', type=Path, required=True)
-    run.add_argument('--source', required=True, help='Source identifier, for example mamikos')
-    run.add_argument('--format', default='listings-jsonl', help='Capture format (default: %(default)s)')
-
-    collect = commands.add_parser('collect', help='Fetch one configured source into raw captures')
-    collect.add_argument('--source', required=True, help='Configured source ID, for example infokost')
-    collect.add_argument('--max-pages', type=int, default=1)
-    collect.add_argument('--max-requests', type=int, default=25)
-    collect.add_argument('--max-bytes', type=int, default=4_000_000)
-    collect.add_argument('--max-seconds', type=float, default=120.0)
-    collect.add_argument('--min-delay', type=float, default=10.0)
-
-    import_raw = commands.add_parser('import-raw', help='Store a file as an immutable raw capture')
-    import_raw.add_argument('--file', type=Path, required=True)
-    import_raw.add_argument('--source', required=True, help='Source identifier, for example mamikos')
-    import_raw.add_argument('--format', default='listings-jsonl', help='Capture format (default: %(default)s)')
-
-    parse = commands.add_parser('parse', help='Parse a raw import run into staging rows')
-    parse.add_argument('--run', dest='pipeline_run', required=True, help='Raw import run ID')
-
-    clean = commands.add_parser('clean', help='Validate staged rows into a clean dataset')
-    clean.add_argument('--run', dest='pipeline_run', required=True, help='Parse run ID')
-
-    publish = commands.add_parser('publish', help='Publish a clean dataset and move current pointer')
-    publish.add_argument('--dataset', help='Clean dataset version (default: latest clean run)')
-    publish.add_argument('--clean-run', help='Clean run ID to publish')
-
-    status = commands.add_parser('status', help='Show recent runs and the current publication')
-    status.add_argument('--limit', type=int, default=20)
 
     refresh = sub.add_parser('refresh', help='Collect sources, then rebuild and check the warehouse')
     refresh.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
@@ -246,3 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, OSError, ImportError) as error:
         parser.error(str(error))
         return 2
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

@@ -62,11 +62,12 @@ matched_claimed AS (
           )
         ORDER BY
             CASE
-                WHEN a.kelurahan_name IS NOT NULL AND LOWER(BTRIM(r.advertised_area_raw)) = LOWER(BTRIM(a.kelurahan_name)) THEN 1
-                WHEN LOWER(BTRIM(r.advertised_area_raw)) = LOWER(BTRIM(a.kecamatan_name)) THEN 2
+                WHEN LOWER(BTRIM(r.advertised_area_raw)) = LOWER(BTRIM(a.kecamatan_name)) THEN 1  -- sites name the district
+                WHEN LOWER(BTRIM(r.advertised_area_raw)) = LOWER(BTRIM(a.kelurahan_name)) THEN 2
                 ELSE 3
             END,
             a.kelurahan_name IS NOT NULL,  -- a district name means the whole district
+            ST_Distance(a.geom, r.raw_point),  -- one name can exist in two cities
             a.admin_id
         LIMIT 1
     ) AS claimed ON TRUE

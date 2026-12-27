@@ -2,8 +2,7 @@
     materialized='table',
     post_hook=[
         "CREATE INDEX IF NOT EXISTS idx_fct_active_offers_geom ON {{ this }} USING GIST (serving_geom)",
-        "CREATE INDEX IF NOT EXISTS idx_fct_active_offers_gender_price ON {{ this }} (gender_policy, ordinary_rent_idr)",
-        "CREATE INDEX IF NOT EXISTS idx_fct_active_offers_h3 ON {{ this }} (h3_res9_index)"
+        "CREATE INDEX IF NOT EXISTS idx_fct_active_offers_gender_price ON {{ this }} (gender_policy, ordinary_rent_idr)"
     ]
 ) }}
 
@@ -64,12 +63,13 @@ eligible_rows AS (
         r.gender_policy,
         r.advertised_area_raw,
         r.text_sha256,
+        r.structured_min_months,
+        r.structured_availability,
 
         -- Spatial & surrounding transit/amenity fields
         loc.serving_geom,
         loc.serving_lat AS lat,
         loc.serving_lon AS lon,
-        sur.h3_res9_index,
         loc.location_confidence,
         loc.city_name,
         loc.kecamatan_name,
@@ -103,12 +103,9 @@ eligible_rows AS (
         clm.min_commitment_status,
         clm.electricity_treatment,
         clm.water_treatment,
-        clm.has_ac,
         clm.has_private_bathroom,
-        clm.has_internet,
         clm.advertised_availability,
         clm.conflicting_fields,
-        clm.reconciled_claims_json,
         sm.summary_text,
         r.redacted_text
     FROM rooms AS r
@@ -131,6 +128,23 @@ eligible_rows AS (
       AND clm.billing_period IN ('month', 'year')
       AND clm.has_prompt_injection = FALSE
       AND NULLIF(BTRIM(r.canonical_url), '') IS NOT NULL
+),
+
+-- The same room advertised on another site is one offer with a second link.
+one_per_room AS (
+    SELECT
+        e.*,
+        FIRST_VALUE(source_id) OVER (
+            PARTITION BY canonical_room_type_id
+            ORDER BY serving_geom IS NULL, LENGTH(redacted_text) DESC, offer_id
+        ) AS lead_source_id,
+        COALESCE((
+            SELECT JSONB_AGG(JSONB_BUILD_OBJECT('source', o.source_id, 'url', o.canonical_url) ORDER BY o.offer_id)
+            FROM eligible_rows AS o
+            WHERE o.canonical_room_type_id = e.canonical_room_type_id
+              AND o.source_id <> e.source_id
+        ), '[]'::jsonb) AS also
+    FROM eligible_rows AS e
 )
 
 SELECT
@@ -151,7 +165,6 @@ SELECT
     serving_geom,
     lat,
     lon,
-    h3_res9_index,
     location_confidence,
     city_name,
     kecamatan_name,
@@ -181,98 +194,30 @@ SELECT
     min_commitment_months,
     electricity_treatment,
     water_treatment,
-    has_ac,
     has_private_bathroom,
-    has_internet,
     advertised_availability,
     conflicting_fields,
     summary_text,
-    -- Pre-serialized OfferBundle base ready for FastAPI to attach live commute Route
+    -- The facts an offer is built from. Python turns them into the cited OfferBundle, in one place.
     JSONB_BUILD_OBJECT(
-        'contract_version', '1.0',
-        'data_kind', 'real',
-        'offer', JSONB_BUILD_OBJECT(
-            'offer_id', offer_id,
-            'version', 1,
-            'room_type_id', canonical_room_type_id,
-            'observation_id', 'obs-' || capture_id,
-            'source_offer_key', canonical_url,
-            'billing_interval', JSONB_BUILD_OBJECT(
-                'months', CASE WHEN billing_period = 'year' THEN 12 ELSE 1 END,
-                'status', CASE WHEN price_period_stated THEN 'observed' ELSE 'inferred' END,
-                'claim_ids', JSONB_BUILD_ARRAY('clm-' || offer_id || '-rent')
-            ),
-            'charges', JSONB_BUILD_ARRAY(
-                JSONB_BUILD_OBJECT(
-                    'charge_id', offer_id || '-rent',
-                    'offer_version', 1,
-                    'category', 'rent',
-                    'treatment', 'payable',
-                    'amount_idr', ordinary_rent_idr,
-                    'cadence', CASE WHEN billing_period = 'year' THEN 'per_interval' ELSE 'monthly' END,
-                    'due_at', 'signing',
-                    'status', CASE WHEN price_period_stated THEN 'observed' ELSE 'inferred' END,
-                    'claim_ids', JSONB_BUILD_ARRAY('clm-' || offer_id || '-rent')
-                )
-            ),
-            'minimum_commitment', JSONB_BUILD_OBJECT(
-                'months', min_commitment_months,
-                'status', min_commitment_status
-            ),
-            'availability', JSONB_BUILD_OBJECT(
-                'state', CASE WHEN advertised_availability IN ('available', 'full') THEN advertised_availability ELSE 'unknown' END,
-                'status', CASE WHEN advertised_availability IN ('available', 'full') THEN 'observed' ELSE 'unknown' END
-            )
-        ),
-        'observations', JSONB_BUILD_ARRAY(
-            JSONB_BUILD_OBJECT(
-                'observation_id', 'obs-' || capture_id,
-                'source_id', source_id,
-                'source_record_key', source_room_key,
-                'canonical_url', canonical_url,
-                'observed_at', observed_at,
-                'content_digest', text_sha256,
-                'language', 'id',
-                'data_kind', 'real'
-            )
-        ),
-        'property', JSONB_BUILD_OBJECT(
-            'property_id', canonical_property_id,
-            'display_name', COALESCE(building_title, offer_id),
-            'area', COALESCE(kecamatan_name, advertised_area_raw),
-            'location_id', CASE WHEN serving_geom IS NOT NULL THEN 'loc-' || canonical_property_id ELSE NULL END,
-            'resolution_status', resolution_status
-        ),
-        'room_type', JSONB_BUILD_OBJECT(
-            'room_type_id', canonical_room_type_id,
-            'property_id', canonical_property_id,
-            'room_label', COALESCE(room_variant_label, building_title, 'Kost')
-        ),
-        'location', CASE
-            WHEN serving_geom IS NOT NULL THEN JSONB_BUILD_OBJECT(
-                'location_id', 'loc-' || canonical_property_id,
-                'lat', lat,
-                'lon', lon,
-                'precision', 'property',
-                'location_confidence', location_confidence,
-                'source', source_id
-            )
-            ELSE NULL
-        END,
-        'routes', '[]'::jsonb,
-        'claims', JSONB_BUILD_ARRAY(
-            JSONB_BUILD_OBJECT(
-                'claim_id', 'clm-' || offer_id || '-rent',
-                'observation_id', 'obs-' || capture_id,
-                'subject_id', offer_id,
-                'field', 'rent_ordinary',
-                'raw_value', COALESCE(price_box_raw, ordinary_rent_idr::text),
-                'normalized_value', ordinary_rent_idr,
-                'unit', CASE WHEN billing_period = 'year' THEN 'idr_per_year' ELSE 'idr_per_month' END,
-                'status', CASE WHEN price_period_stated THEN 'observed' ELSE 'inferred' END,
-                'method', rent_claim_method
-            )
-        ),
-        'reconciled_claims', reconciled_claims_json
-    ) AS offer_bundle_base
-FROM eligible_rows
+        'id', offer_id,
+        'source', source_id,
+        'url', canonical_url,
+        'observed_at', observed_at,
+        'title', CONCAT_WS(', ', COALESCE(building_title, 'Kost'), room_variant_label),
+        'area', COALESCE(kecamatan_name, advertised_area_raw),
+        'gender', gender_policy,
+        'lat', lat,
+        'lon', lon,
+        'price_idr', ordinary_rent_idr,
+        'promo_idr', CASE WHEN promo_price_idr < ordinary_rent_idr THEN promo_price_idr END,
+        'price_period', billing_period,
+        'price_period_stated', price_period_stated,
+        'from_price', is_from_price,
+        'minimum_months', structured_min_months,
+        'availability', structured_availability,
+        'also', also,
+        'text', redacted_text
+    ) AS listing
+FROM one_per_room
+WHERE source_id = lead_source_id

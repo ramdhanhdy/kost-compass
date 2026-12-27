@@ -371,11 +371,18 @@ _MINIMUM_COMMITMENT = _re(
     r'(?P<count>' + _COUNT + r')\s*(?P<unit>bulan|bln|tahun|thn)\b')
 
 
+# "Anak-anak Diperbolehkan: Minimal 4 tahun" is the age of a child, not a lease.
+_ABOUT_AGE = _re(r'\b(?:anak|umur|usia|balita)')
+_AGE_AFTER = _re(r'\s*(?:ke\s*atas|old)\b')
+
+
 def find_minimum_commitment(text: str) -> list[Finding]:
     """Minimum stay commitment stated in months or years."""
     found: list[Finding] = []
     for match in _MINIMUM_COMMITMENT.finditer(text):
         start, end = match.span()
+        if _ABOUT_AGE.search(text[text.rfind('\n', 0, start) + 1:start]) or _AGE_AFTER.match(text, end):
+            continue
         count = _count(match.group('count'))
         unit = match.group('unit').lower()
         months = count * 12 if unit in ('tahun', 'thn') else count

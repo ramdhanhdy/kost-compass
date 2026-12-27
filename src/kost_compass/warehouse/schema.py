@@ -203,7 +203,7 @@ _CACHE_DDL: tuple[str, ...] = (
 CREATE TABLE IF NOT EXISTS cache.hex_routes (
     origin_h3           TEXT NOT NULL,
     dest_h3             TEXT NOT NULL,
-    mode                TEXT NOT NULL CHECK (mode IN ('ride_hailing', 'motorcycle', 'car', 'walking')),
+    mode                TEXT NOT NULL CHECK (mode IN ('transit', 'motorcycle', 'car', 'ride_hailing', 'bicycle', 'walk', 'mixed')),
     road_distance_km    NUMERIC(6,2) NOT NULL,
     outbound_minutes    INTEGER NOT NULL,
     return_minutes      INTEGER NOT NULL,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from time import perf_counter
@@ -23,8 +23,10 @@ from ..contracts.spatial import (
 )
 from ..decision import compare_offers
 from ..geo import haversine_km
+from ..ingest.listings import bundle_from_json
 from ..routing.h3_cells import latlng_to_res9_cell
 from ..routing.service import (
+    FALLBACK_ROUTE_SOURCE,
     HexRoute,
     HexRouteCache,
     InMemoryHexRouteCache,
@@ -56,7 +58,6 @@ _SERVING_CONFIDENCES = frozenset(
     {LocationConfidence.VERIFIED_POINT, LocationConfidence.BORDER_BUFFER}
 )
 
-# Exact parameterized PostGIS spatial candidate query from LLD 03 Section 8.
 POSTGIS_CANDIDATE_QUERY = """
 WITH office AS (
     SELECT ST_SetSRID(ST_MakePoint(%(office_lon)s, %(office_lat)s), 4326)::geography AS geom
@@ -65,7 +66,6 @@ SELECT
     o.offer_id,
     o.lat,
     o.lon,
-    o.h3_res9_index,
     o.location_confidence,
     o.kecamatan_name,
     o.gender_policy,
@@ -84,27 +84,19 @@ SELECT
     o.nearest_laundry_m,
     o.nearest_healthcare_m,
     o.food_places_within_300m,
-    o.offer_bundle_base,
-    hr.outbound_minutes,
-    hr.return_minutes,
-    hr.road_distance_km,
-    hr.route_source
+    o.listing::text AS listing
 FROM marts.fct_active_offers AS o
 CROSS JOIN office
-LEFT JOIN cache.hex_routes AS hr
-    ON hr.origin_h3 = o.h3_res9_index
-   AND hr.dest_h3 = %(dest_h3)s
-   AND hr.mode = %(primary_mode)s
 WHERE (
         (o.serving_geom IS NOT NULL AND ST_DWithin(o.serving_geom, office.geom, %(max_search_radius_m)s))
         OR (o.serving_geom IS NULL AND o.kecamatan_name = ANY(%(include_unpinned_districts)s))
       )
-  AND (%(gender_filter)s IS NULL OR o.gender_policy = ANY(%(gender_filter)s))
-  AND (%(max_rail_m)s IS NULL OR o.nearest_rail_distance_m <= %(max_rail_m)s)
-  AND (%(max_brt_m)s IS NULL OR o.nearest_brt_distance_m <= %(max_brt_m)s)
-  AND (%(max_gym_m)s IS NULL OR o.nearest_gym_m <= %(max_gym_m)s)
-  AND (%(max_minimarket_m)s IS NULL OR o.nearest_minimarket_m <= %(max_minimarket_m)s)
-  AND (%(max_mall_m)s IS NULL OR o.nearest_mall_m <= %(max_mall_m)s)
+  AND (%(gender_filter)s::text[] IS NULL OR o.gender_policy = ANY(%(gender_filter)s))
+  AND (%(max_rail_m)s::integer IS NULL OR o.nearest_rail_distance_m <= %(max_rail_m)s)
+  AND (%(max_brt_m)s::integer IS NULL OR o.nearest_brt_distance_m <= %(max_brt_m)s)
+  AND (%(max_gym_m)s::integer IS NULL OR o.nearest_gym_m <= %(max_gym_m)s)
+  AND (%(max_minimarket_m)s::integer IS NULL OR o.nearest_minimarket_m <= %(max_minimarket_m)s)
+  AND (%(max_mall_m)s::integer IS NULL OR o.nearest_mall_m <= %(max_mall_m)s)
 ORDER BY o.serving_geom <-> office.geom NULLS LAST
 LIMIT %(limit)s;
 """.strip()
@@ -114,7 +106,6 @@ SELECT
     o.offer_id,
     o.lat,
     o.lon,
-    o.h3_res9_index,
     o.location_confidence,
     o.kecamatan_name,
     o.gender_policy,
@@ -133,19 +124,15 @@ SELECT
     o.nearest_laundry_m,
     o.nearest_healthcare_m,
     o.food_places_within_300m,
-    o.offer_bundle_base,
-    NULL::integer AS outbound_minutes,
-    NULL::integer AS return_minutes,
-    NULL::numeric AS road_distance_km,
-    NULL::text AS route_source
+    o.listing::text AS listing
 FROM marts.fct_active_offers AS o
-WHERE (%(district_filter)s IS NULL OR o.kecamatan_name = ANY(%(district_filter)s))
-  AND (%(gender_filter)s IS NULL OR o.gender_policy = ANY(%(gender_filter)s))
-  AND (%(max_rail_m)s IS NULL OR o.nearest_rail_distance_m <= %(max_rail_m)s)
-  AND (%(max_brt_m)s IS NULL OR o.nearest_brt_distance_m <= %(max_brt_m)s)
-  AND (%(max_gym_m)s IS NULL OR o.nearest_gym_m <= %(max_gym_m)s)
-  AND (%(max_minimarket_m)s IS NULL OR o.nearest_minimarket_m <= %(max_minimarket_m)s)
-  AND (%(max_mall_m)s IS NULL OR o.nearest_mall_m <= %(max_mall_m)s)
+WHERE (%(district_filter)s::text[] IS NULL OR o.kecamatan_name = ANY(%(district_filter)s))
+  AND (%(gender_filter)s::text[] IS NULL OR o.gender_policy = ANY(%(gender_filter)s))
+  AND (%(max_rail_m)s::integer IS NULL OR o.nearest_rail_distance_m <= %(max_rail_m)s)
+  AND (%(max_brt_m)s::integer IS NULL OR o.nearest_brt_distance_m <= %(max_brt_m)s)
+  AND (%(max_gym_m)s::integer IS NULL OR o.nearest_gym_m <= %(max_gym_m)s)
+  AND (%(max_minimarket_m)s::integer IS NULL OR o.nearest_minimarket_m <= %(max_minimarket_m)s)
+  AND (%(max_mall_m)s::integer IS NULL OR o.nearest_mall_m <= %(max_mall_m)s)
 ORDER BY o.offer_id ASC
 LIMIT %(limit)s;
 """.strip()
@@ -191,7 +178,6 @@ class SpatialCandidate:
 
     entry: SpatialOfferEntry
     straight_line_km: float | None = None
-    cached_route: HexRoute | None = None
 
 
 class SpatialCatalog(Protocol):
@@ -202,8 +188,6 @@ class SpatialCatalog(Protocol):
         destination: DestinationPin | None,
         filters: SpatialFilters,
         *,
-        dest_h3: str | None = None,
-        primary_mode: TravelMode | None = None,
         limit: int = 250,
     ) -> tuple[SpatialCandidate, ...]: ...
 
@@ -364,11 +348,8 @@ class InMemorySpatialCatalog:
         destination: DestinationPin | None,
         filters: SpatialFilters,
         *,
-        dest_h3: str | None = None,
-        primary_mode: TravelMode | None = None,
         limit: int = 250,
     ) -> tuple[SpatialCandidate, ...]:
-        del dest_h3, primary_mode
         allowed_districts = {d.strip().lower() for d in filters.include_unpinned_in_districts}
         matches: list[SpatialCandidate] = []
         for entry in self._entries:
@@ -441,8 +422,6 @@ class PostGISSpatialCatalog:
         destination: DestinationPin | None,
         filters: SpatialFilters,
         *,
-        dest_h3: str | None = None,
-        primary_mode: TravelMode | None = None,
         limit: int = 250,
     ) -> tuple[str, dict[str, Any]]:
         """Return ``(sql, params)`` for the PostGIS candidate query."""
@@ -466,14 +445,10 @@ class PostGISSpatialCatalog:
             }
             return POSTGIS_NO_DESTINATION_QUERY, params
 
-        resolved_dest_h3 = dest_h3 or latlng_to_res9_cell(destination.lat, destination.lon)
-        resolved_mode = (primary_mode or destination.modes[0]).value
         params = {
             **common,
             'office_lon': destination.lon,
             'office_lat': destination.lat,
-            'dest_h3': resolved_dest_h3,
-            'primary_mode': resolved_mode,
             'max_search_radius_m': filters.max_search_radius_m,
             'include_unpinned_districts': list(filters.include_unpinned_in_districts),
         }
@@ -484,15 +459,11 @@ class PostGISSpatialCatalog:
         destination: DestinationPin | None,
         filters: SpatialFilters,
         *,
-        dest_h3: str | None = None,
-        primary_mode: TravelMode | None = None,
         limit: int = 250,
     ) -> tuple[SpatialCandidate, ...]:
         sql, params = self.build_query(
             destination,
             filters,
-            dest_h3=dest_h3,
-            primary_mode=primary_mode,
             limit=limit,
         )
         cur = self._conn.cursor()
@@ -504,17 +475,10 @@ class PostGISSpatialCatalog:
             if hasattr(cur, 'close'):
                 cur.close()
 
-        resolved_dest_h3 = params.get('dest_h3')
-        resolved_mode = TravelMode(params['primary_mode']) if 'primary_mode' in params else None
         candidates: list[SpatialCandidate] = []
         for raw_row in rows:
             data = _row_to_mapping(raw_row, columns)
-            raw_bundle = data['offer_bundle_base']
-            bundle = (
-                OfferBundle.from_json(raw_bundle)
-                if isinstance(raw_bundle, str)
-                else OfferBundle.from_dict(raw_bundle)
-            )
+            bundle = bundle_from_json(data['listing'])
             surroundings = PropertySurroundings(
                 nearest_rail_stop_name=_opt_str(data.get('nearest_rail_stop_name')),
                 nearest_rail_network=_opt_str(data.get('nearest_rail_network')),
@@ -531,11 +495,12 @@ class PostGISSpatialCatalog:
                 nearest_healthcare_m=_opt_int(data.get('nearest_healthcare_m')),
                 food_places_within_300m=_opt_int(data.get('food_places_within_300m')),
             )
-            h3_cell = _opt_str(data.get('h3_res9_index'))
+            lat, lon = _opt_float(data.get('lat')), _opt_float(data.get('lon'))
+            h3_cell = latlng_to_res9_cell(lat, lon) if lat is not None and lon is not None else None
             entry = SpatialOfferEntry(
                 offer_id=str(data['offer_id']),
-                lat=_opt_float(data.get('lat')),
-                lon=_opt_float(data.get('lon')),
+                lat=lat,
+                lon=lon,
                 h3_res9_index=h3_cell,
                 location_confidence=LocationConfidence(data['location_confidence']),
                 kecamatan_name=_opt_str(data.get('kecamatan_name'))
@@ -544,30 +509,10 @@ class PostGISSpatialCatalog:
                 surroundings=surroundings,
                 bundle=bundle,
             )
-            cached_route: HexRoute | None = None
-            if (
-                resolved_dest_h3 is not None
-                and resolved_mode is not None
-                and h3_cell is not None
-                and data.get('outbound_minutes') is not None
-                and data.get('return_minutes') is not None
-                and data.get('road_distance_km') is not None
-                and data.get('route_source') is not None
-            ):
-                cached_route = HexRoute(
-                    origin_h3=h3_cell,
-                    dest_h3=str(resolved_dest_h3),
-                    mode=resolved_mode,
-                    road_distance_km=float(data['road_distance_km']),
-                    outbound_minutes=int(data['outbound_minutes']),
-                    return_minutes=int(data['return_minutes']),
-                    route_source=str(data['route_source']),
-                )
             candidates.append(
                 SpatialCandidate(
                     entry=entry,
                     straight_line_km=_opt_float(data.get('straight_line_km')),
-                    cached_route=cached_route,
                 )
             )
         return tuple(candidates)
@@ -651,6 +596,28 @@ class SpatialSearchService:
         self.osrm_client: OsrmTableClient = osrm_client if osrm_client is not None else OsrmTableClient()
         self._now_fn = now_fn
 
+    def routes_to(
+        self, origin_cells: Iterable[str], destination: DestinationPin, modes: Sequence[TravelMode],
+    ) -> tuple[dict[tuple[str, str, TravelMode], HexRoute], tuple[int, int, int]]:
+        """Every origin cell's route by mode, and (cache hits, cache misses, routing calls)."""
+        dest_h3 = latlng_to_res9_cell(destination.lat, destination.lon)
+        keys = [(cell, dest_h3, mode) for cell in sorted(origin_cells) for mode in modes]
+        routes = dict(self.route_cache.get_many(keys)) if keys else {}
+        hits, calls, fresh = len(routes), 0, []
+        for mode in modes:
+            missing = [cell for cell, _, m in keys if m == mode and (cell, dest_h3, m) not in routes]
+            if not missing:
+                continue
+            calls += 1
+            for route in self.osrm_client.table_to_destination(
+                    missing, dest_h3, (destination.lat, destination.lon), mode):
+                routes[route.cache_key] = route
+                if route.route_source != FALLBACK_ROUTE_SOURCE:  # an estimate must not outlive the outage
+                    fresh.append(route)
+        if fresh:
+            self.route_cache.put_many(fresh)
+        return routes, (hits, len(keys) - hits, calls)
+
     def search(
         self,
         destination: DestinationPin | None,
@@ -672,8 +639,6 @@ class SpatialSearchService:
         candidates = self.catalog.query_candidates(
             destination,
             filters,
-            dest_h3=dest_h3,
-            primary_mode=scenario.mode,
             limit=limit,
         )
 
@@ -686,7 +651,6 @@ class SpatialSearchService:
         if destination is not None:
             assert dest_h3 is not None
             modes = tuple(dict.fromkeys((scenario.mode, *destination.modes)))
-            resolved_routes: dict[tuple[str, str, TravelMode], HexRoute] = {}
             origin_cell_by_offer: dict[str, str] = {}
 
             for cand in candidates:
@@ -697,44 +661,9 @@ class SpatialSearchService:
                 origin_h3 = entry.h3_res9_index or latlng_to_res9_cell(entry.lat, entry.lon)
                 origin_cell_by_offer[entry.offer_id] = origin_h3
                 unique_origin_cells.add(origin_h3)
-                if cand.cached_route is not None and cand.cached_route.cache_key not in resolved_routes:
-                    resolved_routes[cand.cached_route.cache_key] = cand.cached_route
 
-            sql_hit_keys = set(resolved_routes.keys())
-            needed_keys = list(
-                dict.fromkeys(
-                    (origin_h3, dest_h3, mode)
-                    for origin_h3 in unique_origin_cells
-                    for mode in modes
-                )
-            )
-            cache_hits += sum(1 for k in needed_keys if k in sql_hit_keys)
-            keys_to_lookup = [k for k in needed_keys if k not in resolved_routes]
-            if keys_to_lookup:
-                from_cache = self.route_cache.get_many(keys_to_lookup)
-                resolved_routes.update(from_cache)
-                cache_hits += len(from_cache)
-
-            missing_by_mode: dict[TravelMode, list[str]] = {}
-            for origin_h3, _dest, mode in needed_keys:
-                if (origin_h3, dest_h3, mode) not in resolved_routes:
-                    missing_by_mode.setdefault(mode, []).append(origin_h3)
-                    cache_misses += 1
-
-            newly_computed: list[HexRoute] = []
-            for mode, missing_origins in missing_by_mode.items():
-                osrm_calls += 1
-                computed = self.osrm_client.table_to_destination(
-                    missing_origins,
-                    dest_h3,
-                    (destination.lat, destination.lon),
-                    mode,
-                )
-                for route in computed:
-                    resolved_routes[route.cache_key] = route
-                    newly_computed.append(route)
-            if newly_computed:
-                self.route_cache.put_many(newly_computed)
+            resolved_routes, (cache_hits, cache_misses, osrm_calls) = self.routes_to(
+                unique_origin_cells, destination, modes)
 
             prepared_bundles: list[OfferBundle] = []
             for cand in candidates:

@@ -184,6 +184,7 @@ class TaskRouteConfig:
                 tier_2=tier_2,
                 shadow_providers=shadow_providers,
             ),
+            'water_billing': FieldRoute(task=Task.EXTRACT, field='water_billing'),
             'availability': FieldRoute(
                 task=Task.EXTRACT,
                 field='availability',
@@ -217,7 +218,7 @@ class TaskRouteConfig:
         rows: list[dict[str, Any]] = []
         for name, route in self.routes.items():
             t1_provider = providers.get(route.tier_1) or providers.get('rules')
-            t1_version = _provider_version(t1_provider.info(route.task)) if t1_provider else 'rules-1'
+            t1_version = _provider_version(t1_provider.info(route.task)) if t1_provider else 'rules-2'
             rows.append({
                 'task': route.task.value,
                 'field': name,

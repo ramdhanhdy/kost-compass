@@ -44,9 +44,6 @@ pois AS (
 geom_metrics AS (
     SELECT
         g.serving_geom,
-        -- Deterministic ~150m spatial cell key compatible with cache.hex_routes without extra C extensions
-        ('cell9:' || TO_CHAR(ROUND(g.serving_lat::numeric, 3), 'FM990.000') || ':' || TO_CHAR(ROUND(g.serving_lon::numeric, 3), 'FM990.000'))::text AS h3_res9_index,
-
         rail.stop_id AS nearest_rail_stop_id,
         rail.stop_name AS nearest_rail_stop_name,
         rail.network AS nearest_rail_network,
@@ -145,7 +142,6 @@ geom_metrics AS (
 SELECT
     vp.source_id,
     vp.source_room_key,
-    gm.h3_res9_index,
     gm.nearest_rail_stop_id,
     gm.nearest_rail_stop_name,
     gm.nearest_rail_network,

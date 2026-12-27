@@ -1,7 +1,7 @@
 """Collected listings as contract offers.
 
-Input is one JSON object per line: the price a site shows in its own price box, a map point
-and the redacted listing text. Rent comes only from the price box, because free text mixes
+Input is one ``listing`` from ``marts.fct_active_offers``: the price a site shows in its own
+price field, a checked map point and the redacted listing text. Rent comes only from the price box, because free text mixes
 room rent with guest fees and prices of other rooms. Everything else is read from the text,
 and every value cites the characters it came from.
 """
@@ -11,12 +11,12 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from math import ceil
-from pathlib import Path
 from typing import Any
 
 from ..contracts import (
-    CONTRACT_VERSION, ClaimField, ContractError, FieldError, OfferBundle, Unit, parse_json, text_digest,
+    CONTRACT_VERSION, ClaimField, OfferBundle, Unit, format_idr, parse_json, text_digest,
 )
 from ..geo import haversine_km
 
@@ -90,8 +90,6 @@ _VACANT = re.compile(
 
 def distances(row: Mapping[str, Any]) -> dict[str, float]:
     """Straight-line kilometres to each destination."""
-    if row.get('km') is not None:
-        return {key: row['km'][key] for key in DESTINATIONS if key in row['km']}
     if row['lat'] is None:
         return {}
     return {key: round(haversine_km(row['lat'], row['lon'], lat, lon), 1) for key, (_, lat, lon) in DESTINATIONS.items()}
@@ -111,12 +109,29 @@ def _amount(number: str, unit: str | None) -> int | None:
     return value * 1000 if unit in ('ribu', 'rb', 'k') else value
 
 
+_STATES = {'available': 'Status di halaman iklan: tersedia', 'full': 'Status di halaman iklan: penuh'}
+
+
+def _price_box(row: Mapping[str, Any]) -> str | None:
+    if row['price_idr'] is None:
+        return None
+    period = {'month': ' per bulan', 'year': ' per tahun'}[row['price_period']] if row['price_period_stated'] else ''
+    promo = f", promo {format_idr(row['promo_idr'])}" if row['promo_idr'] is not None else ''
+    return ('mulai ' if row['from_price'] else '') + format_idr(row['price_idr']) + period + promo
+
+
 class _Builder:
     def __init__(self, row: Mapping[str, Any]):
         self.row, self.id = row, row['id']
-        self.head = f"Harga di halaman iklan: {row['box']}"
+        self.box = _price_box(row)
+        lines = [f'Harga di halaman iklan: {self.box or "tidak tercantum"}']
+        if row['minimum_months']:
+            lines.append(f"Minimum sewa {row['minimum_months']} bulan")
+        if row['availability'] in _STATES:
+            lines.append(_STATES[row['availability']])
+        self.head = '\n'.join(lines)
         self.text = f"{self.head}\n{row['text']}".strip()
-        self.parser = 'listings-1'
+        self.parser = 'listings-2'
         self.sha = text_digest(self.text)
         self.claims: list[dict] = []
 
@@ -142,7 +157,8 @@ class _Builder:
 
     def charges(self) -> list[dict]:
         row, price = self.row, self.row['price_idr']
-        box = _Span(len(self.head) - len(row['box']), len(self.head)) if row['box'] else None
+        start = len('Harga di halaman iklan: ')
+        box = _Span(start, start + len(self.box)) if self.box else None
         yearly = row['price_period'] == 'year'
         rent = self.charge('rent', due_at='signing', cadence='per_interval' if yearly else 'monthly')
         if price is not None and box:
@@ -258,6 +274,11 @@ class _Builder:
                 availability = {'state': state, 'status': 'observed', 'claim_ids': [
                     self.claim(ClaimField.AVAILABILITY, match, state, Unit.LABEL)]}
                 break
+        else:
+            if stated := _STATES.get(row['availability']):
+                at_line = self.text.index(stated)
+                availability = {'state': row['availability'], 'status': 'observed', 'claim_ids': [self.claim(
+                    ClaimField.AVAILABILITY, _Span(at_line, at_line + len(stated)), row['availability'], Unit.LABEL)]}
         place = f'loc-{self.id}' if row['lat'] is not None else None
         return OfferBundle.from_dict({
             'contract_version': CONTRACT_VERSION, 'data_kind': 'real',
@@ -277,7 +298,7 @@ class _Builder:
             'room_type': {'room_type_id': f'room-{self.id}', 'property_id': f'prop-{self.id}',
                           'room_label': ROOM_LABELS[row.get('gender')] + (', harga mulai dari' if row['from_price'] else ''),
                           'facilities': facilities},
-            'location': {'location_id': place, 'lat': row['lat'], 'lon': row['lon'], 'precision': row['precision'],
+            'location': {'location_id': place, 'lat': row['lat'], 'lon': row['lon'], 'precision': 'property',
                          'source': row['source']} if place else None,
             'routes': self.routes(), 'claims': self.claims,
             'texts': [{'text_id': f'txt-{self.id}', 'observation_id': f'obs-{self.id}', 'language': 'id',
@@ -288,21 +309,7 @@ def bundle_from_row(row: Mapping[str, Any]) -> OfferBundle:
     return _Builder(row).bundle()
 
 
-def read_listings(path: Path) -> tuple[OfferBundle, ...]:
-    """Every row must be valid; a bad one names its line."""
-    bundles, seen = [], set()
-    for number, line in enumerate(path.read_text(encoding='utf-8').split('\n'), 1):
-        if not line.strip():
-            continue
-        try:
-            bundle = bundle_from_row(parse_json(line))
-        except ContractError as error:
-            raise ContractError(error.under(f'line {number}')) from None
-        except (KeyError, TypeError) as error:
-            raise ContractError([FieldError(f'line {number}', 'invalid_row', f'missing or wrong field: {error}')]) from None
-        if bundle.offer_id in seen:
-            raise ContractError([FieldError(f'line {number}.id', 'duplicate_id', f'{bundle.offer_id} appears twice')])
-        seen.add(bundle.offer_id)
-        bundles.append(bundle)
-    return tuple(bundles)
-
+@lru_cache(maxsize=20_000)
+def bundle_from_json(listing: str) -> OfferBundle:
+    """An unchanged listing is read once per process."""
+    return bundle_from_row(parse_json(listing))

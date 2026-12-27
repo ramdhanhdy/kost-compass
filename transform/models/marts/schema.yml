@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: fct_active_offers
-    description: "Primary PostGIS-indexed serving table of active room offers with precomputed surroundings and OfferBundle JSONB."
+    description: "Primary PostGIS-indexed serving table of active room offers with precomputed surroundings; one row per room across sites."
     columns:
       - name: offer_id
         tests:
@@ -29,7 +29,7 @@ models:
           - not_null
           - accepted_values:
               values: ['verified_point', 'border_buffer', 'district_mismatch', 'malformed_or_missing']
-      - name: offer_bundle_base
+      - name: listing
         tests: [not_null]
 
   - name: fct_quarantined_listings
