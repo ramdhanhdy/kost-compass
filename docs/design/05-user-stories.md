@@ -140,7 +140,7 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 
 ### Yang perlu dicek saat survei
 
-**Status:** approved and built, 28 December 2026.
+**Status:** approved and built, 27 December 2026.
 
 **Story.** As someone about to visit a kost, I want to know what earlier guests complained about, so that I check exactly that while I am there.
 
