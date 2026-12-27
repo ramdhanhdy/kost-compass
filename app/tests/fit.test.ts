@@ -14,16 +14,15 @@ test('the monthly cost is rent plus electricity, and a destination never changes
   assert.equal(fit(kost('a', [{}]), { ...ANY, goal })?.cost, 2_000_000 + ELECTRICITY)
 })
 
-test('distance needs both a destination and a position', () => {
+test('distance needs a destination', () => {
   const near = away(kost('a', [{}]), { ...ANY, goal })
   assert.ok(near !== null && near > 1.8 && near < 2.0)
   assert.equal(away(kost('a', [{}]), ANY), null)
-  assert.equal(away(kost('a', [{}], { lat: undefined, lon: undefined }), { ...ANY, goal }), null)
 })
 
-test('nearest first, with unknown positions last', () => {
-  const list = [kost('unplaced', [{ rent: 1e6 }], { lat: undefined, lon: undefined }), kost('far', [{ rent: 1e6 }], { lat: -6.4 }), kost('near', [{ rent: 3e6 }])]
-  assert.deepEqual(fits(list, { ...ANY, goal }, true).map((f) => f.building.id), ['near', 'far', 'unplaced'])
+test('nearest first when asked', () => {
+  const list = [kost('far', [{ rent: 1e6 }], { lat: -6.4 }), kost('near', [{ rent: 3e6 }])]
+  assert.deepEqual(fits(list, { ...ANY, goal }, true).map((f) => f.building.id), ['near', 'far'])
 })
 
 test('full rooms stay out until asked for, and a free room leads a cheaper unknown one', () => {

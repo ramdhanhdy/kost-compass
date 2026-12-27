@@ -7,7 +7,7 @@
   import Start from './Start.svelte'
   import Where from './Where.svelte'
   import Who from './Who.svelte'
-  import { GENDERS, WALK_M, located, rp } from './lib/fit.ts'
+  import { GENDERS, WALK_M, rp } from './lib/fit.ts'
   import type { KostMap } from './lib/map.ts'
   import { store } from './lib/store.svelte.ts'
 
@@ -57,7 +57,7 @@
   let frame = 0
   let later: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
-    const [m, list, look] = [map, store.pinned, { selected: store.selected, hovered: store.hovered, saved: store.saved }]
+    const [m, list, look] = [map, store.matches, { selected: store.selected, hovered: store.hovered, saved: store.saved }]
     void store.view
     if (!m) return
     // The list answers first; pins follow right after that frame is on screen.
@@ -75,7 +75,7 @@
       const shared = new URLSearchParams(location.search).get('kost')
       const b = store.listings?.buildings.find((x) => x.id === shared)
       if (b) {
-        if (located(b)) store.target = { point: b, zoom: 15 }
+        store.target = { point: b, zoom: 15 }
         store.selected = b.id
       } else if (store.started && c.goal) store.target = { point: c.goal, zoom: 13.5 }
       if (store.started) startMap()
@@ -101,7 +101,7 @@
     store.selected = id
   }
   function widen() {
-    const points = store.pinned.map((f) => f.building).filter(located)
+    const points = store.matches.map((f) => f.building)
     if (map && points.length) map.showAll(points)
   }
 
@@ -178,7 +178,7 @@
     {#if pop}
       <div class="pop" id="pop" role="dialog" aria-label="Pilihan" style:left="{popLeft}px">
         {#if pop === 'money'}
-          <h2>Budget per bulan</h2><p>Sewa dan listrik, belum termasuk ongkos jalan</p><Budget />
+          <h2>Budget per bulan</h2><p>Sewa dan listrik</p><Budget />
         {:else if pop === 'who'}
           <h2>Jenis kost</h2><p>Boleh pilih lebih dari satu</p><Who />
         {:else}
@@ -198,7 +198,7 @@
         <div class="head">
           <div>
             <h1 aria-live="polite">{store.listings ? `${store.matches.length} kost ${store.onlySaved ? 'tersimpan' : 'cocok'}` : 'Memuat kost'}</h1>
-            <p>{store.here.length} di area peta ini{store.unplaced.length ? `, ${store.unplaced.length} lokasinya belum pasti` : ''}</p>
+            <p>{store.here.length} di area peta ini</p>
           </div>
           {#if c.goal && store.here.length}<button class="sort" onclick={() => (store.nearest = !store.nearest)}>Urut: {store.nearest ? 'terdekat' : 'termurah'}</button>{/if}
         </div>

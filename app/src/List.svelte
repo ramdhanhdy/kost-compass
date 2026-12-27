@@ -20,10 +20,6 @@
       if (some.length && HEADS[state]) out.push({ key: state, head: HEADS[state], note: `${some.length} kost` })
       for (const fit of some) out.push({ key: fit.building.id, fit })
     }
-    if (store.unplaced.length) {
-      out.push({ key: 'unplaced', head: 'Lokasi belum pasti', note: 'Tidak tampil di peta' })
-      for (const fit of store.unplaced) out.push({ key: fit.building.id, fit })
-    }
     return out
   })
   const ideas = $derived.by(() => (store.here.length || !store.listings ? [] : loosen(store.buildings, store.choice)))
@@ -52,9 +48,9 @@
   {:else if store.listings && !store.here.length}
     <div class="empty">
       <h2>{store.onlySaved && !store.saved.size ? 'Belum ada kost tersimpan' : 'Belum ada yang cocok di area ini'}</h2>
-      <p>{store.onlySaved && !store.saved.size ? 'Ketuk tanda hati di kost yang kamu suka.' : ideas.length || store.pinned.length ? 'Coba salah satu:' : 'Coba ubah pilihanmu.'}</p>
-      {#if store.pinned.length}<button class="fix" onclick={onwiden}>Lihat area yang lebih luas<b>{store.pinned.length} kost</b></button>{/if}
-      {#if !store.pinned.length}
+      <p>{store.onlySaved && !store.saved.size ? 'Ketuk tanda hati di kost yang kamu suka.' : ideas.length || store.matches.length ? 'Coba salah satu:' : 'Coba ubah pilihanmu.'}</p>
+      {#if store.matches.length}<button class="fix" onclick={onwiden}>Lihat area yang lebih luas<b>{store.matches.length} kost</b></button>{/if}
+      {#if !store.matches.length}
         {#each ideas as idea}<button class="fix" onclick={() => store.set(idea.change)}>{idea.label}<b>{idea.count} kost</b></button>{/each}
       {/if}
     </div>

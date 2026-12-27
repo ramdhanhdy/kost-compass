@@ -6,7 +6,7 @@ export type Point = { lat: number; lon: number }
 export type Place = Point & { name: string }
 /** A missing field means the ad does not say. */
 export type Room = { name?: string; gender?: Gender; rent: number; bath?: boolean; electricity?: boolean; state: State; url?: string }
-export type Building = Partial<Point> & {
+export type Building = Point & {
   id: string; name: string; area?: string; city?: string; url: string; photo?: string; rail_m?: number; brt_m?: number; rooms: Room[]
 }
 export type Listings = {
@@ -32,11 +32,10 @@ export function km(a: Point, b: Point): number {
   return 12_742 * Math.asin(Math.sqrt(x))
 }
 
-export const located = (b: Building): b is Building & Point => b.lat != null && b.lon != null
 export const inside = (box: Box, p: Point) => p.lat >= box.south && p.lat <= box.north && p.lon >= box.west && p.lon <= box.east
 
 /** Straight-line kilometres to the destination. Not a route: nothing here knows the roads. */
-export const away = (b: Building, c: Choice): number | null => (c.goal && located(b) ? km(b, c.goal) : null)
+export const away = (b: Building, c: Choice): number | null => (c.goal ? km(b, c.goal) : null)
 
 /** The best room of a building under these choices, or null: one that is free before one that is cheap. */
 export function fit(building: Building, c: Choice): Fit | null {
@@ -60,7 +59,7 @@ export function fit(building: Building, c: Choice): Fit | null {
 export function fits(buildings: Building[], c: Choice, near = false): Fit[] {
   const found = buildings.map((b) => fit(b, c)).filter((f) => f !== null)
   return found.sort((a, b) => RANK[a.state] - RANK[b.state]
-    || (near ? (a.away ?? 1e9) - (b.away ?? 1e9) : 0) || a.cost - b.cost)
+    || (near ? (a.away ?? 0) - (b.away ?? 0) : 0) || a.cost - b.cost)
 }
 
 export type Loosen = { change: Partial<Choice>; label: string; count: number }

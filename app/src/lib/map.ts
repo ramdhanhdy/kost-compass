@@ -1,6 +1,6 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { located, rp, tag, type Box, type Fit, type Place, type Point } from './fit.ts'
+import { rp, tag, type Box, type Fit, type Place, type Point } from './fit.ts'
 
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_'
 const HOME: Point = { lat: -6.262, lon: 106.808 }
@@ -71,13 +71,12 @@ export class KostMap {
   draw(list: Fit[], { selected, hovered, saved }: Look) {
     const area = this.map.getBounds().pad(0.15)
     const lit = (f: Fit) => f.building.id === selected || f.building.id === hovered
-    const shown = list.filter((f) => located(f.building) && area.contains([f.building.lat, f.building.lon]))
+    const shown = list.filter((f) => area.contains([f.building.lat, f.building.lon]))
     if (selected || hovered) shown.sort((a, b) => Number(lit(b)) - Number(lit(a)))
     const taken: L.Point[] = []
     const seen = new Set<string>()
     for (const f of shown) {
       const b = f.building
-      if (!located(b)) continue
       const at = this.map.project([b.lat, b.lon])
       const tight = taken.some((q) => Math.abs(q.x - at.x) < 66 && Math.abs(q.y - at.y) < 33)
       if (!tight) taken.push(at)

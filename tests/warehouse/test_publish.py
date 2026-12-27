@@ -25,8 +25,8 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(set(building['rooms'][1]), {'name', 'rent', 'state'})
         self.assertNotIn('brt_m', building)
 
-    def test_a_building_without_a_checked_pin_has_none(self):
-        self.assertNotIn('lat', buildings([offer(lat=None, lon=None)])[0])
+    def test_a_building_the_map_cannot_show_is_left_out(self):
+        self.assertEqual(buildings([offer(lat=None, lon=None)]), [])
 
     def test_photos_are_asked_for_at_card_size(self):
         self.assertEqual(card_photo('https://images.rukita.co/a.jpg?tr=c-at_max%2Cw-1200'), 'https://images.rukita.co/a.jpg?tr=w-256,h-256,fo-auto')

@@ -17,7 +17,9 @@ SELECT canonical_property_id AS building, building_title AS name, room_variant_l
        ordinary_rent_idr AS rent, electricity_treatment AS electricity, has_private_bathroom AS bath,
        advertised_availability AS state, nearest_rail_distance_m AS rail_m, nearest_brt_distance_m AS brt_m,
        canonical_url AS url
-FROM marts.fct_active_offers WHERE billing_period = 'month' ORDER BY canonical_property_id, ordinary_rent_idr, offer_id
+FROM marts.fct_active_offers WHERE billing_period = 'month'
+  AND canonical_property_id IN (SELECT canonical_property_id FROM marts.fct_active_offers WHERE lat IS NOT NULL)
+ORDER BY canonical_property_id, ordinary_rent_idr, offer_id
 """
 _STATIONS = """
 SELECT DISTINCT ON (stop_name, network) stop_name AS name, network AS kind, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon
@@ -52,7 +54,7 @@ def _place(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def buildings(offers: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Rooms grouped by building. A missing key means the ads do not say."""
+    """Rooms grouped by building, only where the map can show it. A missing key means the ads do not say."""
     found: dict[str, dict[str, Any]] = {}
     for offer in offers:
         building = found.setdefault(offer['building'], {
@@ -68,7 +70,7 @@ def buildings(offers: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
             'name': offer['label'], 'gender': offer['gender'], 'rent': offer['rent'], 'bath': offer['bath'],
             'electricity': {'included': True, 'separate': False}.get(offer['electricity']), 'state': offer['state'],
             'url': offer['url'] if offer['url'] != building['url'] else None}))
-    return [_present(building) for building in found.values()]
+    return [_present(building) for building in found.values() if 'lat' in building]
 
 
 def publish(conn: Any, target: Path) -> dict[str, int]:

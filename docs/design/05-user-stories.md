@@ -25,7 +25,9 @@ Cost breakdown belongs in Detail kost. "What if I go to the office more often" b
 - The unit is a **building**, with its room types inside.
 - The main price is rent plus electricity. The advertised rent sits beside it.
 - Budget and price never include travel: everyone travels differently, and we have no accurate routes yet. A destination adds the straight-line distance, and nothing more.
-- An estimate is marked "perkiraan". A missing fact reads "Tanya pemilik".
+- An estimate is marked with ±. A missing fact the renter needs reads "Tanya pemilik".
+- No caveats. The screen says what a figure is ("Sewa dan listrik"), never what it leaves out.
+- Only kosts with a checked position are published, so every count matches the map.
 - No evidence, claims, confidence, sources of extraction or review states. The link to the original ad stays, because that is where the renter makes contact.
 - A destination is optional. Without one, no distance appears.
 - Interface text is Indonesian.
@@ -70,7 +72,6 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 - **First visit:** South Jakarta, all available kosts, no distances.
 - **Nothing fits:** name the limit that removes the most and offer to loosen it, with the number of kosts it brings back.
-- **No map position:** 60 of 444 rooms. Listed under "Lokasi belum pasti", never pinned.
 - **Availability unknown:** shown below the available ones, marked "Tanya ketersediaan".
 - **Phone:** map on top, list as a sheet pulled up over it.
 
@@ -78,7 +79,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 - A first-time visitor reaches a saved kost without instructions.
 - Budget, resident and destination can each be changed without leaving the page.
-- The number of results is always visible: all matches, how many are in view, and how many have no certain location.
+- The number of results is always visible: all matches, and how many are in view.
 
 ### What the data supports today
 
@@ -92,7 +93,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 | Deposit | 32 |
 
 - Deposit and minimum stay are too rare to filter by. They belong in Detail kost.
-- Photos are shown, linked from the original ad. Decided: they help the renter and the person who posted. 155 of 183 buildings have one.
+- Photos are shown, linked from the original ad. Decided: they help the renter and the person who posted. 137 of the 138 published buildings have one.
 - Travel time and cost wait for real routes. When we have them, they are an optional figure the renter sets up, still outside the budget.
 - Searching for a place by name needs a place-search service. Today only coordinates work.
 

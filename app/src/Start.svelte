@@ -75,7 +75,7 @@
         <button class="quiet" onclick={() => choose(null)}>Belum tahu</button>
       {:else if step === 2}
         <h1 tabindex="-1" bind:this={title}>Budget sebulan berapa?</h1>
-        <p class="why">Untuk sewa dan listrik. Ongkos jalan belum termasuk.</p>
+        <p class="why">Sewa dan listrik.</p>
         <Budget />
         <p class="count" aria-live="polite">{count ? `${count} kost cocok` : 'Belum ada yang cocok'}</p>
         <button class="main" onclick={() => show(3)}>Lanjut</button>

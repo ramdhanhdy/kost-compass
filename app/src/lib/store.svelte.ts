@@ -1,4 +1,4 @@
-import { ANY, fit, fits, inside, located, type Box, type Choice, type Fit, type Listings, type Place } from './fit.ts'
+import { ANY, fit, fits, inside, type Box, type Choice, type Fit, type Listings, type Place } from './fit.ts'
 
 const KEY = 'kost-compass'
 type Kept = { choice: Choice; saved: string[]; started: boolean }
@@ -35,12 +35,10 @@ class Store {
   /** Only the destination: what someone saved, or was sent, stays visible whatever the filters say. */
   private unfiltered = $derived<Choice>({ ...ANY, full: true, goal: this.choice.goal })
   matches: Fit[] = $derived(fits(this.buildings, this.onlySaved ? this.unfiltered : this.choice, this.nearest && this.choice.goal !== null))
-  pinned = $derived(this.matches.filter((f) => located(f.building)))
   here = $derived.by(() => {
     const box = this.view
-    return box ? this.pinned.filter((f) => located(f.building) && inside(box, f.building)) : this.pinned
+    return box ? this.matches.filter((f) => inside(box, f.building)) : this.matches
   })
-  unplaced = $derived(this.matches.filter((f) => !located(f.building)))
   open = $derived.by(() => {
     if (this.selected === null) return null
     const building = this.listings?.buildings.find((b) => b.id === this.selected)
