@@ -18,7 +18,7 @@ Pages are settled one at a time: story, mockup, approval, then the next page.
 2. **Detail kost**: is this one right, and what will I really pay?
 3. **Simpanan**: which of my favourites do I contact first?
 
-Cost breakdown belongs in Detail kost. "What if I go to the office more often" belongs in Simpanan. Neither is a page.
+Cost breakdown belongs in Detail kost. It is not a page.
 
 ## Rules for every page
 
@@ -192,4 +192,43 @@ Of the 138 published buildings, how many ads mention it:
 
 ## Page 3: Simpanan
 
-Written after page 2 is approved.
+**Status:** story written and mocked up on real data in `sketches/03-simpanan/`, 27 December 2026. Waiting for approval.
+
+**Story.** As someone who liked five kosts that cost about the same, I want to see which one to contact first and how they really differ, so that I do not reopen every ad or spend a day visiting the wrong ones.
+
+**Opens from** the heart button in Cari. It is its own page. Back returns to the same map and list.
+
+### What the person does
+
+1. **Sees who to contact first.** Four groups in this order: "Hubungi dulu", "Cadangan" (Nilai kost below 55), "Sudah dihubungi", "Penuh". In the first group "Layak disurvei" comes before "Cukup layak". Within the same verdict, a room that is available comes before one that has to be asked about, then the highest Nilai kost.
+2. **Reads why.** Each card shows the monthly cost, distance, availability, Nilai kost and its strongest reason. The cheapest, the nearest and the highest value among kosts that are not full carry that word.
+3. **Compares.** "Bandingkan" puts every saved kost side by side, without picking them first. Only what differs gets a row; what is the same everywhere is one line at the bottom. The best cost, distance and value stand out. The names stay in view while scrolling down.
+4. **Contacts.** "Hubungi pemilik" opens the same ready message as Detail kost. Opening the ad from there moves the kost to "Sudah dihubungi". A tick on the card does the same, and undoes it.
+5. **Keeps the answer.** A contacted kost has one line for notes, such as the deposit or the visit day. The note also shows in the comparison.
+6. **Drops one.** Tapping the heart removes it, with "Urungkan" for a few seconds.
+
+### Smaller stories
+
+- As someone who saved one room type, I want that room's price and facilities here, not the cheapest one in the building.
+- As someone choosing with family, I want to send all my saved kosts in one link.
+- As someone planning visits, I want to see only my saved kosts on the map.
+- As someone who comes back after a week, I want to see what changed: "Turun Rp200 rb", "Sekarang penuh", "Iklannya sudah tidak ada".
+
+### States
+
+- **Nothing saved:** one line on how to save, and a button back to the search.
+- **One saved:** no comparison and no "Termurah".
+- **The ad is gone:** the kost stays with its name and last price until the person removes it. Saving therefore keeps the name, room, cost and availability, not only the id.
+- **A shared link:** shows the sender's kosts without touching the visitor's own; "Simpan semua" adds them.
+
+### Done when
+
+- With six saved kosts, the first one to contact and the reason are visible without scrolling or opening an ad.
+- The comparison never repeats a fact that is the same for all.
+- Nothing saved disappears without the person removing it.
+
+### What the data supports today
+
+- Every fact on the page already exists for Detail kost. Nothing new has to be collected.
+- Saved kosts, notes and ticks stay in the browser of that phone. There is no account; the shared link also carries the list to another device, without the notes.
+- Changes since saving need no price history on our side: the page compares what was kept with today's file.
