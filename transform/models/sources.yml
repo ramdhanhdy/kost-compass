@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    description: "Immutable landing zone for per-source unpacked captures, evidence runs, and Jabodetabek GIS reference layers."
+    tables:
+      - name: mamikos_captures
+        description: "Unpacked Mamikos capture envelopes (active & shadow benchmark)."
+      - name: rukita_captures
+        description: "Unpacked Rukita capture envelopes (active & shadow benchmark)."
+      - name: cove_captures
+        description: "Unpacked Cove capture envelopes (active & shadow benchmark)."
+      - name: pinhome_captures
+        description: "Unpacked Pinhome capture envelopes (active & shadow benchmark)."
+      - name: infokost_captures
+        description: "Unpacked Infokost capture envelopes (active & shadow benchmark)."
+      - name: sewakost_captures
+        description: "Unpacked SewaKost capture envelopes (active & shadow benchmark)."
+      - name: evidence_runs
+        description: "Open-provider execution envelopes for extract, classify, and summarize tasks."
+      - name: extracted_claims
+        description: "Span-verified and rejected claims/classifications from all active and shadow providers."
+      - name: extracted_summaries
+        description: "Template and LLM offer summaries verified against cited claim IDs."
+      - name: admin_polygons
+        description: "Jabodetabek BIG/BPS Kecamatan and Kelurahan MultiPolygon boundaries."
+      - name: transit_stops
+        description: "Public transit nodes for MRT, LRT, KRL Commuter Line, and TransJakarta BRT."
+      - name: osm_pois
+        description: "OpenStreetMap / Overture daily-needs and lifestyle POIs."

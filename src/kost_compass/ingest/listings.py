@@ -21,9 +21,8 @@ from ..contracts import (
 from ..geo import haversine_km
 
 SOURCES = {'mamikos': 'Mamikos', 'infokost': 'Infokost', 'pinhome': 'Pinhome', 'sewakost': 'SewaKost',
-           'rukita': 'Rukita'}
+           'rukita': 'Rukita', 'cove': 'Cove'}
 
-EXCERPTS = 'listings-1-excerpts'  # parser version of rows made by ``shareable``
 ROOM_LABELS = {'putri': 'Kost putri', 'putra': 'Kost putra', 'campur': 'Kost campur', None: 'Kost'}
 
 # Places a renter may travel to regularly: public landmarks, not anyone's address.
@@ -90,22 +89,12 @@ _VACANT = re.compile(
 
 
 def distances(row: Mapping[str, Any]) -> dict[str, float]:
-    """Straight-line kilometres to each destination. A shared row carries these instead of its map point."""
+    """Straight-line kilometres to each destination."""
     if row.get('km') is not None:
         return {key: row['km'][key] for key in DESTINATIONS if key in row['km']}
     if row['lat'] is None:
         return {}
     return {key: round(haversine_km(row['lat'], row['lon'], lat, lon), 1) for key, (_, lat, lon) in DESTINATIONS.items()}
-
-
-def shareable(row: Mapping[str, Any]) -> dict[str, Any]:
-    """The row without listing text or map point: only the short phrases that a value came from."""
-    bundle = bundle_from_row(row)
-    head = bundle.texts[0].text.index('\n') if '\n' in bundle.texts[0].text else len(bundle.texts[0].text)
-    phrases = sorted({(c.evidence_ref.start, c.raw_value) for c in bundle.claims if c.evidence_ref.start > head})
-    lines = list(dict.fromkeys(re.sub(r'\s+', ' ', text).strip() for _, text in phrases))
-    return {**row, 'text': '\n'.join(lines), 'excerpts': True, 'lat': None, 'lon': None, 'precision': 'unknown',
-            'km': distances(row)}
 
 
 def _amount(number: str, unit: str | None) -> int | None:
@@ -127,7 +116,7 @@ class _Builder:
         self.row, self.id = row, row['id']
         self.head = f"Harga di halaman iklan: {row['box']}"
         self.text = f"{self.head}\n{row['text']}".strip()
-        self.parser = EXCERPTS if row.get('excerpts') else 'listings-1'
+        self.parser = 'listings-1'
         self.sha = text_digest(self.text)
         self.claims: list[dict] = []
 

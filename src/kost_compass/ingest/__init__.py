@@ -1,6 +1,6 @@
 """Local import, source policy, redaction and the connector boundary.
 
-Nothing in this package opens a network connection.
+Connectors receive an injected transport; importing this package opens no connection.
 """
 
 from .connector import Bounds, Connector, Response, RunReport, Transport, run_connector

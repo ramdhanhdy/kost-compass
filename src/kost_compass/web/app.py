@@ -16,14 +16,33 @@ from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from ..contracts import ContractError, Store
+from ..contracts import ContractError, DestinationPin, SpatialFilters, Store, TravelMode
 from ..decision import compare_offers
-from ..ingest.listings import DESTINATIONS, EXCERPTS
+from ..geo import haversine_km
+from ..ingest.listings import DESTINATIONS
+from ..routing.h3_cells import latlng_to_res9_cell
+from ..routing.service import attach_office_routes
 from . import present
 from .api import router
 from .errors import ApiError, body, field_views
+from .spatial import (
+    InMemorySpatialCatalog,
+    SpatialCandidate,
+    SpatialCatalog,
+    SpatialSearchService,
+    create_spatial_router,
+)
 from .state import (
-    FILTERS, OVERRIDE, AppState, filter_choices, filtered, is_state_key, load_state, scenario_from_params,
+    FILTERS,
+    OFFICE_PIN_KEYS,
+    OVERRIDE,
+    AppState,
+    filter_choices,
+    filtered,
+    is_state_key,
+    load_state,
+    parse_office_pin_params,
+    scenario_from_params,
 )
 
 LOOPBACK_HOSTS = ('127.0.0.1', 'localhost', '::1')
@@ -35,7 +54,6 @@ _PAGES = {
     'biaya': ('/biaya', 'Rincian biaya', 'Biaya'),
     'perubahan': ('/perubahan', 'Perjalanan', 'Perjalanan'),
     'bukti': ('/bukti', 'Detail iklan', 'Detail'),
-    'evaluasi': ('/evaluasi', 'Evaluasi', 'Evaluasi'),
 }
 mimetypes.add_type('font/woff2', '.woff2')  # not in every system's table
 _HEADERS = {
@@ -70,23 +88,31 @@ class _Page:
         everything = self.state.offers
         self.real = self.state.listings is not None
         self.choices = filter_choices(everything) if self.real else None
-        self.excerpts = self.real and any(o.observations[0].parser_version == EXCERPTS for o in everything[:1])
         params = dict(self.kept)
-        self.travels = not self.real or params.get('tempat', '') in DESTINATIONS
+        self.errors: list[dict] = []
+        office_pin: tuple[str, float, float] | None = None
+        radius_m = 10_000
+        if self.real:
+            try:
+                office_pin, radius_m = parse_office_pin_params(params)
+            except ContractError as error:
+                self.errors = field_views(error.errors)
+        self.travels = not self.real or office_pin is not None or params.get('tempat', '') in DESTINATIONS
         if not self.travels:
-            self.kept = [(k, v) for k, v in self.kept if k not in ('hari', 'menit', 'moda', 'tempat')
+            self.kept = [(k, v) for k, v in self.kept if k not in ('hari', 'menit', 'moda', 'tempat', *OFFICE_PIN_KEYS)
                          and (k, v) != ('tujuan', 'fastest_commute')]
         offers = filtered(everything, params) if self.real else everything
+        if self.real and office_pin is not None:
+            offers = _attach_custom_pin_routes(request.app.state.spatial_service, offers, office_pin, radius_m)
         self.total, self.filtering = len(everything), any(params.get(k) for k in FILTERS)
         self.offers = {o.offer_id: o for o in offers}
         base = self.state.base_scenario(offers, params)
-        self.errors: list[dict] = []
         try:
             self.scenario = scenario_from_params(base, self.kept)
             self.result = compare_offers(offers, self.scenario)
         except ContractError as error:
             # Show what is wrong and fall back to the unchanged scenario.
-            self.errors = field_views(error.errors)
+            self.errors.extend(field_views(error.errors))
             self.scenario, self.result = base, compare_offers(offers, base)
 
     def url(self, page: str, drop: Sequence[str] = (), **changes: object) -> str:
@@ -144,14 +170,99 @@ def _row(page: _Page, offer_id: str) -> dict:
     return present.rows(page.result, page.offers, page.scenario, only)[0]
 
 
+class _LiveStateSpatialCatalog:
+    """Adapts ``AppState.offers`` dynamically into a ``SpatialCatalog`` for ``POST /api/search``."""
+
+    def __init__(self, state: AppState):
+        self._state = state
+
+    def query_candidates(
+        self,
+        destination: DestinationPin | None,
+        filters: SpatialFilters,
+        *,
+        dest_h3: str | None = None,
+        primary_mode: TravelMode | None = None,
+        limit: int = 250,
+    ) -> tuple[SpatialCandidate, ...]:
+        inner = InMemorySpatialCatalog.from_bundles(self._state.offers)
+        return inner.query_candidates(
+            destination,
+            filters,
+            dest_h3=dest_h3,
+            primary_mode=primary_mode,
+            limit=limit,
+        )
+
+
+def _attach_custom_pin_routes(
+    service: SpatialSearchService,
+    offers: Sequence,
+    office_pin: tuple[str, float, float],
+    radius_m: int,
+) -> tuple:
+    """Filter rooms within ``radius_m`` of a custom office pin and attach H3-cached commute routes."""
+    from datetime import datetime, timezone
+
+    label, dest_lat, dest_lon = office_pin
+    dest = DestinationPin(
+        label=label,
+        lat=dest_lat,
+        lon=dest_lon,
+        modes=(TravelMode.RIDE_HAILING, TravelMode.MOTORCYCLE),
+    )
+    dest_h3 = latlng_to_res9_cell(dest_lat, dest_lon)
+    now = datetime.now(timezone.utc)
+    routed = []
+    for bundle in offers:
+        loc = bundle.location
+        if loc is None or loc.lat is None or loc.lon is None:
+            continue
+        dist_km = haversine_km(loc.lat, loc.lon, dest_lat, dest_lon)
+        if dist_km * 1000.0 > radius_m:
+            continue
+        origin_h3 = latlng_to_res9_cell(loc.lat, loc.lon)
+        mode_routes = {}
+        for mode in dest.modes:
+            cached = service.route_cache.get_many((origin_h3,), dest_h3, mode).get(origin_h3)
+            if cached is None:
+                computed = service.osrm_client.route_cells(
+                    ((origin_h3, loc.lat, loc.lon),),
+                    dest_h3=dest_h3,
+                    dest_lat=dest_lat,
+                    dest_lon=dest_lon,
+                    mode=mode,
+                )[origin_h3]
+                service.route_cache.put_many((computed,))
+                cached = computed
+            mode_routes[mode] = cached
+        routed.append(
+            attach_office_routes(
+                bundle,
+                dest,
+                mode_routes,
+                retrieved_at=now,
+                straight_line_km=round(dist_km, 2),
+            )
+        )
+    return tuple(routed)
+
+
 def create_app(*, offline: bool = True, store: Store | None = None, token: str | None = None,
-               hosts: Sequence[str] | None = LOOPBACK_HOSTS, listings: Path | None = None) -> FastAPI:
+               hosts: Sequence[str] | None = LOOPBACK_HOSTS, listings: Path | None = None,
+               spatial_service: SpatialSearchService | None = None,
+               spatial_catalog: SpatialCatalog | None = None) -> FastAPI:
     """``token`` null disables import and review. ``hosts`` null accepts any Host header."""
     app = FastAPI(title='Kost Compass', docs_url=None, redoc_url=None, openapi_url=None)
     app.state.kost = load_state(offline, store, listings)
     app.state.token = token
+    active_spatial = spatial_service or SpatialSearchService(
+        spatial_catalog if spatial_catalog is not None else _LiveStateSpatialCatalog(app.state.kost)
+    )
+    app.state.spatial_service = active_spatial
     app.mount('/static', StaticFiles(directory=_HERE / 'static'), name='static')
     app.include_router(router)
+    app.include_router(create_spatial_router(active_spatial, default_data_kind=app.state.kost.data_kind))
 
     @app.middleware('http')
     async def secure(request: Request, call_next):
@@ -271,17 +382,6 @@ def create_app(*, offline: bool = True, store: Store | None = None, token: str |
         return page.render('evidence.html', offer_id=offer_id, item=item, name=present.offer_name(offer),
                            row=_row(page, offer_id),
                            view=present.evidence(offer, item, page.scenario))
-
-    @app.get('/evaluasi')
-    def evaluation_page(request: Request) -> Response:
-        page = _Page(request, 'evaluasi')
-        kind = page.last('data', 'synthetic' if page.result.data_kind == 'synthetic' else 'real')
-        if kind not in ('synthetic', 'real'):
-            raise HTTPException(404)
-        loaded = [o for o in page.offers.values() if o.data_kind == kind]
-        return page.render('evaluation.html', kind=kind, offers=len(loaded),
-                           claims=sum(len(o.claims) for o in loaded),
-                           sources=len({present.current_observation(o).source_id for o in loaded}))
 
     @app.get('/ekspor.json')
     def export(request: Request) -> Response:

@@ -1,0 +1,23 @@
+kost_compass:
+  target: "{{ env_var('KOST_DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: postgres
+      host: "{{ env_var('KOST_DB_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('KOST_DB_PORT', '5432') | int }}"
+      user: "{{ env_var('KOST_DB_USER', 'kost') }}"
+      password: "{{ env_var('KOST_DB_PASSWORD', 'kost_local_dev') }}"
+      dbname: "{{ env_var('KOST_DB_NAME', 'kost_compass') }}"
+      schema: "{{ env_var('KOST_DB_SCHEMA', 'public') }}"
+      threads: 4
+      keepalives_idle: 0
+    prod:
+      type: postgres
+      host: "{{ env_var('KOST_DB_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('KOST_DB_PORT', '5432') | int }}"
+      user: "{{ env_var('KOST_DB_USER', 'kost') }}"
+      password: "{{ env_var('KOST_DB_PASSWORD', 'kost_local_dev') }}"
+      dbname: "{{ env_var('KOST_DB_NAME', 'kost_compass') }}"
+      schema: "{{ env_var('KOST_DB_SCHEMA', 'public') }}"
+      threads: 8
+      keepalives_idle: 0

@@ -38,7 +38,7 @@
 
 {% if real %}
 <form method="get" action="/" class="finder" aria-label="Saring iklan">
-  {{ m.hidden(page.hidden('tempat', 'penghuni', 'area', 'sumber', 'cari', 'listrik')) }}
+  {{ m.hidden(page.hidden('tempat', 'penghuni', 'area', 'sumber', 'cari', 'listrik', 'kantor_nama', 'kantor_lat', 'kantor_lon', 'radius_km')) }}
   {% for key, label, empty in [('tempat', 'Tujuan rutin', 'Tidak ada'), ('penghuni', 'Penghuni', 'Semua'), ('area', 'Kecamatan', 'Semua'), ('sumber', 'Situs', 'Semua')] %}
   <label>{{ label }}
     <select name="{{ key }}">{% if empty %}<option value="">{{ empty }}</option>{% endif %}{% for value, text in page.choices[key].items() %}<option value="{{ value }}" {% if page.last(key) == value %}selected{% endif %}>{{ text }}</option>{% endfor %}</select>
@@ -46,6 +46,10 @@
   {% endfor %}
   <label>Nama kos<input type="text" name="cari" autocomplete="off" value="{{ page.last('cari') }}"></label>
   <label>Listrik bila tak disebut (Rp)<input class="n" type="text" inputmode="numeric" autocomplete="off" name="listrik" value="{{ scenario.assumptions|selectattr('assumption_id', 'equalto', 'listrik-bersama')|map(attribute='value')|first|grouped }}"></label>
+  <label>Lokasi kantor / proyek<input type="text" name="kantor_nama" placeholder="Mis. Menara BCA" autocomplete="off" value="{{ page.last('kantor_nama') }}"></label>
+  <label>Lintang (lat)<input class="n" type="text" inputmode="decimal" placeholder="-6.2254" autocomplete="off" name="kantor_lat" value="{{ page.last('kantor_lat') }}"></label>
+  <label>Bujur (lon)<input class="n" type="text" inputmode="decimal" placeholder="106.8096" autocomplete="off" name="kantor_lon" value="{{ page.last('kantor_lon') }}"></label>
+  <label>Radius (km)<input class="n" type="text" inputmode="decimal" placeholder="10" autocomplete="off" name="radius_km" value="{{ page.last('radius_km') }}"></label>
   <button type="submit" class="primary">Terapkan</button>
 </form>
 {% endif %}

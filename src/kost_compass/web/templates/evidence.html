@@ -22,7 +22,7 @@
 <section class="trace">
   <figure>
     <blockquote data-testid="source-text">{% for p in text.pieces %}{% if p.claims %}<a href="#{{ p.claims[0].id }}"><mark>{{ p.text }}</mark><sup class="n">{{ p.number }}</sup></a>{% else %}{{ p.text }}{% endif %}{% endfor %}</blockquote>
-    <figcaption>{% if page.excerpts %}Potongan iklan yang dipakai{% else %}Teks iklan{% endif %}, dicatat {{ text.observed }}</figcaption>
+    <figcaption>Teks iklan, dicatat {{ text.observed }}</figcaption>
   </figure>
   <ol class="cites">
     {% for p in text.cites %}

@@ -1,4 +1,0 @@
-data_kind,measure,left,right,records,groups,left_correct,right_correct,only_left,only_right,difference,ci_low,ci_high,mcnemar_p,mcnemar_note
-synthetic,label_accuracy,rules,scaledown,140,46,133,127,11,5,0.0429,-0.0146,0.1111,unavailable,pairs share a property group
-synthetic,label_accuracy,rules,jev,140,46,133,135,3,5,-0.0143,-0.0588,0.0290,unavailable,pairs share a property group
-synthetic,label_accuracy,scaledown,jev,140,46,127,135,2,10,-0.0571,-0.1206,0.0000,unavailable,pairs share a property group

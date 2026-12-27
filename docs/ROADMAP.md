@@ -14,23 +14,13 @@
 
 ## Pending
 
-1. **A repeatable source.** Renter-supplied, licensed or otherwise cleared records, so prices can be refreshed.
-2. **Human labels.** A separate development pool and a frozen held-out set.
-3. **Measured comparison** on real text: rules, ScaleDown, Jev and a general model; blinded summary checks. ScaleDown has read the collected ads and its answers were used to [correct the rules](experiments/scaledown-real-ads.md); scoring needs the labels in item 2, on ads the rules were not corrected on.
-4. **Connector** for one source with a documented basis. None exists today.
-5. **Routes and matching.** Verified travel times, and matching measured on labeled pairs.
+Full architectural specifications live in [`docs/design/`](design/00-platform-hld.md) and [`docs/decisions/`](decisions/0001-elt-medallion-dbt-sandwich.md):
+
+1. **PostGIS Warehouse & dbt Medallion foundation ([LLD 02](design/02-warehouse-and-dbt-lld.md)).** Stand up PostgreSQL + PostGIS + `dbt-postgres` (`transform/`): land raw JSONB captures, open GIS reference layers (Jakarta admin polygons, MRT/LRT/KRL/TransJakarta stops, OSM daily-needs POIs), `stg_*__rooms` contracts, `snp_source_rooms` SCD2 history, `ST_Contains` pin validation, and Write–Audit–Publish `dbt test` circuit breakers.
+2. **Pluggable acquisition backends & per-source JSONB unpackers ([LLD 01](design/01-ingestion-and-adapters-lld.md)).** Split `collect` (`AcquisitionBackend` supporting ScaleDown, Exa, Parallel Search, and custom local HTTP/browser scripts writing content-addressed R2/local blobs) from per-source unpackers (`hydration_json`, `json_ld_dom`, `scoped_dom`) with coordinate and price-box preservation tracking.
+3. **Vendor-agnostic evidence router & shadow benchmarking ([LLD 03 Part A](design/03-enrichment-and-spatial-search-lld.md), [ADR 0003](decisions/0003-gated-scaledown-hybrid-extraction.md)).** Unify local custom rules/scripts and pluggable external providers (`scaledown`, `exa`, `parallel`, LLM summarizers) behind `raw.evidence_runs` + `seeds/active_provider_routing.csv`, add per-claim `verify_span` salvage and per-provider USD caps, and wire shadow runs into `marts.fct_benchmark_*` and `kost-compass evaluate`.
+4. **Live office-pin, transit & amenity spatial search ([LLD 03 Part B](design/03-enrichment-and-spatial-search-lld.md), [ADR 0002](decisions/0002-exact-coordinates-and-postgis-spatial-serving.md)).** Serve exact validated building pins (`location_confidence`), precomputed distances to rail/busway/gyms/malls/minimarkets, and H3-cached OSRM/Valhalla commute routes into `kost_compass.decision.compare_offers()` for project/contract stays.
+5. **Human labels & measured benchmark.** Build a separate development pool and frozen held-out set on real ads; evaluate Rules, ScaleDown, Jev, and general models plus cross-site entity matching on labeled pairs.
 6. **Case study** with real denominators, uncertainty and failures.
 
 Smaller fixes found by the pilot: the missed phrasings in the rules, minimum stay quoted as a length, refusing only the non-literal span of a model answer, and holding back claims from texts with instructions.
-
-## Earlier plan
-
-The first version of this roadmap covered:
-
-1. A public repository with a reproducible command line, tests, budget arithmetic and labeled straight-line distance.
-2. Source discovery by three independent scouts across six websites beyond Rukita, counting a source only when real listing data was observed. Technical access is not permission to collect.
-3. Connectors after policy checks, with source links, observation times, price periods and extraction evidence; no invented prices or coordinates.
-4. Narrow typed Jev questions (availability, electricity, bathroom, inconsistencies), with amounts computed in code and a free model without paid fallback.
-5. A real-data example with stated coverage and freshness.
-
-Items 1 and 2 were completed; see [source findings](SOURCES.md) and [the experiment](EXPERIMENT.md). A real-data example (item 5) is now live; items 3 and 4 continue in the pending list above.

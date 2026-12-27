@@ -61,12 +61,15 @@ _CHARGE_AFTER = _re(r'\s*(?:(?:untuk|utk)\s+)?(?:biaya\s+)?(?P<label>' + _ITEMS 
 _DEPOSIT_WORD = r'(?:uang\s+jaminan|jaminan|deposit|depo)'
 _DEPOSIT = _re(r'\b' + _DEPOSIT_WORD + r'\b')
 _DEPOSIT_BEFORE = _re(
-    r'\b' + _DEPOSIT_WORD + r'(?:\s+(?:kamar|awal|sewa))?\s*(?:[:=\-]|sebesar\b)?\s*$')
+    r'\b' + _DEPOSIT_WORD + r'(?:/jaminan)?(?:\s+(?:kamar|awal|sewa))?'
+    r'(?:\s*\([^)\n]{1,40}\))?\s*(?:[:=\-]|sebesar\b|senilai\b)?\s*$')
 _DEPOSIT_AFTER = _re(r'[ \t]*(?:untuk\s+)?' + _DEPOSIT_WORD + r'\b')
 _DEPOSIT_MULTIPLE = _re(
     r'\s*(?:[:=\-]|sebesar\b)?\s*(?P<count>' + _COUNT + r')\s*(?:(?:x|kali)\s*(?:(?:harga\s+)?sewa(?:\s+bulanan)?|bulan(?:an)?)?'
     r'|(?:bulan|bln)(?:\s+(?:harga\s+)?sewa)?)(?!\w)')
-_NO_DEPOSIT = _re(r'\b(?:tanpa|bebas|no|free|gratis|tidak\s+(?:ada|pakai|perlu))\s+' + _DEPOSIT_WORD + r'\b')
+_NO_DEPOSIT = _re(
+    r'\b(?:tanpa|bebas|no|free|gratis|tidak\s+(?:ada|pakai|perlu))\s+' + _DEPOSIT_WORD + r'\b'
+    r'|\b' + _DEPOSIT_WORD + r'\s*[:=\-]?\s*(?:\(?\s*(?:tidak|tdk)\s+ada\s*\)?|0(?![\d.,]))')
 _NOT_REFUNDABLE = _re(r'\b(?:(?:tidak|tdk)\s+(?:bisa\s+|dapat\s+)?(?:di)?kembali(?:kan)?|non[\s-]*refund(?:able)?)\b')
 _REFUNDABLE = _re(r'\b(?:(?:akan\s+|bisa\s+|dapat\s+)?dikembalikan|refundable)\b')
 _UPFRONT = _re(r'\b(?:(?:di)?bayar\s+(?:di\s*)?(?:muka|depan)|pembayaran\s+di\s*muka|upfront)\b')
@@ -91,9 +94,9 @@ def _refundable(text: str, start: int, end: int) -> tuple[bool | None, int]:
     """Refundability stated for the deposit quoted at [start, end), and new end."""
     right = sentence_bounds(text, start, end)[1]
     for pattern, answer in ((_NOT_REFUNDABLE, False), (_REFUNDABLE, True)):
-        match = pattern.search(text, end, right)
+        match = pattern.search(text, start, right)
         if match:
-            return answer, match.end()
+            return answer, max(end, match.end())
     return None, end
 
 
@@ -252,22 +255,26 @@ _UTILITY = _re(
 _LIST_GAP = _re(r'\s*(?:,|&|\+|/|\bdan\b|\bserta\b)\s*(?:(?:dan|serta)\s+)?')
 _LIST_END = _re(r'&|\+|/|\bdan\b|\bserta\b')
 
-_NEG = r'(?:belum|blm|blum|tidak|tdk|tak|gak|nggak|ga)'
+_NEG_ID = r'(?:belum|blm|blum|tidak|tdk|tak|gak|nggak|ga)'
+_NEG = r'(?:belum|blm|blum|tidak|tdk|tak|gak|nggak|ga|not)'
 _INCL = (r'(?:(?:di)?(?:termasuk|termsuk|temasuk|trmsk)|included?|includes|inklud(?:e)?|incld|inclde|incl\b|inc\b'
          r'|gratis|grtis|free\b)')
-_ALREADY = r'(?:(?:sudah|sdh|udah|udh|juga)\s+)*'
+_ALREADY = r'(?:(?:sudah|sdh|udah|udh|juga|is|are)\s+)*'
 
 _PREFIX = _re(
     r'\b(?:(?P<separate>' + _NEG + r'\s+' + _ALREADY + _INCL + r'|exclude[ds]?|excl|di\s*luar)'
     r'|(?P<included>' + _INCL + r'))'
     r'(?:\s+(?:biaya|tagihan|pemakaian))?\s*[:=]?\s*$')
 _SUFFIX_MARK = _re(
-    r'[ \t\r\n]*[:=\-]?\s*' + _ALREADY +
+    r'[ \t\r\n]*[:=\-]?\s*(?P<bracket>\[)?' + _ALREADY +
     r'(?:(?P<separate>' + _NEG + r'\s+' + _ALREADY + _INCL +
     r'|(?:(?:bayar|beli|isi)\s+)?(?:sendiri|sndiri)\b|(?:bayar\s+)?terpisah\b'
+    r'|masing(?:[\s-]*masing|2)(?:\s+(?:kamar|kmr|penyewa|penghuni))?\b'
     r'|di\s*luar(?:\s+(?:harga|sewa))?\b|exclude[ds]?\b'
-    r'|ditanggung\s+(?:penyewa|penghuni|sendiri)\b|' + _NEG + r'(?=[ \t]*(?:[,.;!\n)]|$)))'
+    r'|ditanggung\s+(?:penyewa|penghuni|sendiri)\b|' + _NEG_ID + r'(?=[ \t]*(?:[,.;!\n)]|$)))'
     r'|(?P<included>' + _INCL + r'(?:\s+(?:dalam\s+)?(?:harga|sewa))?|ditanggung\s+(?:pemilik|kost?)\b)(?!\w))')
+_UNFILLED_TEMPLATE = _re(
+    r'[ \t]*(?:/|\batau\b)[ \t]*(?:tidak|tdk|belum|blm|not|no|exclude[ds]?)\b')
 _ITEM_FOLLOWS = _re(r'[ \t]*:?[ \t]*' + _UTILITY.pattern)
 _LIMIT = _re(
     r'[\s,(]*(?:(?P<word>sampai|sampe|s/d|sd\b|hingga|maksimal|maksimum|maks\b\.?|max\b\.?|batas|up\s+to)\s*(?:dengan\s+)?)?'
@@ -316,6 +323,16 @@ def find_utilities(text: str) -> list[Finding]:
         if (suffix and suffix.group().find('\n', 0, len(suffix.group()) - len(suffix.group().lstrip())) >= 0
                 and _ITEM_FOLLOWS.match(text, suffix.end())):
             suffix = None
+        # Ignore unfilled form templates like "Listrik dan air: [Termasuk/tidak]".
+        if suffix and _UNFILLED_TEMPLATE.match(text, suffix.end()):
+            suffix = None
+        elif suffix and suffix.group('bracket'):
+            close = text.find(']', suffix.end())
+            newline = text.find('\n', suffix.end())
+            if close != -1 and (newline == -1 or close < newline):
+                inside_bracket = text[suffix.end():close]
+                if re.search(r'(?:/|\b(?:tidak|tdk|belum|blm|atau|not)\b)', inside_bracket, re.I):
+                    suffix = None
         if _EXCESS.search(text, left, first):
             continue
         # A trailing marker covers a whole list only when it closes with "dan":
@@ -347,28 +364,59 @@ def find_utilities(text: str) -> list[Finding]:
     return found
 
 
+# --- minimum commitment --------------------------------------------------
+
+_MINIMUM_COMMITMENT = _re(
+    r'(?<!diskon sewa )\bmin(?:imal|imum|\.)?\s*(?:kost?|sewa|kontrak|ngekos|tinggal)?\s*'
+    r'(?P<count>' + _COUNT + r')\s*(?P<unit>bulan|bln|tahun|thn)\b')
+
+
+def find_minimum_commitment(text: str) -> list[Finding]:
+    """Minimum stay commitment stated in months or years."""
+    found: list[Finding] = []
+    for match in _MINIMUM_COMMITMENT.finditer(text):
+        start, end = match.span()
+        count = _count(match.group('count'))
+        unit = match.group('unit').lower()
+        months = count * 12 if unit in ('tahun', 'thn') else count
+        value = None if is_question(text, end) else months
+        found.append(finding(text, 'minimum_commitment', value, start, end,
+                             room=room_scope(text, start, end), unit='months'))
+    return found
+
+
 # --- bathroom, vacancy, distance -----------------------------------------
 
 _BATH_SIDE = r'(?:dalam|dalem|dlm|luar|bersama|sharing|shared)'
+_BATH_PREFIX = r'(?:(?:kamar|kmr|km|k)\.?\s*mandi|k\.?m\b\.?|toilet|wc)'
 _BATHROOM = _re(
-    r'(?<!\d)(?<!\d )(?<!\w)(?:kamar\s+mandi|k\.?m\b\.?|toilet|wc)\s*[:\-]?\s*(?:(?:ada\s+)?di\s+)?'
-    r'(?P<side>' + _BATH_SIDE + r')\b(?P<other>\s*(?:/|atau)\s*' + _BATH_SIDE + r'\b)?')
-_BATH_VALUES = {'dalam': 'inside', 'dalem': 'inside', 'dlm': 'inside', 'luar': 'outside',
-                'bersama': 'shared', 'sharing': 'shared', 'shared': 'shared'}
-_BATH_DENIED = _re(r'\b(?:tidak|tdk|bukan|tanpa|belum)\s+(?:(?:ada|pakai|punya)\s+)?$')
+    r'(?<!\d)(?<!\d )(?<!\w)' + _BATH_PREFIX + r'\s*[:\-]?\s*(?:(?:ada\s+)?di\s+)?'
+    r'(?P<side>' + _BATH_SIDE + r'|terhubung)\b(?P<other>\s*(?:/|atau)\s*' + _BATH_SIDE + r'\b)?'
+    r'|\b(?P<en_side>private|ensuite|en-suite|shared)\s+bath(?:room)?\b')
+_BATH_VALUES = {
+    'dalam': 'inside', 'dalem': 'inside', 'dlm': 'inside', 'terhubung': 'inside',
+    'private': 'inside', 'ensuite': 'inside', 'en-suite': 'inside',
+    'luar': 'outside',
+    'bersama': 'shared', 'sharing': 'shared', 'shared': 'shared',
+}
+_BATH_DENIED = _re(r'\b(?:tidak|tdk|bukan|tanpa|belum|no)\s+(?:(?:ada|pakai|punya)\s+)?$')
 
 _ROOM_WORD = r'(?:(?:tipe\s+)?(?:deluxe|reguler|regular|standar|premium|vip)\s+)?'
 _NOW = r'(?:(?:sudah|sdh|udah|lagi|sedang|saat\s+ini|semua|semuanya)\s+)*'
+_FULL_TAIL = (
+    r'(?:penuh|habis|terisi\s+semua|full(?:\s+booked\b'
+    r'|(?=[ \t]*(?:[,.;!)\-\n]|$|\b(?:saat\s+ini|semua|bulan|untuk|utk|bisa|silakan|tapi|namun|kecuali|ya|kak|gan)\b))))')
 _FULL = _re(
-    r'\b(?:(?:kamar|kmr)\s+' + _ROOM_WORD + _NOW + r'(?:penuh|full(?:\s+booked)?|habis|terisi\s+semua)'
-    r'(?!\s*(?:furnish\w*|ac\b|fasilitas|perabot))'
+    r'\b(?:(?:kamar|kmr)\s+' + _ROOM_WORD + _NOW + _FULL_TAIL +
     r'|full(?:y)?[\s-]*booked'
-    r'|(?:sudah|sdh|udah)\s+(?:penuh|full)\b(?!\s*(?:furnish\w*|ac\b|fasilitas|perabot))'
+    r'|(?:sudah|sdh|udah)\s+' + _FULL_TAIL +
     r'|(?:tidak|tdk)\s+ada\s+(?:kamar|kmr)\s+(?:yang\s+)?(?:kosong|tersedia)'
     r'|(?:kamar|kmr)\s+' + _ROOM_WORD + r'(?:tidak|tdk|belum)\s+tersedia)\b')
 _AVAILABLE = _re(
-    r'\b(?:(?:masih\s+)?(?:ada|tersedia)\s+(?:\d+\s+)?(?:kamar|kmr)(?:\s+kosong)?(?!\s*(?:mandi|tidur))'
-    r'|sisa\s+\d+\s+(?:kamar|kmr)'
+    r'\b(?:(?:masih\s+)?(?:ada|tersedia)\s+(?:(?:' + _COUNT + r')\s+)?(?:kamar|kmr|slot\s+kamar|unit\s+kamar)'
+    r'(?:\s+kost?)?(?:\s+(?:kosong|tersedia|available|ready))?(?!\s*(?:mandi|tidur))'
+    r'|(?:sisa|tersisa)\s+(?:' + _COUNT + r')\s+(?:kamar|kmr|slot|unit)\b'
+    r'|(?:kamar|kmr)\s+ada\s+(?:(?:' + _COUNT + r')\s+)?kosong\b'
     r'|(?:kamar|kmr)\s+' + _ROOM_WORD + r'(?:masih\s+)?(?:tersedia|kosong|available|ready))\b')
 _WAITLIST = _re(r'\b(?:wait(?:ing)?[\s-]*list|daftar\s+tunggu|inden)\b')
 _VACANCY_DENIED = _re(r'\b(?:belum|tidak|tdk|bukan)\s+$')
@@ -389,7 +437,8 @@ def find_bathrooms(text: str) -> list[Finding]:
     found = []
     for match in _BATHROOM.finditer(text):
         start, end = match.span()
-        value = _BATH_VALUES[match.group('side').lower()]
+        side = (match.group('side') or match.group('en_side')).lower()
+        value = _BATH_VALUES[side]
         denied = _BATH_DENIED.search(text, max(0, start - 24), start)
         if denied:
             start, value = denied.start(), None
@@ -469,7 +518,7 @@ def mark_conflicts(findings: list[Finding]) -> list[Finding]:
         if item.field == 'price':
             if item.kind in ('rent', 'regular') and item.period:
                 keys.setdefault('price', []).append(index)
-        elif item.field in ('electricity', 'water', 'bathroom', 'vacancy'):
+        elif item.field in ('electricity', 'water', 'bathroom', 'vacancy', 'minimum_commitment'):
             keys.setdefault(item.field, []).append(index)
 
     clashing: set[int] = set()
@@ -494,6 +543,7 @@ def extract(text: str) -> list[Finding]:
     found = [item for item in money if item.field != 'deposit']
     found += find_deposits(text, money)
     found += find_payment_terms(text)
+    found += find_minimum_commitment(text)
     found += find_utilities(text)
     found += find_bathrooms(text)
     found += find_vacancy(text)
@@ -503,5 +553,6 @@ def extract(text: str) -> list[Finding]:
 
 
 __all__ = ['CONFLICTING', 'STATED', 'UNKNOWN', 'Finding', 'extract', 'find_bathrooms',
-           'find_deposits', 'find_distance_claims', 'find_payment_terms', 'find_prices',
-           'find_utilities', 'find_vacancy', 'mark_conflicts']
+           'find_deposits', 'find_distance_claims', 'find_minimum_commitment',
+           'find_payment_terms', 'find_prices', 'find_utilities', 'find_vacancy',
+           'mark_conflicts']

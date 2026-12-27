@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: int_locations__validated
+    description: "PostGIS polygon validation and 750m border buffer classification for listing coordinates."
+    columns:
+      - name: source_id
+        tests: [not_null]
+      - name: source_room_key
+        tests: [not_null]
+      - name: location_confidence
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['verified_point', 'border_buffer', 'district_mismatch', 'malformed_or_missing']
+
+  - name: int_property_surroundings
+    description: "Precomputed PostGIS KNN (<->) distances to rail, BRT, daily-needs POIs, and 300m food density."
+    columns:
+      - name: source_id
+        tests: [not_null]
+      - name: source_room_key
+        tests: [not_null]
+      - name: food_places_within_300m
+        tests: [not_null]
+
+  - name: int_claims__reconciled
+    description: "Active-provider-routed evidence reconciliation enforcing structured rent authority and conflict preservation."
+    columns:
+      - name: source_id
+        tests: [not_null]
+      - name: source_room_key
+        tests: [not_null]
+      - name: rent_claim_method
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['structured_price_box']
+
+  - name: int_properties__resolved
+    description: "Cross-source 80m spatial + normalized name deduplication preserving per-source offer links."
+    columns:
+      - name: source_id
+        tests: [not_null]
+      - name: source_room_key
+        tests: [not_null]
+      - name: canonical_property_id
+        tests: [not_null]
+      - name: canonical_room_type_id
+        tests: [not_null]

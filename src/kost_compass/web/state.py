@@ -37,8 +37,39 @@ _CHOICES = {'moda': 'mode', 'tujuan': 'objective'}
 OVERRIDE = 'u.'  # u.<charge category>.<offer id> = rupiah per month
 # Plain digits, or dots that separate whole thousands. ``1.5`` is refused, never read as 15.
 _NUMBER = re.compile(r'[0-9]+|[1-9][0-9]{0,2}(?:\.[0-9]{3})+')
-FILTERS = ('penghuni', 'area', 'sumber', 'cari')
+OFFICE_PIN_KEYS = ('kantor_nama', 'kantor_lat', 'kantor_lon', 'radius_km')
+FILTERS = ('penghuni', 'area', 'sumber', 'cari', *OFFICE_PIN_KEYS)
 SCENARIO_KEYS = (*_LIMITS, *_REQUIRED, *_CHOICES, 'wajib', 'tersedia', 'tempat', 'listrik', *FILTERS)
+
+
+def parse_office_pin_params(params: Mapping[str, str]) -> tuple[tuple[str, float, float] | None, int]:
+    """Parse optional custom office coordinate parameters ``(label, lat, lon)`` and search radius in meters."""
+    raw_lat = params.get('kantor_lat', '').strip()
+    raw_lon = params.get('kantor_lon', '').strip()
+    raw_radius = params.get('radius_km', '').strip()
+    radius_m = 10_000
+    if raw_radius:
+        try:
+            km = float(raw_radius.replace(',', '.'))
+        except ValueError:
+            raise ContractError([FieldError('radius_km', 'invalid_number', 'must be a positive number')]) from None
+        if not (0.1 <= km <= 100.0):
+            raise ContractError([FieldError('radius_km', 'out_of_range', 'must be between 0.1 and 100 km')])
+        radius_m = int(round(km * 1000))
+    if not raw_lat and not raw_lon:
+        return None, radius_m
+    if not raw_lat or not raw_lon:
+        missing = 'kantor_lat' if not raw_lat else 'kantor_lon'
+        raise ContractError([FieldError(missing, 'required', 'both latitude and longitude are required')])
+    try:
+        lat = float(raw_lat.replace(',', '.'))
+        lon = float(raw_lon.replace(',', '.'))
+    except ValueError:
+        raise ContractError([FieldError('kantor_lat', 'invalid_number', 'coordinates must be valid numbers')]) from None
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        raise ContractError([FieldError('kantor_lat', 'out_of_range', 'coordinates out of geographic range')])
+    label = params.get('kantor_nama', '').strip() or f'Titik kantor ({lat:.4f}, {lon:.4f})'
+    return (label, lat, lon), radius_m
 
 
 def is_state_key(key: str) -> bool:
@@ -88,13 +119,25 @@ class AppState:
 
 
 def _listing_scenario(params: Mapping[str, str]) -> Scenario:
-    """Travel counts only once the renter names a place; many have none."""
+    """Travel counts only once the renter names a preset landmark or custom office coordinate."""
     key = params.get('tempat', '')
+    office_pin = None
+    try:
+        office_pin, _ = parse_office_pin_params(params)
+    except ContractError:
+        office_pin = None
     place = {'destination_id': 'tanpa-tujuan', 'label': 'Tanpa tujuan rutin', 'location': None}
-    if key in DESTINATIONS:
+    has_destination = False
+    if office_pin is not None:
+        label, lat, lon = office_pin
+        place = {'destination_id': 'user-office', 'label': label, 'location': {
+            'location_id': 'loc-user-office', 'lat': lat, 'lon': lon, 'precision': 'property', 'source': 'user_pin'}}
+        has_destination = True
+    elif key in DESTINATIONS:
         label, lat, lon = DESTINATIONS[key]
         place = {'destination_id': key, 'label': label, 'location': {
             'location_id': f'tujuan-{key}', 'lat': lat, 'lon': lon, 'precision': 'address', 'source': 'titik acuan'}}
+        has_destination = True
     # Whole hours, so the same question gives the same scenario and its cached answers hold.
     now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0).isoformat()
     try:
@@ -103,7 +146,7 @@ def _listing_scenario(params: Mapping[str, str]) -> Scenario:
         electricity = ELECTRICITY
     return Scenario.from_dict({
         'contract_version': CONTRACT_VERSION, 'scenario_id': 'iklan', 'version': 1, 'data_kind': DataKind.REAL,
-        'as_of': now, 'stay_months': 6, 'office_days_per_month': 20 if key in DESTINATIONS else 0,
+        'as_of': now, 'stay_months': 6, 'office_days_per_month': 20 if has_destination else 0,
         'destination': place,
         'mode': 'ride_hailing', 'recurring_budget_idr': None, 'move_in_limit_idr': None, 'max_roundtrip_minutes': None,
         'required_charges': ['rent', 'electricity', 'deposit'],

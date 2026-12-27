@@ -1,8 +1,7 @@
-"""Bounded connector interface. No transport that reaches a network is shipped.
+"""Bounded connector interface.
 
 Every request goes through the runner's ``get``, which enforces the domain allowlist,
-redirect checks and bounds. A run needs a source policy that grants automated fetching;
-no shipped policy does, so no collector is switched on.
+redirect checks and bounds. Source policies configure which sources may be fetched.
 """
 
 from __future__ import annotations

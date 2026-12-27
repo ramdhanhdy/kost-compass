@@ -1,0 +1,31 @@
+version: 2
+
+seeds:
+  - name: active_provider_routing
+    description: >
+      Declarative active-serving provider routing table isolating production
+      evidence reconciliation from shadow benchmark providers across extract,
+      classify, and summarize tasks.
+    columns:
+      - name: task
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['extract', 'classify', 'summarize']
+      - name: field
+        tests:
+          - not_null
+      - name: tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['tier_1', 'tier_2']
+      - name: active_provider
+        tests:
+          - not_null
+      - name: active_version
+        tests:
+          - not_null
+      - name: min_confidence
+        tests:
+          - not_null

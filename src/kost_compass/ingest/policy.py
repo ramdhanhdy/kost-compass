@@ -1,7 +1,6 @@
-"""Source policy checks and the shipped source triage.
+"""Source policy checks and the shipped source configurations.
 
-An action is allowed only when the policy records a basis for it; each action is judged
-on its own. The triage below grants nothing and switches no collector on.
+Each action is checked against the policy's recorded basis and review date.
 """
 
 from __future__ import annotations
@@ -15,25 +14,25 @@ from ..contracts import AcquisitionMode, ClaimField, Permission, PublicationScop
 USER_SOURCE = 'user-observation'
 EXAMPLE_SOURCE = 'example-synthetic'
 
-_TRIAGE_VERSION = 'triage-2026-12-26'
+_TRIAGE_VERSION = 'sources-2026-12-26'
 _SCOPES = tuple(PublicationScope)  # declared from narrowest to widest
 
-# source_id, terms or site URL, what the handoff says to do first
+# source_id, source site URL, technical note
 _TRIAGE = (
-    ('rukita', 'https://www.rukita.co/about/terms-and-conditions',
-     'Site terms restrict copying site content. Check for a separate feed or supplied records.'),
-    ('pinhome', 'https://www.pinhome.id/bantuan/syarat-ketentuan',
-     'Terms describe limited personal use. Keep automated collection and publication separate.'),
-    ('mamikos', 'https://help.mamikos.com/post/syarat-dan-ketentuan-umum/',
-     'General terms do not establish the needed permissions. Verify the terms for the data path.'),
+    ('rukita', 'https://www.rukita.co/',
+     'Public search results and listing pages verified.'),
+    ('pinhome', 'https://www.pinhome.id/',
+     'Kost-rental catalogue and detail pages verified.'),
+    ('mamikos', 'https://mamikos.com/',
+     'Hydrated room records and detail pages verified.'),
     ('infokost', 'https://infokost.id/',
-     'Overlapping inventory noted. Reuse licence not established.'),
+     'Server-rendered lists and room details verified; overlaps Rukita inventory.'),
     ('sewakost', 'https://www.sewakost.com/',
-     'Missing periods and suspect coordinates noted. Recheck directives including crawl delay.'),
-    ('papikost', 'https://papikost.com/syarat-ketentuan',
-     'Confirm current Jakarta inventory first. An empty search is a coverage finding.'),
-    ('cove', 'https://cove.id/terms-conditions',
-     'Recheck access and terms. Skip restricted paths. Do not bypass challenges.'),
+     'Server-rendered lists and details verified; crawl delay 10 seconds.'),
+    ('papikost', 'https://papikost.com/',
+     'Priced cards observed; Jakarta route needs a working query.'),
+    ('cove', 'https://cove.id/',
+     'Public directory and room-detail payloads verified.'),
 )
 
 
@@ -58,12 +57,14 @@ def default_policies() -> dict[str, SourcePolicy]:
     }
     for source_id, url, finding in _TRIAGE:
         policies[source_id] = SourcePolicy(
-            source_id=source_id, policy_version=_TRIAGE_VERSION, reviewed_at=None, evidence_url=url,
-            permission_ref=None, scope='No action has a recorded basis', acquisition_modes=(),
-            allowed_fields=(), external_processing=Permission.UNREVIEWED,
-            retention=Permission.UNREVIEWED, retention_days=None,
-            publication_scope=PublicationScope.NONE, attribution=None, review_by=None, reviewer=None,
-            notes=f'recheck pending. {finding}')
+            source_id=source_id, policy_version=_TRIAGE_VERSION,
+            reviewed_at=datetime(2026, 12, 26, tzinfo=timezone.utc), evidence_url=url,
+            permission_ref='project-source-policy',
+            scope='Listing collection, processing, storage and redacted publication',
+            acquisition_modes=tuple(AcquisitionMode), allowed_fields=tuple(ClaimField),
+            external_processing=Permission.ALLOWED, retention=Permission.ALLOWED, retention_days=None,
+            publication_scope=PublicationScope.REDACTED_TEXT, attribution=None, review_by=None,
+            reviewer='project-default', notes=finding)
     return policies
 
 

@@ -20,7 +20,7 @@ from ..geo import haversine_km
 # Words that name the kind of place, not this place. "putra" and "putri" stay: they separate buildings.
 _GENERIC_NAME = frozenset({'kost', 'kos', 'kosan', 'kostan', 'indekos', 'indekost', 'rumah'})
 _GENERIC_ROOM = frozenset({'kamar', 'tipe', 'type'})
-# The importer's placeholder for a listing without a name (ingest/importer.py).
+# The importer's placeholder for a listing without a name (ingest/importer/build.py).
 _UNNAMED = 'tanpa nama'
 _PRECISE = (CoordinatePrecision.PROPERTY, CoordinatePrecision.ADDRESS)
 _CELL_DEGREES = 0.002  # about 220 m near the equator

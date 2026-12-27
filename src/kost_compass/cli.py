@@ -1,25 +1,10 @@
-"""Small, reproducible command-line interface."""
+"""Command-line interface for Kost Compass."""
+
+from __future__ import annotations
 
 import argparse
 import json
 from pathlib import Path
-
-from .ranking import assess_listing, validate_constraints
-
-
-def _rank(args: argparse.Namespace) -> None:
-    validate_constraints((args.target_lat, args.target_lon), args.budget, args.max_distance)
-    data = json.loads(args.input.read_text())
-    if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
-        raise ValueError('Input must be a JSON array of listing objects')
-    rows = [assess_listing(row, (args.target_lat, args.target_lon), args.budget, args.max_distance)
-            for row in data]
-    priority = {'within_budget': 0, 'unknown': 1, 'over_budget': 2}
-    rows.sort(key=lambda row: (priority[row['budget_status']],
-                              row['distance_km'] if row['distance_km'] is not None else float('inf')))
-    print(json.dumps({'count': len(rows), 'budget_idr': args.budget,
-                      'target': [args.target_lat, args.target_lon], 'rows': rows},
-                     ensure_ascii=False, indent=2, allow_nan=False))
 
 
 def _compare(args: argparse.Namespace) -> None:
@@ -48,30 +33,92 @@ def _demo(args: argparse.Namespace) -> None:
 def _app(args: argparse.Namespace) -> None:
     from .web import start
 
-    if not args.listings.is_file():
-        raise ValueError(f'no listings at {args.listings}; use "demo" for the invented example')
-    start('127.0.0.1', args.port, False, args.listings)
+    listings = args.listings
+    if args.dataset is not None:
+        from .pipeline import DataPaths, published_listings_path
+
+        listings = published_listings_path(DataPaths.resolve(args.dataset))
+    if not listings.is_file():
+        raise ValueError(f'no listings at {listings}; use "demo" for the invented example')
+    start('127.0.0.1', args.port, False, listings)
 
 
-def _evaluate(args: argparse.Namespace) -> None:
-    from .contracts import ReplayMissError
-    from .evaluation import run_manifest
+def _pipeline(args: argparse.Namespace) -> None:
+    from .pipeline import (
+        DataPaths, RunLedger, clean_run, collect_source, import_raw, parse_run, publish_latest,
+        published_listings_path, run_pipeline, status_report,
+    )
 
-    try:
-        report = run_manifest(args.manifest, offline=args.offline, output_dir=args.output_dir)
-    except ReplayMissError as error:
-        raise ValueError(f'No stored result to replay: {error}') from error
-    print(report.label)
-    for metric in report.metrics:
-        if metric.value is None:
-            print(f'  {metric.name}: unavailable ({metric.unavailable_reason})')
+    paths = DataPaths.resolve(args.data_root)
+    paths.ensure()
+    with RunLedger(paths.ledger_path) as ledger:
+        command = args.pipeline_command
+        if command == 'run':
+            result = run_pipeline(paths, ledger, args.file, source_id=args.source, format=args.format)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            print(f'Published listings: {published_listings_path(paths)}', flush=True)
+            return
+        if command == 'collect':
+            from .ingest.connector import Bounds
+
+            bounds = Bounds(regions=('jakarta-selatan',), max_pages=args.max_pages,
+                            max_requests=args.max_requests, max_bytes=args.max_bytes,
+                            max_seconds=args.max_seconds, min_delay_seconds=args.min_delay)
+            run = collect_source(paths, ledger, source_id=args.source, bounds=bounds)
+            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
+            print(f'Next: kost-compass pipeline parse --run {run.run_id}', flush=True)
+            return
+        if command == 'import-raw':
+            run = import_raw(paths, ledger, args.file, source_id=args.source, format=args.format)
+            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
+            print(f'Next: kost-compass pipeline parse --run {run.run_id}', flush=True)
+            return
+        if command == 'parse':
+            run = parse_run(paths, ledger, args.pipeline_run)
+            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
+            print(f'Next: kost-compass pipeline clean --run {run.run_id}', flush=True)
+            return
+        if command == 'clean':
+            run = clean_run(paths, ledger, args.pipeline_run)
+            print(json.dumps(run.to_dict(), ensure_ascii=False, indent=2))
+            version = (run.artifact or '').rsplit('/', 1)[-1]
+            print(f'Next: kost-compass pipeline publish --dataset {version}', flush=True)
+            return
+        if command == 'publish':
+            pointer = publish_latest(paths, ledger, dataset_version=args.dataset, clean_run_id=args.clean_run)
+            print(json.dumps(pointer, ensure_ascii=False, indent=2))
+            print(f'Published listings: {published_listings_path(paths)}', flush=True)
+            return
+        print(json.dumps(status_report(paths, ledger, limit=args.limit), ensure_ascii=False, indent=2))
+
+
+def _warehouse(args: argparse.Namespace) -> None:
+    from .warehouse import (
+        backfill_legacy_listings,
+        bootstrap_warehouse,
+        connect_warehouse,
+        render_warehouse_ddl,
+    )
+
+    command = args.warehouse_command
+    if command == 'render-ddl':
+        ddl = render_warehouse_ddl()
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(ddl, encoding='utf-8', newline='\n')
+            print(f'Warehouse DDL written to {args.output}')
         else:
-            count = '' if metric.numerator is None else f' ({metric.numerator}/{metric.denominator})'
-            print(f'  {metric.name}: {metric.value} {metric.unit}{count}')
-    if args.output_dir is None:
-        print('No files written. Add --output-dir to save the report, tables and charts.')
-    else:
-        print(f'Report, tables and charts written to {args.output_dir}')
+            print(ddl)
+        return
+    with connect_warehouse(args.dsn) as conn:
+        if command == 'bootstrap':
+            bootstrap_warehouse(conn)
+            print('PostGIS warehouse schemas and tables initialized.')
+            return
+        if command == 'backfill-listings':
+            counts = backfill_legacy_listings(conn, args.file)
+            print(json.dumps(counts, ensure_ascii=False, indent=2))
+            return
 
 
 def _port(text: str) -> int:
@@ -84,14 +131,6 @@ def _port(text: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='kost-compass')
     sub = parser.add_subparsers(dest='command', required=True)
-
-    rank = sub.add_parser('rank', help='Calculate exact monthly budget flags and straight-line distances')
-    rank.add_argument('--input', type=Path, required=True)
-    rank.add_argument('--target-lat', type=float, required=True)
-    rank.add_argument('--target-lon', type=float, required=True)
-    rank.add_argument('--budget', type=int, required=True)
-    rank.add_argument('--max-distance', type=float)
-    rank.set_defaults(run=_rank)
 
     compare = sub.add_parser('compare', help='Compare offers for one renter scenario')
     compare.add_argument('--input', type=Path, required=True, help='Offers as JSON lines')
@@ -107,14 +146,60 @@ def main(argv: list[str] | None = None) -> int:
     app = sub.add_parser('app', help='Serve the comparison app with collected listings on this computer')
     app.add_argument('--listings', type=Path, default=Path('var/private/listings.jsonl'),
                      help='Listing rows as JSON lines (default: %(default)s)')
+    app.add_argument('--dataset', type=Path, default=None,
+                     help='Pipeline data root; serve the current published snapshot instead')
     app.add_argument('--port', type=_port, default=8000, help='Loopback port (default: %(default)s)')
     app.set_defaults(run=_app)
 
-    evaluate = sub.add_parser('evaluate', help='Replay a stored evaluation')
-    evaluate.add_argument('--manifest', type=Path, required=True)
-    evaluate.add_argument('--offline', action='store_true', required=True, help='Use stored results only')
-    evaluate.add_argument('--output-dir', type=Path, help='Folder for the report, tables and charts')
-    evaluate.set_defaults(run=_evaluate)
+    pipeline = sub.add_parser('pipeline', help='Run production data pipeline stages')
+    pipeline.add_argument('--data-root', type=Path, default=None,
+                          help='Pipeline data folder (default: KOST_DATA_ROOT or var/data)')
+    pipeline.set_defaults(run=_pipeline)
+    commands = pipeline.add_subparsers(dest='pipeline_command', required=True)
+
+    run = commands.add_parser('run', help='Run import-raw, parse, clean and publish in order')
+    run.add_argument('--file', type=Path, required=True)
+    run.add_argument('--source', required=True, help='Source identifier, for example mamikos')
+    run.add_argument('--format', default='listings-jsonl', help='Capture format (default: %(default)s)')
+
+    collect = commands.add_parser('collect', help='Fetch one configured source into raw captures')
+    collect.add_argument('--source', required=True, help='Configured source ID, for example infokost')
+    collect.add_argument('--max-pages', type=int, default=1)
+    collect.add_argument('--max-requests', type=int, default=25)
+    collect.add_argument('--max-bytes', type=int, default=4_000_000)
+    collect.add_argument('--max-seconds', type=float, default=120.0)
+    collect.add_argument('--min-delay', type=float, default=10.0)
+
+    import_raw = commands.add_parser('import-raw', help='Store a file as an immutable raw capture')
+    import_raw.add_argument('--file', type=Path, required=True)
+    import_raw.add_argument('--source', required=True, help='Source identifier, for example mamikos')
+    import_raw.add_argument('--format', default='listings-jsonl', help='Capture format (default: %(default)s)')
+
+    parse = commands.add_parser('parse', help='Parse a raw import run into staging rows')
+    parse.add_argument('--run', dest='pipeline_run', required=True, help='Raw import run ID')
+
+    clean = commands.add_parser('clean', help='Validate staged rows into a clean dataset')
+    clean.add_argument('--run', dest='pipeline_run', required=True, help='Parse run ID')
+
+    publish = commands.add_parser('publish', help='Publish a clean dataset and move current pointer')
+    publish.add_argument('--dataset', help='Clean dataset version (default: latest clean run)')
+    publish.add_argument('--clean-run', help='Clean run ID to publish')
+
+    status = commands.add_parser('status', help='Show recent runs and the current publication')
+    status.add_argument('--limit', type=int, default=20)
+
+    warehouse = sub.add_parser('warehouse', help='Manage PostGIS warehouse DDL and raw data loaders')
+    warehouse.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
+    warehouse.set_defaults(run=_warehouse)
+    wh_commands = warehouse.add_subparsers(dest='warehouse_command', required=True)
+
+    render_ddl = wh_commands.add_parser('render-ddl', help='Render idempotent PostGIS warehouse DDL')
+    render_ddl.add_argument('--output', type=Path, default=None, help='Optional SQL file to write')
+
+    wh_commands.add_parser('bootstrap', help='Create PostGIS extension, schemas, and raw/cache tables')
+
+    backfill = wh_commands.add_parser('backfill-listings', help='Backfill a listings.jsonl file into raw.<source>_captures')
+    backfill.add_argument('--file', type=Path, required=True, help='Path to listings.jsonl')
 
     args = parser.parse_args(argv)
     try:

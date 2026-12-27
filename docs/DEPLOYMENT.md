@@ -23,9 +23,20 @@ kost-compass app --listings var/private/listings.jsonl --port 8000
 
 Each line is one ad; `ingest/listings.py` describes the fields. A bad line stops the start and is named in the error.
 
-## Hosted copy
+For a versioned snapshot produced by the pipeline, point the app at the data root instead:
 
-The live app is a Vercel Python function around `create_app(offline=False, token=None, hosts=None, listings=...)`. The folder it is deployed from is built by a script outside this repository.
+```
+kost-compass app --dataset var/data --port 8000
+```
+
+It resolves `published/current.json` and serves `published/<version>/listings.jsonl`; publishing a newer snapshot does not change a running server until it is restarted.
+
+## Hosted copy (v0.1 snapshot vs. production spatial target)
+
+> [!IMPORTANT]
+> **Architectural Transition ([ADR 0002](decisions/0002-exact-coordinates-and-postgis-spatial-serving.md)):** The v0.1 live prototype described below strips map coordinates via `ingest.listings.shareable` and uses ten hardcoded landmarks. Under the production blueprint ([`design/00-platform-hld.md`](design/00-platform-hld.md) and [`design/03-enrichment-and-spatial-search-lld.md`](design/03-enrichment-and-spatial-search-lld.md)), the serving layer transitions to **PostgreSQL + PostGIS**, retaining validated exact building coordinates (`location_confidence`) for arbitrary user office pins and precomputed transit/amenity proximity while continuing to redact owner PII and keep raw HTML/full prose in private storage.
+
+The current v0.1 live app is a Vercel Python function around `create_app(offline=False, token=None, hosts=None, listings=...)`. The folder it is deployed from is built by a script outside this repository.
 
 - Rows pass through `ingest.listings.shareable`, which drops the ad text and map point and keeps the short phrases and rounded distances. The build stops if any room's costs change.
 - With no token, import and review answer 403.
@@ -37,7 +48,7 @@ The live app is a Vercel Python function around `create_app(offline=False, token
 - The demo, `compare`, `evaluate` and the tests need no key.
 - `.env.example` lists the variable names. Copy it to `.env` only for live provider calls. `.env`, `var/` and local databases are ignored by Git.
 - The pilot's `run` command reads `SCALEDOWN_API_KEY` from `.env`, makes live calls that may be billed, and stops at a USD 2.00 cap counted in `var/private/pilot/`.
-- Before committing or sharing anything, check it for keys, contact details, listing text you may not publish and personal destinations.
+- Before committing or sharing anything, check it for keys, contact details and personal destinations.
 
 ## Import and review
 

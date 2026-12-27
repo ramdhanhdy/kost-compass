@@ -1,5 +1,8 @@
 # Architecture
 
+> [!NOTE]
+> **Current Codebase vs. Target Production Platform:** This document describes the **v0.1 Python package layout** currently running in `src/kost_compass/`. For the target production **PostGIS + R2 + dbt Sandwich + Dagster** data platform and live office-pin spatial search architecture, see the [**Documentation Map**](README.md), [**Platform HLD (`design/00-platform-hld.md`)**](design/00-platform-hld.md), and [**ADRs (`decisions/`)**](decisions/0001-elt-medallion-dbt-sandwich.md).
+
 One Python package, `kost_compass`. The records and entry points between its parts are fixed in [CONTRACTS.md](CONTRACTS.md).
 
 ## Comparison path
@@ -31,16 +34,16 @@ flowchart TB
 
 | Package | Role | Used by |
 |---|---|---|
-| `contracts` | Records, validation, canonical JSON, digests (standard library only) | all |
-| `decision` | Payment ledger, hard gates, sorting, Pareto set, thresholds, sensitivity | `compare`, web, evaluation |
-| `ingest` | Collected listing rows (`listings`), local CSV and JSONL import, source policies, redaction, connector interface | `app`, web import API, pilot |
+| `contracts` | Records, validation, canonical JSON, digests (standard library only), split into `base`, `enums`, `offers`, `scenarios`, `providers`, `store`, `boundary` | all |
+| `decision` | Payment ledger, hard gates, sorting, Pareto set, thresholds, sensitivity | `compare`, web, research |
+| `ingest` | Collected listing rows (`listings`), local CSV and JSONL import, source policies, redaction, connector interface, concrete `connectors` transport and source adapters | `app`, web import API, pipeline, pilot |
+| `pipeline` | Raw capture store, run ledger, source collection, parse and clean stages, immutable snapshots and atomic publication | CLI, app dataset mode |
 | `store` | Versioned offers, reviews, work queue, cached provider results | web, pilot |
 | `evidence` | Indonesian rules, span checks, reconciliation, provider adapters, task pipeline | pilot; the web app uses reconciliation |
 | `resolution` | Suggested entity matches with reversible review history | library only |
-| `evaluation` | Manifest replay, metrics, tables, charts | `evaluate`, pilot |
-| `experiments` | The ScaleDown pilot and its provider wire format | run by hand |
+| `research` | Evaluation harness, experiments and legacy ranking/Jev clients | `evaluate`, research scripts |
 | `web` | App and JSON endpoints | `demo`, `app`, hosted copy |
-| `ranking`, `geo`, `jev` | The original `rank` command and Jev client | `rank`, parts of the above |
+| `geo` | Straight-line distance shared by listings, matching and research | ingest, decision, resolution, research |
 
 ## Collected listings
 
@@ -51,16 +54,20 @@ flowchart TB
 - Travel counts only when a destination is chosen. Distance is the straight line times 1.3; time and fares follow from it and are marked as estimates.
 - For a long list, charts draw only the rooms that lead at some number of travel days, plus the next few.
 
-Collecting the pages and joining the same building across sites happened outside this package. Those scripts are not published.
+The connector interface and the `resolution` package cover page collection and joining the same building across sites.
 
-## Not connected
+Production data currently flows through `pipeline`: an immutable raw capture is content-addressed under `raw/blobs/` and recorded in a run manifest, `parse` turns it into staged rows without refetching, `clean` validates rows with `bundle_from_row` and writes a deterministic snapshot keyed by dataset digest, and `publish` copies that snapshot under `published/<version>/` then swaps `published/current.json` atomically. The web app reads a published snapshot with `kost-compass app --dataset <data-root>`.
+
+The target production architecture transitions this pipeline to a **Layered ELT + Medallion ("dbt Sandwich")** design—keeping Python at the I/O and AI edges (per-source capture/extraction, Tier 1 rules, gated async ScaleDown enrichment with `verify_span`) and using `dbt` for staging, SCD Type 2 snapshots, reconciliation, entity resolution, circuit-breaker tests, and marts. See [ADR 0001](decisions/0001-elt-medallion-dbt-sandwich.md) for the full design and rationale.
+
+## Integration notes
 
 - Import through the API builds claims from the file's columns. It does not run text extraction, unlike the collected rows above. The model providers in `evidence` do not feed any comparison.
-- Nothing calls the `resolution` matching. The nine ads joined for the live app were matched by a separate script.
-- `ingest` has a connector interface with no network transport and no concrete connector.
+- The nine ads joined for the live app were matched with the `resolution` rules.
+- `ingest` defines the bounded connector interface and source policies; `ingest/connectors` provides `RequestsTransport` and configured HTML adapters for Mamikos, Pinhome, Infokost, SewaKost, Rukita, Cove and Papikost.
 
 ## Boundaries
 
-- Outbound requests happen only in live provider calls: the pilot's `run` command and the `jev` client. The offline demo makes none.
+- Outbound requests happen in live provider calls, connector fetches and the `jev` client. The offline demo makes none.
 - Assumptions made on screen live in the page address. Stored offers are not changed.
 - The local commands bind to `127.0.0.1` and check the `Host` header. Import and review are off unless [explicitly enabled](DEPLOYMENT.md#import-and-review).

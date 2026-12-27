@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date
 
 from kost_compass.contracts import (Claim, ClaimField, ContractError, ErrorCategory,
@@ -29,30 +29,77 @@ def has_instructions(text: str) -> bool:
     return _INSTRUCTION.search(text) is not None
 
 
-def check_claims(claims: Sequence[Claim], request: TaskRequest) -> tuple[ErrorCategory, str] | None:
-    """The first reason these extracted claims cannot be trusted, or None."""
+@dataclass(frozen=True, slots=True)
+class RejectedClaim:
+    """One extracted claim that failed per-claim verification."""
+
+    claim: Claim
+    category: ErrorCategory
+    message: str
+
+
+@dataclass(frozen=True, slots=True)
+class PartitionedClaims:
+    """Per-claim verification outcome separating valid claims from rejected ones."""
+
+    accepted: tuple[Claim, ...]
+    rejected: tuple[RejectedClaim, ...]
+
+
+def partition_claims(claims: Sequence[Claim], request: TaskRequest) -> PartitionedClaims:
+    """Validate each claim independently so one bad span or amount never discards valid siblings."""
     text = request.text
-    seen = set()
+    seen: set[str] = set()
+    accepted: list[Claim] = []
+    rejected: list[RejectedClaim] = []
     for claim in claims:
         ref = claim.evidence_ref
         if claim.claim_id in seen or claim.field not in request.fields:
-            return ErrorCategory.MALFORMED_OUTPUT, 'duplicate claim or unrequested field'
+            rejected.append(RejectedClaim(
+                claim=claim,
+                category=ErrorCategory.MALFORMED_OUTPUT,
+                message='duplicate claim or unrequested field',
+            ))
+            continue
         seen.add(claim.claim_id)
-        if claim.observation_id != text.observation_id or ref.text_id != text.text_id:
-            return ErrorCategory.SPAN_MISMATCH, 'claim cites another observation or text'
+        if text is None or claim.observation_id != text.observation_id or ref.text_id != text.text_id:
+            rejected.append(RejectedClaim(
+                claim=claim,
+                category=ErrorCategory.SPAN_MISMATCH,
+                message='claim cites another observation or text',
+            ))
+            continue
         try:
             quote = verify_span(ref, text.text)
         except ContractError as error:
-            return ErrorCategory.SPAN_MISMATCH, str(error)
+            rejected.append(RejectedClaim(
+                claim=claim,
+                category=ErrorCategory.SPAN_MISMATCH,
+                message=str(error),
+            ))
+            continue
         value = claim.normalized_value
-        if claim.field not in MONEY_FIELDS or value is None:
-            continue
-        if claim.unit == Unit.RENT_MULTIPLE and claim.field == ClaimField.DEPOSIT:
-            continue
-        if claim.unit not in _MONEY_UNITS or not (
-                value in span_amounts(text.text, ref.start, ref.end)
-                or (value == 0 and _NONE_OWED.search(quote))):
-            return ErrorCategory.UNSUPPORTED_AMOUNT, f'{claim.field} amount is not in the cited text'
+        if claim.field in MONEY_FIELDS and value is not None:
+            if not (claim.unit == Unit.RENT_MULTIPLE and claim.field == ClaimField.DEPOSIT):
+                if claim.unit not in _MONEY_UNITS or not (
+                        value in span_amounts(text.text, ref.start, ref.end)
+                        or (value == 0 and _NONE_OWED.search(quote))):
+                    rejected.append(RejectedClaim(
+                        claim=claim,
+                        category=ErrorCategory.UNSUPPORTED_AMOUNT,
+                        message=f'{claim.field} amount is not in the cited text',
+                    ))
+                    continue
+        accepted.append(claim)
+    return PartitionedClaims(accepted=tuple(accepted), rejected=tuple(rejected))
+
+
+def check_claims(claims: Sequence[Claim], request: TaskRequest) -> tuple[ErrorCategory, str] | None:
+    """The first reason these extracted claims cannot be trusted, or None."""
+    partitioned = partition_claims(claims, request)
+    if partitioned.rejected:
+        first = partitioned.rejected[0]
+        return first.category, first.message
     return None
 
 

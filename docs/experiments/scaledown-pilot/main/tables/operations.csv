@@ -1,7 +1,0 @@
-data_kind,system,task,delivery,requests,valid,invalid,failed,attempts,p50_ms,p95_ms,valid_per_minute,input_tokens,output_tokens,cost,currency,requests_without_cost,cost_per_1000_valid
-synthetic,rules,classify,local,49,49,0,0,49,0,0,unavailable,unavailable,unavailable,0,USD,0,0.0000
-synthetic,rules,extract,local,49,49,0,0,49,0,0,unavailable,unavailable,unavailable,0,USD,0,0.0000
-synthetic,rules,summarize,local,12,12,0,0,12,0,0,unavailable,unavailable,unavailable,0,USD,0,0.0000
-synthetic,scaledown,classify,live,49,49,0,0,60,24391,53437,2.1454,unavailable,unavailable,unavailable,unavailable,10,unavailable
-synthetic,scaledown,extract,live,49,47,2,0,50,25375,43984,2.1965,unavailable,unavailable,unavailable,unavailable,1,unavailable
-synthetic,scaledown,summarize,live,12,11,1,0,12,23359,41469,2.2672,4842,0,0.00024210,USD,0,0.0220

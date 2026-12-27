@@ -1,6 +1,6 @@
 # Contracts
 
-**Contract version 1.0, frozen.** The records live in `src/kost_compass/contracts.py`, which uses only the standard library. The entry points below are the only calls one part of the project makes into another.
+**Contract version 1.0, frozen.** The records live in `src/kost_compass/contracts/` (`base`, `enums`, `offers`, `scenarios`, `providers`, `store`, `boundary`), which uses only the standard library. The entry points below are the only calls one part of the project makes into another.
 
 - Names, required parameters, return types, JSON keys and enum values do not change without a decision by the coordinator.
 - The owner of a function may add keyword-only parameters that have a default.
@@ -295,7 +295,7 @@ An item in `excluded` carries reasons like this one:
 
 ## 6. Evidence tasks
 
-A provider implements the `Provider` protocol in `contracts.py`:
+A provider implements the `Provider` protocol in `contracts/providers.py`:
 
 ```python
 def info(self, task: Task) -> ProviderInfo
@@ -348,7 +348,7 @@ from kost_compass.store import open_store
 def open_store(path: Path | None = None) -> Store          # None keeps everything in memory
 ```
 
-`Store` in `contracts.py` gives every signature. It is a context manager. Each write is one transaction.
+`Store` in `contracts/store.py` gives every signature. It is a context manager. Each write is one transaction.
 
 | Methods | Behavior |
 |---|---|
@@ -387,7 +387,7 @@ def start(host: str, port: int, offline: bool) -> None
 ## 9. Evaluation
 
 ```python
-from kost_compass.evaluation import run_manifest
+from kost_compass.research.evaluation import run_manifest
 
 def run_manifest(manifest: Path, *, offline: bool, output_dir: Path | None = None) -> EvaluationReport
 ```

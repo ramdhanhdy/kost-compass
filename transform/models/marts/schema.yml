@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: fct_active_offers
+    description: "Primary PostGIS-indexed serving table of active room offers with precomputed surroundings and OfferBundle JSONB."
+    columns:
+      - name: offer_id
+        tests:
+          - unique
+          - not_null
+      - name: source_id
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mamikos', 'rukita', 'cove', 'pinhome', 'infokost', 'sewakost']
+      - name: canonical_property_id
+        tests: [not_null]
+      - name: canonical_room_type_id
+        tests: [not_null]
+      - name: ordinary_rent_idr
+        tests: [not_null]
+      - name: rent_claim_method
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['structured_price_box']
+      - name: location_confidence
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['verified_point', 'border_buffer', 'district_mismatch', 'malformed_or_missing']
+      - name: offer_bundle_base
+        tests: [not_null]
+
+  - name: fct_quarantined_listings
+    description: "Latest staged listings excluded from active serving with machine-readable quarantine reason codes."
+    columns:
+      - name: offer_id
+        tests: [not_null]
+      - name: quarantine_reason_code
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - 'missing_or_below_floor_price'
+                - 'daily_rate_only'
+                - 'contract_validation_error'
+                - 'duplicate_source_key'
+                - 'prompt_injection_flagged'
+
+  - name: fct_extractor_disagreements
+    description: "Field-level disagreements between Tier 1 local rules and Tier 2 or shadow providers for pattern promotion."
+    columns:
+      - name: text_sha256
+        tests: [not_null]
+      - name: field
+        tests: [not_null]
+      - name: challenger_provider
+        tests: [not_null]
+
+  - name: fct_benchmark_acquisition
+    description: "Level-1 acquisition backend benchmark mart comparing active and shadow scrapers/APIs per source."
+    columns:
+      - name: source_id
+        tests: [not_null]
+      - name: acquisition_provider
+        tests: [not_null]
+      - name: total_captures
+        tests: [not_null]
+
+  - name: fct_benchmark_providers
+    description: "Level-2 evidence provider telemetry mart across active and shadow extract, classify, and summarize runs."
+    columns:
+      - name: task
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['extract', 'classify', 'summarize']
+      - name: provider
+        tests: [not_null]
+      - name: total_runs
+        tests: [not_null]

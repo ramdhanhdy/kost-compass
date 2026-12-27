@@ -9,21 +9,26 @@ build/
 dist/
 .pytest_cache/
 .ruff_cache/
+
+# Local runtime data, object lake mirror, captures, logs and provider outputs
+var/
 data/raw/
 data/private/
 artifacts/
-# Local inputs, private results, captures, logs and provider outputs
-var/
 captures/
 logs/
 *.har
 *.log
+
 # Local databases
 *.db
 *.sqlite
 *.sqlite3
 *.sqlite-*
-# Full third-party audits may contain protected text; publish only summaries.
-research/sources/*
-!research/sources/source-registry.json
-!research/sources/parent-verification*.json
+
+# dbt & Dagster local build/runtime state
+transform/target/
+transform/dbt_packages/
+transform/logs/
+.dagster/
+dagster_home/

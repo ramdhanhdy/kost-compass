@@ -1,0 +1,151 @@
+version: 2
+
+models:
+  - name: stg_mamikos__rooms
+    description: "Normalized Mamikos room grain (multi-room hydration unnested)."
+    config:
+      contract:
+        enforced: true
+    columns: &staging_room_columns
+      - name: source_id
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mamikos', 'rukita', 'cove', 'pinhome', 'infokost', 'sewakost']
+      - name: source_room_key
+        data_type: text
+        tests:
+          - not_null
+      - name: source_building_key
+        data_type: text
+        tests:
+          - not_null
+      - name: capture_id
+        data_type: text
+        tests:
+          - not_null
+      - name: canonical_url
+        data_type: text
+        tests:
+          - not_null
+      - name: observed_at
+        data_type: timestamptz
+        tests:
+          - not_null
+      - name: building_title
+        data_type: text
+      - name: room_variant_label
+        data_type: text
+      - name: gender_policy
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['putri', 'putra', 'campur']
+              config:
+                where: "gender_policy is not null"
+      - name: advertised_area_raw
+        data_type: text
+      - name: raw_lat_token
+        data_type: text
+      - name: raw_lon_token
+        data_type: text
+      - name: parsed_lat
+        data_type: double precision
+      - name: parsed_lon
+        data_type: double precision
+      - name: price_box_raw
+        data_type: text
+      - name: price_idr
+        data_type: bigint
+      - name: promo_price_idr
+        data_type: bigint
+      - name: billing_period
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['month', 'year', 'day', 'unknown']
+      - name: price_period_stated
+        data_type: boolean
+        tests:
+          - not_null
+      - name: is_from_price
+        data_type: boolean
+        tests:
+          - not_null
+      - name: structured_min_months
+        data_type: integer
+      - name: structured_availability
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['available', 'full', 'unknown']
+      - name: redacted_text
+        data_type: text
+        tests:
+          - not_null
+      - name: text_sha256
+        data_type: text
+        tests:
+          - not_null
+
+  - name: stg_rukita__rooms
+    description: "Normalized Rukita room grain (multi-room Next.js hydration unnested)."
+    config:
+      contract:
+        enforced: true
+    columns: *staging_room_columns
+
+  - name: stg_cove__rooms
+    description: "Normalized Cove room grain (multi-room hydration unnested)."
+    config:
+      contract:
+        enforced: true
+    columns: *staging_room_columns
+
+  - name: stg_pinhome__rooms
+    description: "Normalized Pinhome room grain (JSON-LD + DOM price box, preserving malformed coord tokens)."
+    config:
+      contract:
+        enforced: true
+    columns: *staging_room_columns
+
+  - name: stg_infokost__rooms
+    description: "Normalized Infokost room grain (JSON-LD + DOM spec table)."
+    config:
+      contract:
+        enforced: true
+    columns: *staging_room_columns
+
+  - name: stg_sewakost__rooms
+    description: "Normalized SewaKost room grain (scoped DOM price widget, explicit period-stated tracking)."
+    config:
+      contract:
+        enforced: true
+    columns: *staging_room_columns
+
+  - name: int_rooms__latest_per_source
+    description: >
+      Latest active (non-shadow-benchmark) room capture per (source_id, source_room_key)
+      within the configured freshness window.
+    columns:
+      - name: source_id
+        tests: [not_null]
+      - name: source_room_key
+        tests: [not_null]
+      - name: capture_id
+        tests: [not_null]
+      - name: text_sha256
+        tests: [not_null]
+
+  - name: int_enrichment_queue
+    description: >
+      Distinct redacted texts from int_rooms__latest_per_source missing cached execution
+      in raw.evidence_runs for at least one active provider in active_provider_routing.
+    columns:
+      - name: text_sha256
+        tests: [not_null]
+      - name: redacted_text
+        tests: [not_null]

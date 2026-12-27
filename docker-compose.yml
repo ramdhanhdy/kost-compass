@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: kost-compass-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${KOST_DB_USER:-kost}
+      POSTGRES_PASSWORD: ${KOST_DB_PASSWORD:-kost_local_dev}
+      POSTGRES_DB: ${KOST_DB_NAME:-kost_compass}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - kost_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-kost} -d $${POSTGRES_DB:-kost_compass}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  kost_pgdata:
+    name: kost_pgdata

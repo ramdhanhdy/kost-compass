@@ -24,7 +24,6 @@ SHOTS = Path(__file__).resolve().parents[2] / 'docs' / 'screenshots'
 WIDTHS = {'360': {'width': 360, 'height': 800}, '1440': {'width': 1440, 'height': 900}}
 SCREENS = {
     'bandingkan': '/', 'biaya': '/biaya?kamar=C', 'perubahan': '/perubahan', 'bukti': '/bukti?kamar=C',
-    'evaluasi': '/evaluasi',
 }
 
 
