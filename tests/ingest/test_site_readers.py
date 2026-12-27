@@ -76,6 +76,8 @@ class SiteReaderTests(unittest.TestCase):
     def test_an_ad_without_a_name_is_called_after_its_street(self):
         self.assertEqual(_pinhome_name('Disewakan Kost', 'Jalan Haji Ung RT 11 RW 2 No 362')[0], 'Kost Jalan Haji Ung')
         self.assertEqual(_pinhome_name('Kost Melia', 'Jalan Haji Ung No 362')[0], 'Kost Melia')
+        self.assertEqual(_pinhome_name('Kost Ibu Fariha No Type Khusus Cewe di Condet', '')[0], 'Kost Ibu Fariha')
+        self.assertEqual(_pinhome_name('Kost Indrakilla 1 .', '')[0], 'Kost Indrakilla 1')
 
     def test_each_city_has_its_own_results_pages(self):
         self.assertEqual(RegistrySourceCollector('pinhome', city='jakarta-pusat').query_or_seed_url, 'https://www.pinhome.id/kost/kota-jakarta-pusat-91')

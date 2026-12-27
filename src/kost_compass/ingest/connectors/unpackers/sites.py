@@ -250,8 +250,8 @@ def _pinhome_name(name: str, address: str) -> tuple[str, str | None]:
     for sold in _SALES_TALK.finditer(name):  # "Kost Rumah Nini Tipe B Cilandak Barat Lokasi Strategis" is Kost Rumah Nini
         short = re.sub(r'\s+dan$', '', name[:sold.start()].strip(' ,.-(/'), flags=re.I)
         if _own_name(short) and short.lower().removeprefix('kost ').split() not in AREAS:
-            return short, kind and kind[0]
-    name = re.sub(r'https?://\S+', '', name).strip()
+            return re.sub(r'(?:\s+no\.?|[\s.,&/-]+)$', '', short, flags=re.I), kind and kind[0]
+    name = re.sub(r'(?:\s+no\.?|[\s.,&/-]+)$', '', re.sub(r'https?://\S+', '', name).strip(), flags=re.I)  # "Kost Ibu Fariha No"
     return name if _own_name(name) else _street_name(address) or name, kind and kind[0]  # "Disewakan Kost" is not a name
 
 
