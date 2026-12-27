@@ -203,9 +203,10 @@ Of the 138 published buildings, how many ads mention it:
 1. **Sees who to contact first.** Four groups in this order: "Hubungi dulu", "Cadangan" (Nilai kost below 55), "Sudah dihubungi", "Penuh". In the first group "Layak disurvei" comes before "Cukup layak". Within the same verdict, a room that is available comes before one that has to be asked about, then the highest Nilai kost.
 2. **Reads why.** Each card shows the monthly cost, distance, availability, Nilai kost and its strongest reason. The cheapest, the nearest and the highest value among kosts that are not full carry that word.
 3. **Compares.** "Bandingkan" puts every saved kost side by side, without picking them first. Only what differs gets a row; what is the same everywhere is one line at the bottom. The best cost, distance and value stand out. The names stay in view while scrolling down.
-4. **Contacts.** "Hubungi pemilik" opens the same ready message as Detail kost. Opening the ad from there moves the kost to "Sudah dihubungi". A tick on the card does the same, and undoes it.
-5. **Keeps the answer.** A contacted kost has one line for notes, such as the deposit or the visit day. The note also shows in the comparison.
-6. **Drops one.** Tapping the heart removes it, with "Urungkan" for a few seconds.
+4. **Sees which choices are really left.** Above the table, a chart puts every saved kost by distance and monthly cost, with other kosts as small dots. A saved kost is marked as beaten when another saved one is no farther, no dearer and no lower in Nilai kost, and does not lose AC or an own bathroom. The line under it says by how much, and which main facility the better one does not mention. One kost that is not saved yet is pointed out when it does the same to at least one of the strongest saved ones, has a room available, scores 75 or more, and leaves at most one main facility unmentioned. Tapping a dot shows that kost.
+5. **Contacts.** "Hubungi pemilik" opens the same ready message as Detail kost. Opening the ad from there moves the kost to "Sudah dihubungi". A tick on the card does the same, and undoes it.
+6. **Keeps the answer.** A contacted kost has one line for notes, such as the deposit or the visit day. The note also shows in the comparison.
+7. **Drops one.** Tapping the heart removes it, with "Urungkan" for a few seconds.
 
 ### Smaller stories
 
@@ -218,6 +219,7 @@ Of the 138 published buildings, how many ads mention it:
 
 - **Nothing saved:** one line on how to save, and a button back to the search.
 - **One saved:** no comparison and no "Termurah".
+- **Fewer than two saved kosts with a room:** the table without the chart.
 - **The ad is gone:** the kost stays with its name and last price until the person removes it. Saving therefore keeps the name, room, cost and availability, not only the id.
 - **A shared link:** shows the sender's kosts without touching the visitor's own; "Simpan semua" adds them.
 
