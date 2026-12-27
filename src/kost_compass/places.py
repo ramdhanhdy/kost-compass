@@ -35,7 +35,7 @@ COMPLAINTS = {
     'ac': 'Does the reviewer complain about the air conditioner (AC)? Water ("air") is not the air conditioner.',
     'power': 'Does the reviewer complain about the electricity ("listrik"): outages, tripping, or its cost?',
     'noise': 'Does the reviewer complain about noise?',
-    'dirty': 'Does the reviewer complain about dirt, pests such as cockroaches or rats, damp, or a bad smell in the building?',
+    'dirty': 'Does the reviewer complain about dirt, pests such as cockroaches or rats, damp, or a bad smell in the building? "Jalan tikus" is a shortcut road, not a pest, and a stain on the reviewer\'s own things is not dirt in the building.',
     'leak': 'Does the reviewer complain about a leaking roof or pipe, a clogged drain or toilet, or flooding?',
     'deposit': 'Does the reviewer complain about getting the deposit or other money back?',
     'fees': 'Does the reviewer complain about extra charges or a price that went up?',
