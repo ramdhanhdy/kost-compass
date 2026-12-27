@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cari kost · Kost Compass</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--ink:#15211c;--soft:#55645d;--line:#dfe6e2;--wash:#f2f6f4;--brand:#08704e;--tint:#e2f2eb;--heart:#d93a49;
+  --out:cubic-bezier(.23,1,.32,1);--drawer:cubic-bezier(.32,.72,0,1);--shadow:0 1px 2px #15211c1f,0 8px 24px #15211c24}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;font:500 14px/1.45 "Plus Jakarta Sans",system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+
+.bar{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line);position:relative;z-index:1200;background:#fff}
+.logo{font-weight:800;font-size:17px;letter-spacing:-.02em;margin-right:14px;color:var(--brand);white-space:nowrap}
+.search{position:relative;flex:0 1 380px;min-width:0}
+.field{display:flex;align-items:center;gap:10px;height:44px;padding:0 6px 0 14px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.field:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--tint)}
+.field input{flex:1;min-width:0;border:0;outline:0;background:none;font-weight:600;text-overflow:ellipsis}
+.field input::placeholder{color:var(--soft);font-weight:500}
+.icon{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;color:var(--soft)}
+.chips{display:flex;gap:8px;align-items:center;flex:1;min-width:0}
+.chip{display:flex;align-items:center;gap:7px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:600;white-space:nowrap}
+.chip.on{background:var(--tint);border-color:#9fd0bc;color:#065a3f}
+.chip[aria-expanded=true]{border-color:var(--brand);box-shadow:0 0 0 3px var(--tint)}
+#savedBtn{margin-left:auto}#savedBtn svg{color:var(--heart)}
+#savedBtn.on{background:#fdecee;border-color:#f3b9bf;color:#9c1f2c}
+
+.pop{position:absolute;top:calc(100% + 6px);z-index:1300;width:340px;padding:18px;border-radius:16px;background:#fff;box-shadow:var(--shadow);transform-origin:top left;transition:opacity 160ms var(--out),transform 160ms var(--out)}
+@starting-style{.pop{opacity:0;transform:scale(.97)}}
+.pop h2{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.pop p{color:var(--soft);font-size:13px;margin-top:2px}
+.big{font-size:26px;font-weight:800;letter-spacing:-.025em;margin:12px 0 4px}
+.hist{display:flex;align-items:flex-end;gap:2px;height:52px;padding:0 9px}
+.hist i{flex:1;background:#cfdad4;border-radius:2px 2px 0 0;min-height:2px}.hist i.in{background:var(--brand)}
+input[type=range]{width:100%;accent-color:var(--brand);height:24px;display:block}
+.row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;text-align:left;font-weight:600;border-top:1px solid var(--line)}
+.row:first-of-type{margin-top:12px}
+.row small{display:block;color:var(--soft);font-weight:500;font-size:13px}
+.row .sw{margin-left:auto;width:42px;height:26px;border-radius:13px;background:#c5d0ca;position:relative;flex:none;transition:background 160ms}
+.row .sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform 160ms var(--out)}
+.row[aria-checked=true] .sw{background:var(--brand)}.row[aria-checked=true] .sw:after{transform:translateX(16px)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:12px}
+.seg button{min-height:44px;border:1px solid var(--line);border-radius:10px;font-weight:600;padding:4px 6px}
+.seg button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.end{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;background:var(--brand);color:#fff;font-weight:700}
+.btn.ghost{background:none;color:var(--brand);padding:0 8px}
+.step{display:flex;align-items:center;gap:14px;margin-top:16px;font-weight:600}
+.step span{margin-right:auto}.step button{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;font-size:20px}
+.step b{min-width:22px;text-align:center;font-size:17px}
+
+.sug{left:0;width:100%;min-width:340px;padding:8px;max-height:min(480px,70vh);overflow:auto}
+.sug h3{font-size:12px;font-weight:600;color:var(--soft);padding:10px 10px 4px}
+.sug button{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border-radius:10px;text-align:left;font-weight:600}
+.sug button small{color:var(--soft);font-weight:500;margin-left:auto;white-space:nowrap}
+.sug svg{color:var(--brand)}
+@media(hover:hover){.sug button:hover,.icon:hover{background:var(--wash)}.chip:hover{border-color:#9fb1a8}}
+
+main{flex:1;min-height:0;display:flex;position:relative}
+#panel{width:452px;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:#fff}
+.head{display:flex;align-items:flex-end;gap:12px;padding:18px 20px 12px}
+.head h1{font-size:21px;font-weight:800;letter-spacing:-.025em;line-height:1.2}
+.head p{font-size:13px;color:var(--soft)}
+.sort{margin-left:auto;display:flex;align-items:center;gap:4px;height:44px;font-weight:600;color:var(--brand);white-space:nowrap}
+#list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 12px 24px}
+#map{flex:1;min-width:0;background:#e9eeeb;z-index:0}
+
+.card{display:grid;grid-template-columns:128px minmax(0,1fr);gap:14px;padding:10px 8px;border-radius:16px;position:relative;cursor:pointer}
+.card + .card{margin-top:2px}
+.card.sel{background:var(--tint)}
+@media(hover:hover){.card:not(.sel):hover{background:var(--wash)}}
+.photo{width:128px;height:128px;border-radius:12px;object-fit:cover;background:var(--wash);display:block}
+.photo.none{display:grid;place-items:center;align-content:center;gap:6px;color:#6f8078;font-size:12px}.photo.none svg{width:26px;height:26px;stroke-width:1.5}
+.body{min-width:0;padding-right:36px}
+.name{display:block;font-weight:700;font-size:15px;line-height:1.3;text-align:left;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.area{color:var(--soft);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cost{word-spacing:.08em;font-size:19px;font-weight:800;letter-spacing:-.02em;margin-top:6px;line-height:1.2}
+.cost small{font-size:13px;font-weight:500;color:var(--soft);letter-spacing:0}
+.parts{font-size:12.5px;color:var(--soft);margin-top:1px}
+.facts{font-size:13px;font-weight:600;margin-top:6px}
+.facts .ask{color:#8a5200}.facts .full{color:#9c1f2c}
+.love{position:absolute;right:4px;top:6px;width:44px;height:44px;display:grid;place-items:center;color:var(--soft)}
+.love svg{width:22px;height:22px;transition:transform 160ms var(--out)}
+.love[aria-pressed=true]{color:var(--heart)}.love[aria-pressed=true] svg{fill:currentColor;transform:scale(1.08)}
+.sub{padding:22px 8px 6px;font-weight:700;font-size:15px}.sub p{font-weight:500;font-size:13px;color:var(--soft)}
+.empty{padding:20px 8px}.empty h2{font-size:18px;font-weight:800;letter-spacing:-.02em}.empty>p{color:var(--soft);margin:4px 0 14px}
+.fix{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;text-align:left;font-weight:600}
+.fix b{margin-left:auto;color:var(--brand);white-space:nowrap}
+
+.leaflet-container{font:inherit}
+.pin{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;cursor:pointer;border:0}
+.pin.pin:active{transform:translate(-50%,-50%) scale(.95)}
+.pin.p{height:30px;padding:0 10px;border-radius:15px;background:#fff;color:var(--ink);font-weight:700;font-size:13px;box-shadow:0 0 0 1px #15211c26,0 2px 6px #15211c33;word-spacing:.12em}
+.pin.d{width:14px;height:14px;border-radius:50%;background:var(--brand);border:2px solid #fff;box-shadow:0 1px 3px #15211c66}
+.pin.d:before{content:"";position:absolute;inset:-12px}
+.pin.saved.p{color:#b42635}.pin.saved.d{background:var(--heart)}
+.pin.sel{background:var(--ink)!important;color:#fff!important}
+.goal{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.goal b{background:var(--ink);color:#fff;border-radius:10px;padding:6px 11px;font-size:13px;white-space:nowrap}
+.goal i{width:2px;height:14px;background:var(--ink)}.goal i:after{content:"";display:block;width:10px;height:10px;border-radius:50%;background:var(--ink);border:2px solid #fff;margin:12px 0 0 -4px}
+#peek{position:absolute;z-index:1100;right:20px;bottom:28px;width:400px;background:#fff;border-radius:20px;box-shadow:var(--shadow);padding:4px;transition:opacity 200ms var(--out),transform 200ms var(--out)}
+@starting-style{#peek{opacity:0;transform:translateY(12px)}}
+#peek .card{background:none}#peek .go{display:block;width:calc(100% - 16px);margin:4px 8px 8px}
+#hint{position:absolute;z-index:1050;left:50%;top:16px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;font-weight:600;white-space:nowrap}
+#hint button{min-height:36px;padding:0 12px;border-radius:8px;background:#ffffff26}
+#toast{position:fixed;z-index:2000;left:50%;bottom:32px;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;transition:opacity 200ms var(--out),transform 200ms var(--out);max-width:calc(100vw - 32px)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.tag{position:absolute;z-index:900;left:460px;bottom:8px;font-size:11px;color:var(--soft);background:#ffffffd9;padding:2px 8px;border-radius:6px;pointer-events:none}
+
+@media(max-width:1120px) and (min-width:761px){#panel{width:390px}.tag{left:398px}.logo{display:none}.search{flex-basis:260px}.chip{padding:0 11px}}
+@media(max-width:760px){
+  .bar{position:absolute;inset:0 0 auto;flex-wrap:wrap;gap:8px;padding:10px 12px 0;border:0;background:none;pointer-events:none}
+  .bar>*{pointer-events:auto}.logo{display:none}
+  .search{flex:1 0 100%}.field{height:50px;border-radius:16px;border-color:transparent;box-shadow:var(--shadow)}
+  .chips{flex:1 0 100%;margin:0 -12px;padding:2px 12px 10px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+  .chip{height:40px;border-color:transparent;box-shadow:0 1px 5px #15211c33;border-radius:20px;flex:none}#savedBtn{margin:0}#savedBtn .word{display:none}.chip{padding:0 13px}
+  .pop:not(.sug){position:fixed;left:0!important;right:0;top:auto;bottom:0;width:100%;border-radius:22px 22px 0 0;padding:22px 20px calc(20px + env(safe-area-inset-bottom));transition:transform 280ms var(--drawer);box-shadow:0 0 0 100vh #15211c59}
+  @starting-style{.pop:not(.sug){opacity:1;transform:translateY(100%)}}
+  .sug{min-width:0;border-radius:16px}
+  #map{position:absolute;inset:0}
+  #panel{position:absolute;z-index:1000;left:0;right:0;top:0;width:auto;height:calc(100% - 118px);border:0;border-radius:22px 22px 0 0;box-shadow:0 -4px 24px #15211c2e;transform:translateY(55vh);transition:transform 320ms var(--drawer);will-change:transform}
+  #panel.drag{transition:none}
+  #grab{user-select:none;-webkit-user-select:none;touch-action:none;cursor:grab}
+  #grab:before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:#c5d0ca;margin:9px auto 0}
+  .head{padding:8px 16px 10px}.head h1{font-size:19px}
+  #list{padding:0 8px 40px}
+  #peek{left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));width:auto}
+  .card{grid-template-columns:112px minmax(0,1fr);gap:12px}.photo{width:112px;height:112px}
+  #hint{top:122px}.leaflet-control-zoom,.tag{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="logo">Kost Compass</div>
+  <div class="search">
+    <label class="field"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" autocomplete="off" placeholder="Kantor, kampus, stasiun, atau area" aria-label="Cari tujuan atau area">
+      <button class="icon" id="clear" aria-label="Hapus pencarian" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></label>
+    <div class="pop sug" id="sug" hidden></div>
+  </div>
+  <div class="chips">
+    <button class="chip" data-pop="trip" id="tripBtn" hidden></button>
+    <button class="chip" data-pop="money" id="moneyBtn"></button>
+    <button class="chip" data-pop="who" id="whoBtn"></button>
+    <button class="chip" data-pop="more" id="moreBtn"></button>
+    <button class="chip" id="savedBtn"></button>
+  </div>
+  <div class="pop" id="pop" role="dialog" hidden></div>
+</header>
+<main>
+  <section id="panel" aria-label="Daftar kost">
+    <div id="grab"><div class="head"><div><h1 id="count" aria-live="polite"></h1><p id="where"></p></div><button class="sort" id="sort"></button></div></div>
+    <div id="list"></div>
+  </section>
+  <div id="map" aria-label="Peta kost"></div>
+  <div id="hint" hidden>Ketuk lokasi tujuanmu di peta <button id="cancelPick">Batal</button></div>
+  <div id="peek" hidden></div>
+  <div class="tag">Mockup, data iklan 27 Desember 2026</div>
+</main>
+<div id="toast" role="status"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent), $ = id => document.getElementById(id);
+const phone = () => innerWidth <= 760, HOME = [-6.262, 106.808];
+const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>', pin:'<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.300"/>',
+  train:'<rect x="6" y="3" width="12" height="14" rx="3"/><path d="M6 11h12M9 21l1.500-4M15 21l-1.500-4"/>', area:'<path d="m4 6 5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/>',
+  home:'<path d="M4 11 12 4l8 7v9H4zM10 20v-6h4v6"/>', sliders:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'};
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ELECTRICITY = 250000, GENDER = {putra:'Putra', putri:'Putri', campur:'Campur'};
+const MODES = {motor:{label:'Motor', by:'naik motor', leg:k => 2500 + 250*k, slow:1}, ojol:{label:'Ojek online', by:'naik ojek', leg:k => Math.max(11000, 2700*k), slow:1}, mobil:{label:'Mobil', by:'naik mobil', leg:k => 15000 + 2200*k, slow:1.3}};
+const S = {goal:null, budget:null, who:new Set(), bath:false, walk:false, full:false, mode:'motor', days:20, sort:'cost', sel:null, hot:null, onlySaved:false, picking:false, areaName:null};
+let saved; try { saved = new Set(JSON.parse(localStorage.kostSaved || '[]')); } catch { saved = new Set(); }
+D.places.forEach(p => { const m = p.raw.match(/(-?\d+\.\d+), (\d+\.\d+)/); p.lat = +m[1]; p.lon = +m[2]; });
+const byId = Object.fromEntries(D.buildings.map(b => [b.id, b]));
+
+const jt = n => (n/1e6).toLocaleString('id-ID', {maximumFractionDigits:2, minimumFractionDigits:n % 1e6 ? 1 : 0}) + ' jt';
+const label = n => n < 1e6 ? Math.round(n/1e4)*10 + ' rb' : (Math.round(n/1e5)/10).toLocaleString('id-ID') + ' jt';
+const short = n => n < 1e6 ? Math.round(n/1000) + ' rb' : jt(Math.round(n/1e4)*1e4);
+const rp = n => 'Rp' + short(n);
+const km = (a, b) => { const r = Math.PI/180, x = Math.sin((b.lat-a.lat)*r/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2; return 12742*Math.asin(Math.sqrt(x)); };
+const near = b => Math.min(b.rail_m ?? 1e9, b.brt_m ?? 1e9);
+function trip(b) {
+  if (!S.goal || b.lat == null) return null;
+  const road = km(b, S.goal)*1.3, m = MODES[S.mode];
+  return {min:Math.ceil((5 + road*3)*m.slow), cost:Math.round(m.leg(road)/500)*500*2*S.days};
+}
+const rank = r => ['available', 'unknown', 'full'].indexOf(r.s);
+/* The best room of a building under the current choices, or null. `o` relaxes one choice. */
+function fit(b, o = {}) {
+  const s = {...S, ...o};
+  if (s.onlySaved && !saved.has(b.id)) return null;
+  if (s.walk && !(near(b) <= 800)) return null;
+  const t = trip(b), rooms = b.rooms.filter(r => (s.full || r.s !== 'full') && (!s.who.size || s.who.has(r.g)) && (!s.bath || r.bath))
+    .map(r => ({r, el:r.el === 'included' ? 0 : ELECTRICITY})).map(x => ({...x, cost:x.r.rent + x.el + (t ? t.cost : 0)}))
+    .filter(x => s.budget == null || x.cost <= s.budget)
+    .sort((x, y) => rank(x.r) - rank(y.r) || x.cost - y.cost);
+  return rooms.length ? {b, t, ...rooms[0], rooms:rooms.map(x => x.r)} : null;
+}
+
+const map = L.map('map', {zoomControl:false, attributionControl:true, zoomSnap:.5}).setView(HOME, phone() ? 12 : 13);
+L.control.zoom({position:'topright'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, maxNativeZoom:16, attribution:'Esri, OpenStreetMap'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, maxNativeZoom:16}).addTo(map);
+const pins = L.layerGroup().addTo(map), goalLayer = L.layerGroup().addTo(map);
+
+/* On a phone the header and the sheet cover part of the map; only what is visible counts. */
+let snap = 'mid';
+const H = () => document.querySelector('main').clientHeight;
+const stops = () => ({full:118, mid:Math.round(H()*.5), low:H() - 92});
+function seen() {
+  if (!phone()) return map.getBounds();
+  const w = map.getSize().x, bottom = S.sel ? H() - 190 : stops()[snap === 'full' ? 'mid' : snap];
+  return L.latLngBounds(map.containerPointToLatLng([0, 100]), map.containerPointToLatLng([w, bottom]));
+}
+function setSnap(to) { snap = to; if (phone()) $('panel').style.transform = `translateY(${S.sel ? H() + 20 : stops()[to]}px)`; else $('panel').style.transform = ''; }
+
+const order = (a, z) => S.sort === 'near' && a.t && z.t ? a.t.min - z.t.min || a.cost - z.cost : a.cost - z.cost;
+let shown = [], here = [];
+function render() {
+  const box = seen(), all = D.buildings.map(b => fit(b)).filter(Boolean).sort(order);
+  shown = all.filter(f => f.b.lat != null);
+  here = shown.filter(f => box.contains([f.b.lat, f.b.lon])); const loose = all.filter(f => f.b.lat == null);
+  drawPins(shown);
+  $('count').textContent = `${here.length} kost ${S.onlySaved ? 'tersimpan' : 'cocok'} di peta ini`;
+  $('where').textContent = loose.length ? `${loose.length} lagi dengan lokasi belum pasti` : S.goal ? `Ke ${S.goal.name}` : 'Geser peta untuk melihat area lain';
+  $('sort').hidden = !here.length || !S.goal; $('sort').innerHTML = S.sort === 'cost' ? 'Urut: termurah' : 'Urut: terdekat';
+  $('list').innerHTML = (here.length ? groups(here) : nothing(box)) +
+    (loose.length ? `<div class="sub">Lokasi belum pasti<p>Tidak tampil di peta${S.goal ? ', biaya perjalanan belum dihitung' : ''}.</p></div>` + loose.map(card).join('') : '');
+  chips(); peek();
+}
+const state = f => f.rooms.some(r => r.s === 'available') ? 0 : f.rooms.some(r => r.s === 'unknown') ? 1 : 2;
+function groups(list) {
+  return ['', 'Tanyakan dulu ketersediaannya', 'Sedang penuh'].map((title, i) => { const some = list.filter(f => state(f) === i);
+    return some.length ? (title ? `<div class="sub">${title}<p>${some.length} kost</p></div>` : '') + some.map(card).join('') : ''; }).join('');
+}
+function card(f) {
+  const {b, r, t} = f, free = f.rooms.filter(x => x.s === 'available').length;
+  const g = [...new Set(b.rooms.map(x => x.g).filter(Boolean))];
+  const parts = [`Perkiraan: sewa ${rp(r.rent)}`, f.el ? `listrik ±${short(f.el)}` : 'termasuk listrik', t && `perjalanan ±${short(t.cost)}`].filter(Boolean).join(' + ').replace('+ termasuk', ', termasuk').replace(' ,', ',');
+  const facts = [t && `${t.min} menit ${MODES[S.mode].by}`, free ? `${free} tipe kamar tersedia` : f.rooms.some(x => x.s === 'unknown') ? '<span class="ask">Tanya ketersediaan</span>' : '<span class="full">Penuh</span>'].filter(Boolean).join('<br>');
+  const img = b.img ? `<img class="photo" loading="lazy" alt="" src="${esc(b.img)}">` : `<div class="photo none">${icon(I.home)}Belum ada foto</div>`;
+  return `<article class="card ${S.sel === b.id || S.hot === b.id ? 'sel' : ''}" data-id="${b.id}">${img}<div class="body"><button class="name">${esc(b.name)}</button>
+    <div class="area">${[g.length === 1 && 'Kost ' + GENDER[g[0]].toLowerCase(), esc(b.area)].filter(Boolean).join(', ')}</div>
+    <div class="cost">${rp(f.cost)}<small> /bulan</small></div><div class="parts">${parts}</div><div class="facts">${facts}</div></div>
+    <button class="love" data-love="${b.id}" aria-pressed="${saved.has(b.id)}" aria-label="Simpan ${esc(b.name)}">${icon(I.heart)}</button></article>`;
+}
+/* Prices where they fit, dots where they would overlap. */
+let drawn = '';
+function drawPins(list) {
+  const taken = [], on = f => f.b.id === S.sel || f.b.id === S.hot;
+  const first = [...list].sort((a, z) => on(z) - on(a) || state(a) - state(z) || a.cost - z.cost);
+  const marks = [];
+  for (const f of first) {
+    const p = map.project([f.b.lat, f.b.lon]), w = 66, clash = taken.some(q => Math.abs(q.x - p.x) < w && Math.abs(q.y - p.y) < 33);
+    if (!clash) taken.push(p);
+    const cls = `pin ${clash ? 'd' : 'p'} ${saved.has(f.b.id) ? 'saved' : ''} ${on(f) ? 'sel' : ''}`;
+    marks.push({f, cls, text:clash ? '' : label(f.cost), z:on(f) ? 2000 : clash ? 0 : 1000});
+  }
+  const key = map.getZoom() + JSON.stringify(marks.map(m => [m.f.b.id, m.cls, m.text]));
+  if (key === drawn) return; // a redraw in the middle of a tap would lose the tap
+  drawn = key; pins.clearLayers();
+  for (const {f, cls, text, z} of marks)
+    L.marker([f.b.lat, f.b.lon], {keyboard:false, zIndexOffset:z, icon:L.divIcon({className:'', iconSize:[0,0], html:`<button class="${cls}" aria-label="${esc(f.b.name)}, ${rp(f.cost)}">${text}</button>`})})
+      .on('click', () => { if (!S.picking) select(f.b.id, true); }).addTo(pins);
+}
+function select(id, scroll) {
+  S.sel = id; setSnap(snap); render();
+  if (scroll && !phone()) document.querySelector(`#list [data-id="${id}"]`)?.scrollIntoView({block:'nearest'});
+}
+function peek() {
+  const f = S.sel ? fit(byId[S.sel]) : null, show = !!f;
+  if (S.sel && !f) { S.sel = null; setSnap(snap); }
+  $('peek').hidden = !show;
+  if (show) $('peek').innerHTML = card(f) + '<button class="btn go">Lihat detail</button>';
+}
+/* Nothing fits: try loosening each choice and say what it brings back. */
+function nothing(box) {
+  const inBox = o => D.buildings.filter(b => b.lat != null && box.contains([b.lat, b.lon])).map(b => fit(b, o)).filter(Boolean);
+  const tries = [];
+  if (S.budget != null) { const c = inBox({budget:null}).map(f => f.cost).sort((a, z) => a - z); if (c.length) { const to = Math.ceil(c[Math.min(4, c.length - 1)]/1e5)*1e5; tries.push(['budget:' + to, `Naikkan budget ke ${rp(to)}`, c.filter(x => x <= to).length]); } }
+  if (S.who.size) tries.push(['who', 'Tampilkan semua jenis penghuni', inBox({who:new Set()}).length]);
+  if (S.walk) tries.push(['walk', 'Tidak harus dekat stasiun', inBox({walk:false}).length]);
+  if (S.bath) tries.push(['bath', 'Kamar mandi luar juga boleh', inBox({bath:false}).length]);
+  if (!S.full) tries.push(['full', 'Tampilkan yang penuh', inBox({full:true}).length]);
+  if (shown.length) tries.push(['zoom', 'Lihat area yang lebih luas', shown.length]);
+  const good = tries.filter(x => x[2]).sort((a, z) => (a[0] === 'full') - (z[0] === 'full') || z[2] - a[2]).slice(0, 3);
+  return `<div class="empty"><h2>${S.onlySaved ? 'Belum ada yang disimpan di area ini' : 'Belum ada yang cocok di area ini'}</h2><p>${good.length ? 'Coba salah satu:' : 'Geser peta ke area lain.'}</p>${good.map(x => `<button class="fix" data-fix="${x[0]}">${x[1]}<b>${x[2]} kost</b></button>`).join('')}</div>`;
+}
+function chips() {
+  const set = (id, on, html) => { $(id).className = 'chip' + (on ? ' on' : ''); $(id).innerHTML = html; };
+  $('tripBtn').hidden = !S.goal; set('tripBtn', true, `${MODES[S.mode].label}, ${S.days} hari`);
+  set('moneyBtn', S.budget != null, S.budget == null ? 'Budget' : `Maks. ${rp(S.budget)}`);
+  set('whoBtn', S.who.size, S.who.size ? [...S.who].map(x => GENDER[x]).join(', ') : 'Penghuni');
+  const n = S.bath + S.walk + S.full; set('moreBtn', n, icon(I.sliders) + (n ? `Filter (${n})` : 'Filter'));
+  set('savedBtn', S.onlySaved, icon(I.heart) + `<span class="word">Tersimpan</span>${saved.size || ''}`); $('savedBtn').setAttribute('aria-label', `Tersimpan, ${saved.size}`);
+}
+
+/* Choices */
+let popName = null;
+const views = {
+  money() {
+    const costs = D.buildings.map(b => fit(b, {budget:null})).filter(Boolean).map(f => f.cost), v = S.budget ?? 10e6, bins = Array(24).fill(0);
+    costs.forEach(c => bins[Math.max(0, Math.min(23, Math.floor((c - 5e5)/(9.5e6/24))))]++); const top_ = Math.max(...bins);
+    return `<h2>Budget per bulan</h2><p>Sewa dan listrik${S.goal ? ', ditambah perjalanan' : ''}</p><div class="big" id="bv">${S.budget == null ? 'Tanpa batas' : 'Maks. ' + rp(v)}</div>
+      <div class="hist" aria-hidden="true">${bins.map((n, i) => `<i data-at="${5e5 + i*9.5e6/24}" class="${5e5 + i*9.5e6/24 < v ? 'in' : ''}" style="height:${n/top_*100}%"></i>`).join('')}</div>
+      <input type="range" id="br" min="500000" max="10000000" step="100000" value="${v}" aria-label="Budget maksimum">${end('Hapus batas')}`;
+  },
+  who: () => `<h2>Jenis kost</h2><p>Boleh pilih lebih dari satu</p><div class="seg">${Object.entries(GENDER).map(([k, v]) => `<button data-who="${k}" aria-pressed="${S.who.has(k)}">${v}</button>`).join('')}</div>${end('Hapus pilihan')}`,
+  more: () => `<h2>Filter</h2>${sw('bath', 'Kamar mandi dalam')}${sw('walk', 'Dekat stasiun atau halte', 'Paling jauh 800 m')}${sw('full', 'Tampilkan yang penuh')}${end('Hapus filter')}`,
+  trip: () => `<h2>Perjalanan ke ${esc(S.goal.name)}</h2><p>Dihitung pulang-pergi</p><div class="seg">${Object.entries(MODES).map(([k, m]) => `<button data-mode="${k}" aria-pressed="${S.mode === k}">${m.label}</button>`).join('')}</div>
+    <div class="step"><span>Hari per bulan</span><button data-day="-1" aria-label="Kurangi">−</button><b id="dv">${S.days}</b><button data-day="1" aria-label="Tambah">+</button></div>${end('Hapus tujuan')}`
+};
+const sw = (k, label, note) => `<button class="row" role="switch" aria-checked="${S[k]}" data-sw="${k}"><span>${label}${note ? `<small>${note}</small>` : ''}</span><i class="sw"></i></button>`;
+const total = () => here.length;
+const end = reset => `<div class="end"><button class="btn ghost" data-reset>${reset}</button><button class="btn" data-done>Lihat ${total()} kost</button></div>`;
+function openPop(name, again) {
+  popName = name; $('pop').innerHTML = views[name](); $('pop').hidden = false;
+  document.querySelectorAll('[data-pop]').forEach(b => b.setAttribute('aria-expanded', b.dataset.pop === name));
+  const at = $(name + 'Btn').getBoundingClientRect(); $('pop').style.left = Math.min(at.left, innerWidth - 360) + 'px';
+  if (!again) $('pop').querySelector('button,input')?.focus({preventScroll:true});
+}
+function closePop() { if (!popName) return; const b = $(popName + 'Btn'); popName = null; $('pop').hidden = true; document.querySelectorAll('[data-pop]').forEach(x => x.setAttribute('aria-expanded', false)); b.focus({preventScroll:true}); }
+document.querySelectorAll('[data-pop]').forEach(b => b.onclick = () => popName === b.dataset.pop ? closePop() : openPop(b.dataset.pop));
+$('pop').addEventListener('input', e => { if (e.target.id !== 'br') return; const v = +e.target.value; S.budget = v >= 10e6 ? null : v;
+  $('bv').textContent = S.budget == null ? 'Tanpa batas' : 'Maks. ' + rp(v); document.querySelectorAll('.hist i').forEach(i => i.classList.toggle('in', +i.dataset.at < v)); render(); $('pop').querySelector('[data-done]').textContent = `Lihat ${total()} kost`; });
+$('pop').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset, name = popName;
+  if ('done' in d) return closePop();
+  if (d.who) S.who.has(d.who) ? S.who.delete(d.who) : S.who.add(d.who);
+  if (d.sw) S[d.sw] = !S[d.sw];
+  if (d.mode) S.mode = d.mode;
+  if (d.day) S.days = Math.max(1, Math.min(31, S.days + +d.day));
+  if ('reset' in d) { if (name === 'money') S.budget = null; if (name === 'who') S.who.clear(); if (name === 'more') S.bath = S.walk = S.full = false; if (name === 'trip') { closePop(); return setGoal(null); } }
+  render(); openPop(name, true);
+});
+
+/* Where */
+function suggest() {
+  const q = $('q').value.trim().toLowerCase(), hit = n => n.toLowerCase().includes(q);
+  const line = (kind, x, ic, note) => `<button data-kind="${kind}" data-name="${esc(x.name)}" data-lat="${x.lat}" data-lon="${x.lon}">${icon(ic)}${esc(x.name)}${note ? `<small>${esc(note)}</small>` : ''}</button>`;
+  const places = D.places.filter(p => hit(p.name)).slice(0, q ? 6 : 5), st = q ? D.stops.filter(s => hit(s.name)).slice(0, 5) : [], ar = D.areas.filter(a => hit(a.name) || (q && hit(a.city))).slice(0, q ? 5 : 4);
+  $('sug').innerHTML = `<button data-kind="pick">${icon(I.pin)}Pilih tujuan di peta</button>` + (places.length ? '<h3>Tujuan</h3>' + places.map(p => line('goal', p, I.pin)).join('') : '') +
+    (st.length ? '<h3>Stasiun</h3>' + st.map(s => line('goal', s, I.train, s.net.toUpperCase())).join('') : '') + (ar.length ? '<h3>Area</h3>' + ar.map(a => line('area', a, I.area, a.city)).join('') : '') +
+    (q && !places.length && !st.length && !ar.length ? '<h3>Tidak ditemukan. Pilih titiknya di peta.</h3>' : '');
+  $('sug').hidden = false;
+}
+$('q').onblur = () => { $('q').value = S.goal ? S.goal.name : S.areaName || ''; };
+$('q').onfocus = () => { closePop(); $('q').select(); suggest(); }; $('q').oninput = suggest;
+$('q').onkeydown = e => { if (e.key === 'Enter') $('sug').querySelectorAll('button')[$('q').value.trim() ? 1 : 0]?.click(); if (e.key === 'Escape') { $('sug').hidden = true; $('q').blur(); } if (e.key === 'ArrowDown') { e.preventDefault(); $('sug').querySelector('button')?.focus(); } };
+$('sug').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset; $('sug').hidden = true; $('q').blur();
+  if (d.kind === 'pick') { S.picking = true; $('hint').hidden = false; if (phone()) { S.sel = null; setSnap('low'); } return; }
+  const at = {name:d.name, lat:+d.lat, lon:+d.lon}; d.kind === 'goal' ? setGoal(at) : goArea(at); };
+$('cancelPick').onclick = () => { S.picking = false; $('hint').hidden = true; };
+function moveTo(at, zoom) { // centre it in the part of the map that is not covered
+  const c = map.project([at.lat, at.lon], zoom); if (phone()) c.y += H()/2 - (110 + stops().mid)/2; map.setView(map.unproject(c, zoom), zoom, {animate:false}); }
+function setGoal(at) {
+  S.goal = at; S.sel = null; S.areaName = null; goalLayer.clearLayers(); $('q').value = at ? at.name : ''; $('clear').hidden = !at; S.sort = 'cost'; S.picking = false; $('hint').hidden = true;
+  if (at) { L.marker([at.lat, at.lon], {interactive:false, zIndexOffset:3000, icon:L.divIcon({className:'', iconSize:[0,0], html:`<div class="goal"><b>${esc(at.name)}</b><i></i></div>`})}).addTo(goalLayer); setSnap('mid'); moveTo(at, phone() ? 12.5 : 13.5); }
+  else setSnap(snap);
+  render();
+}
+function goArea(at) { setGoal(null); S.areaName = $('q').value = at.name; $('clear').hidden = false; setSnap('mid'); moveTo(at, phone() ? 13 : 14); render(); }
+$('clear').onclick = e => { e.preventDefault(); setGoal(null); };
+
+map.on('moveend resize', render);
+map.on('click', e => { if (S.picking) return setGoal({name:'Tujuanmu', lat:e.latlng.lat, lon:e.latlng.lng}); if (S.sel) { S.sel = null; setSnap(snap); render(); } });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.search')) $('sug').hidden = true; if (popName && !e.target.closest('#pop,[data-pop]')) closePop(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); if (S.sel) { S.sel = null; setSnap(snap); render(); } } });
+
+/* List and card */
+document.addEventListener('click', e => {
+  const love = e.target.closest('[data-love]'), fix = e.target.closest('[data-fix]'), c = e.target.closest('.card,.go');
+  if (love) { const id = love.dataset.love; saved.has(id) ? saved.delete(id) : saved.add(id); try { localStorage.kostSaved = JSON.stringify([...saved]); } catch {} toast(saved.has(id) ? 'Tersimpan' : 'Dihapus dari simpanan'); return render(); }
+  if (fix) { const [k, v] = fix.dataset.fix.split(':'); if (k === 'budget') S.budget = +v; if (k === 'who') S.who.clear(); if (k === 'walk') S.walk = false; if (k === 'bath') S.bath = false; if (k === 'full') S.full = true;
+    if (k === 'zoom') map.fitBounds(shown.map(f => [f.b.lat, f.b.lon]), {paddingTopLeft:[40, phone() ? 130 : 40], paddingBottomRight:[40, phone() ? H()/2 : 40], animate:false}); return render(); }
+  if (c) toast('Halaman Detail kost dirancang setelah ini');
+});
+if (matchMedia('(hover:hover)').matches) {
+  let hot; $('list').addEventListener('mouseover', e => { const id = e.target.closest('.card')?.dataset.id; if (!id || id === hot || phone()) return; S.hot = hot = id; drawPins(shown); document.querySelectorAll('#list .card').forEach(x => x.classList.toggle('sel', x.dataset.id === id)); });
+  $('list').addEventListener('mouseleave', () => { if (phone()) return; S.hot = hot = null; drawPins(shown); document.querySelectorAll('#list .sel').forEach(x => x.classList.remove('sel')); });
+}
+document.addEventListener('error', e => { if (e.target.matches?.('img.photo')) { const d = document.createElement('div'); d.className = 'photo none'; d.innerHTML = icon(I.home) + 'Belum ada foto'; e.target.replaceWith(d); } }, true);
+$('sort').onclick = () => { S.sort = S.sort === 'cost' ? 'near' : 'cost'; render(); $('list').scrollTop = 0; };
+$('savedBtn').onclick = () => { S.onlySaved = !S.onlySaved; S.sel = null; setSnap(snap === 'low' ? 'mid' : snap); render(); };
+let tt; function toast(m) { $('toast').textContent = m; $('toast').classList.add('show'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('show'), 1800); }
+
+/* Sheet: follows the finger, then settles where the flick was going. */
+{ const g = $('grab'), p = $('panel'); let y0 = null, from, at, v, last;
+  g.onpointerdown = e => { if (!phone() || e.target.closest('button')) return; g.setPointerCapture(e.pointerId); from = new DOMMatrix(getComputedStyle(p).transform).m42; y0 = e.clientY; at = from; v = 0; last = [e.clientY, e.timeStamp]; p.classList.add('drag'); };
+  g.onpointermove = e => { if (y0 == null) return; const s = stops(); at = from + e.clientY - y0; if (at < s.full) at = s.full - (s.full - at)*.3; p.style.transform = `translateY(${at}px)`; const dt = e.timeStamp - last[1]; if (dt > 0) v = (e.clientY - last[0])/dt; last = [e.clientY, e.timeStamp]; };
+  g.onpointerup = g.onpointercancel = e => { if (y0 == null) return; p.classList.remove('drag'); const tap = Math.abs(e.clientY - y0) < 5, s = stops(), goal = at + v*180; y0 = null;
+    setSnap(tap ? (snap === 'full' ? 'mid' : snap === 'mid' ? 'full' : 'mid') : Object.keys(s).sort((a, b) => Math.abs(s[a] - goal) - Math.abs(s[b] - goal))[0]); render(); }; }
+addEventListener('resize', () => { setSnap(snap); map.invalidateSize(); });
+setSnap('mid'); if (phone()) moveTo({lat:HOME[0], lon:HOME[1]}, 12); render();
+</script>
+</body>
+</html>

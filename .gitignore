@@ -32,3 +32,6 @@ transform/dbt_packages/
 transform/logs/
 .dagster/
 dagster_home/
+
+# Mockups filled with collected listings
+sketches/*/index.html
