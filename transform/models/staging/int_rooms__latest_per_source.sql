@@ -35,6 +35,7 @@ SELECT
     advertised_area_raw,
     photo_url,
     house_number,
+    streets,
     raw_lat_token,
     raw_lon_token,
     parsed_lat,

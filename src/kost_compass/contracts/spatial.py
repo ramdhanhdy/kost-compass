@@ -25,6 +25,8 @@ class LocationConfidence(StrEnum):
 
     VERIFIED_POINT = 'verified_point'
     BORDER_BUFFER = 'border_buffer'
+    STREET_POINT = 'street_point'
+    STREET_MISMATCH = 'street_mismatch'
     DISTRICT_MISMATCH = 'district_mismatch'
     DISTRICT_CENTROID_ONLY = 'district_centroid_only'
     MALFORMED_OR_MISSING = 'malformed_or_missing'

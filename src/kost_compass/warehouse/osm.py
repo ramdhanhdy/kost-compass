@@ -1,4 +1,4 @@
-"""Load district borders, transit stops and daily-needs places from OpenStreetMap (ODbL)."""
+"""Load district borders, transit stops, daily-needs places and street names from OpenStreetMap (ODbL)."""
 
 from __future__ import annotations
 
@@ -8,10 +8,12 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
+from ..ingest.streets import map_keys
 from .loaders import load_osm_pois, load_transit_stops
 
 ENDPOINTS = ('https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter')
 JABODETABEK = '-6.80,106.35,-5.90,107.30'  # south, west, north, east
+STREETS = '-6.40,106.72,-6.18,106.88'  # Jakarta Selatan and its edges; all of Jabodetabek would be too much to ask for
 USER_AGENT = 'KostCompass/0.2 (kost comparison; low volume)'
 
 QUERIES = {
@@ -21,6 +23,7 @@ QUERIES = {
     'places': (f'(nw["shop"~"^(convenience|supermarket|mall|laundry)$"]({JABODETABEK});'
                f'nw["leisure"="fitness_centre"]({JABODETABEK});'
                f'nw["amenity"~"^(hospital|clinic|doctors|food_court|restaurant|fast_food)$"]({JABODETABEK}););out center tags;'),
+    'streets': f'(way["highway"]["name"]({STREETS});way["highway"]["alt_name"]({STREETS}););out tags geom;',
 }
 _PLACES = {('shop', 'convenience'): 'minimarket', ('shop', 'supermarket'): 'supermarket', ('shop', 'mall'): 'mall',
            ('shop', 'laundry'): 'laundry', ('leisure', 'fitness_centre'): 'gym',
@@ -142,8 +145,43 @@ def load_borders(conn: Any, elements: Iterable[dict[str, Any]]) -> int:
     return loaded
 
 
+_STREETS = """
+INSERT INTO raw.osm_streets (street_key, geom, middle, reach_m)
+SELECT street_key, geom::geography, ST_ClosestPoint(geom, ST_Centroid(geom))::geography,
+       ST_Length(ST_BoundingDiagonal(ST_Transform(geom, 32748))) / 2
+FROM (
+    SELECT street_key, ST_Collect(line) AS geom
+    FROM (
+        -- Pieces within 250 m are one street; the same name further away is another one.
+        SELECT street_key, line, ST_ClusterDBSCAN(ST_Transform(line, 32748), 250, 1) OVER (PARTITION BY street_key) AS part
+        FROM (
+            SELECT key AS street_key, ST_SetSRID(ST_GeomFromText(wkt), 4326) AS line
+            FROM jsonb_to_recordset(%s::jsonb) AS r(key text, wkt text)
+        ) AS input
+    ) AS pieces
+    GROUP BY street_key, part
+) AS streets
+"""
+
+
+def load_streets(conn: Any, elements: Iterable[dict[str, Any]]) -> int:
+    lines = []
+    for element in elements:
+        wkt = 'LINESTRING(' + ','.join(f"{p['lon']} {p['lat']}" for p in element['geometry']) + ')'
+        names = [element['tags'][tag] for tag in ('name', 'alt_name', 'old_name') if element['tags'].get(tag)]
+        lines += [{'key': key, 'wkt': wkt} for key in sorted(set().union(*map(map_keys, names)))]
+    with conn.cursor() as cursor:
+        cursor.execute('DELETE FROM raw.osm_streets')
+        cursor.execute(_STREETS, (json.dumps(lines),))
+        loaded = cursor.rowcount
+        cursor.execute('ANALYZE raw.osm_streets')
+    conn.commit()
+    return loaded
+
+
 def load_osm(conn: Any, folder: Path, *, refresh: bool = False) -> dict[str, int]:
     layers = fetch(folder, refresh=refresh)
     return {'borders': load_borders(conn, layers['borders']),
             'stops': load_transit_stops(conn, transit_stops(layers['stops'])),
-            'places': load_osm_pois(conn, places(layers['places']))}
+            'places': load_osm_pois(conn, places(layers['places'])),
+            'streets': load_streets(conn, layers['streets'])}

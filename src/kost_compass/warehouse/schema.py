@@ -196,6 +196,15 @@ CREATE TABLE IF NOT EXISTS raw.osm_pois (
 """.strip(),
     'CREATE INDEX IF NOT EXISTS idx_osm_pois_cat_geom ON raw.osm_pois USING GIST (geom);',
     'CREATE INDEX IF NOT EXISTS idx_osm_pois_category ON raw.osm_pois (amenity_category);',
+    """
+CREATE TABLE IF NOT EXISTS raw.osm_streets (
+    street_key      TEXT NOT NULL,
+    geom            GEOGRAPHY(Geometry, 4326) NOT NULL,
+    middle          GEOGRAPHY(Point, 4326) NOT NULL,
+    reach_m         DOUBLE PRECISION NOT NULL
+);
+""".strip(),
+    'CREATE INDEX IF NOT EXISTS idx_osm_streets_key ON raw.osm_streets (street_key);',
 )
 
 _CACHE_DDL: tuple[str, ...] = (

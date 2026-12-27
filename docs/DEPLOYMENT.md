@@ -29,7 +29,7 @@ kost-compass app --port 8000
 ```
 
 - `KOST_DATABASE_URL` names the database; every command also takes `--dsn`.
-- `load-osm` downloads district borders, stops and places once into `var/lake/gis`. `--refresh` downloads again.
+- `load-osm` downloads district borders, stops, places and the street names of Jakarta Selatan once into `var/lake/gis`. `--refresh` downloads again.
 - `refresh` collects the named sources, stages them, reads new ad texts, then builds and checks the published tables. A failed check stops it with the reason. Without `--source` it only rebuilds.
 - A site that refuses ends its own run; pages already fetched are kept. SewaKost waits 10 seconds between pages.
 - `--max-pages` and `--max-listings` set how far a source is read. Pages fetched in the last 7 days are not asked for again, so a stopped run can simply be repeated.
@@ -52,7 +52,7 @@ pnpm preview
 ```
 
 - `publish` writes `app/public/listings.json` and one file of details per kost in `app/public/kost/`. It refuses to replace them with nothing.
-- Google ratings come from the newest `google-maps-*.json` in `var/private/ratings` (`--ratings` names another folder). Without it, Nilai kost is worked out from price and facilities. A kost found there more than 500 m from its advertised pin is not published.
+- Google ratings come from the newest `google-maps-*.json` in `var/private/ratings` (`--ratings` names another folder). Without it, Nilai kost is worked out from price and facilities. A kost found there more than 500 m from its pin is not published, until the pin is corrected.
 - `dist/` is a plain static site: any CDN can serve it. `pnpm preview` serves it compressed at http://127.0.0.1:4173.
 - `pnpm single` writes one HTML file that works without a server, for trying it on a phone.
 - After changing a site reader, run `kost-compass warehouse reread` to read the stored pages again without visiting the sites.

@@ -55,7 +55,7 @@ MAX_SEARCH_JSON_BYTES = 200_000
 USER_OFFICE_DESTINATION_ID = 'user-office'
 
 _SERVING_CONFIDENCES = frozenset(
-    {LocationConfidence.VERIFIED_POINT, LocationConfidence.BORDER_BUFFER}
+    {LocationConfidence.VERIFIED_POINT, LocationConfidence.BORDER_BUFFER, LocationConfidence.STREET_POINT}
 )
 
 POSTGIS_CANDIDATE_QUERY = """

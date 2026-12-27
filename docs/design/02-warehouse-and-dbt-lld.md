@@ -279,13 +279,18 @@ Validates `parsed_lat` / `parsed_lon` against `raw.admin_polygons`:
 1. Construct `raw_point = ST_SetSRID(ST_MakePoint(parsed_lon, parsed_lat), 4326)::geography` when both floats exist.
 2. Match `advertised_area_raw` to `raw.admin_polygons` (`kecamatan_name` / `kelurahan_name`).
 3. Assign `location_confidence` and `serving_geom`:
-   - **`verified_point`**: `raw_point` exists and `ST_Contains(claimed_polygon::geometry, raw_point::geometry)` is true (or listing made no specific district claim and point falls inside Jabodetabek land polygons). `serving_geom = raw_point`.
+   - **`verified_point`**: `raw_point` exists and `ST_Contains(claimed_polygon::geometry, raw_point::geometry)` is true, nothing in the written address contradicts it (or listing made no specific district claim and point falls inside Jabodetabek land polygons). `serving_geom = raw_point`.
    - **`border_buffer`**: `raw_point` is outside the named *Kecamatan* polygon by `<= 750 m` (`ST_DWithin(claimed_polygon, raw_point, 750)`—common along Tebet/Setiabudi or Kebayoran/Cilandak borders). `serving_geom = raw_point`.
    - **`district_mismatch`**: `raw_point` is `> 750 m` outside the claimed district (e.g., SewaKost pin dropped in Sumatra or Bekasi while claiming Kebayoran Baru). `serving_geom = NULL` (never used for proximity ranking; `claimed_district_centroid` stored separately for browse context).
+   - **`street_point`**: the pin is missing, outside the district, or more than 250 m from the street written in the ad, and that street exists once in the claimed district and reaches at most 250 m from its middle. `serving_geom` = the middle of the street.
+   - **`street_mismatch`**: the pin is far from the written street, but the street is too long or too common to place the kost on. `serving_geom = NULL`.
+   - A pin within 250 m of its written street is `verified_point`, also when the ad names the neighbouring district.
    - **`malformed_or_missing`**: `parsed_lat` or `parsed_lon` is `NULL` (e.g., Pinhome corrupted JSON-LD tokens). `serving_geom = NULL`.
 
+The written street comes from `ingest/streets.py`, which gives an ad and `raw.osm_streets` one spelling ("IXE", "9 E" and "IX-E" are the same). Only SewaKost ads carry an address so far. Checked on 27 December 2026: all 46 pins that Google Maps confirms lie within 150 m of their written street. Nine wrong pins, 262 to 1,891 m off, came within 129 m after the correction.
+
 #### `int_property_surroundings.sql` (Precomputed Transit & Amenity Metrics)
-Runs lateral KNN (`<->`) and radius count joins on every unique `serving_geom` (`location_confidence IN ('verified_point', 'border_buffer')`):
+Runs lateral KNN (`<->`) and radius count joins on every unique `serving_geom` (`location_confidence IN ('verified_point', 'border_buffer', 'street_point')`):
 
 - **Rail Transit (`network IN ('mrt', 'lrt', 'krl')`):** `nearest_rail_stop_id`, `nearest_rail_stop_name`, `nearest_rail_network`, `nearest_rail_distance_m`.
 - **Bus Rapid Transit (`network = 'transjakarta_brt'`):** `nearest_brt_stop_name`, `nearest_brt_distance_m`.

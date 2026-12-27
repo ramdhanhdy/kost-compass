@@ -28,7 +28,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['verified_point', 'border_buffer', 'district_mismatch', 'malformed_or_missing']
+              values: ['verified_point', 'border_buffer', 'street_point', 'street_mismatch', 'district_mismatch', 'malformed_or_missing']
       - name: listing
         tests: [not_null]
 

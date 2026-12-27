@@ -72,7 +72,7 @@ capture_room_stats AS (
             THEN r.source_room_key
         END) AS valid_room_count,
         BOOL_OR(
-            loc.location_confidence IN ('verified_point', 'border_buffer')
+            loc.location_confidence IN ('verified_point', 'border_buffer', 'street_point')
             OR (r.parsed_lat IS NOT NULL AND r.parsed_lon IS NOT NULL)
         ) AS has_verified_point
     FROM all_staged_rooms AS r

@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from ...connector import SchemaDrift
 from ...details import pictures, room_size, ticked, worded
 from ...redact import redact
+from ...streets import street_keys
 
 BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token', 'photo_url', 'house_number')
 ROOM_KEYS = ('key', 'label', 'url', 'price_raw', 'promo_raw', 'period_raw', 'min_months_raw',
@@ -57,10 +58,11 @@ def _text(parts: Iterable[Any]) -> str:
     return redact('\n'.join(dict.fromkeys(lines))).text
 
 
-def _building(**values: Any) -> dict[str, str | None]:
+def _building(**values: Any) -> dict[str, Any]:
     result = {name: _token(values.get(name)) for name in BUILDING_KEYS}
     if result['title']:  # "Kos Bu Contoh" is the business name
-        result['title'] = redact(html.unescape(result['title']), keep_names=True).text
+        named = redact(html.unescape(result['title']), keep_names=True).text
+        result['title'] = re.sub(r'\s*\[TELEPON\]\s*', ' ', named).strip(' -') or None
     return result
 
 
@@ -287,6 +289,7 @@ def sewakost(page: str, url: str) -> dict[str, Any]:
     building = _building(
         key=key, title=_own_name(fields.get('nama_kost')) or name, area_raw=fields.get('lokasi_level2') or fields.get('lokasi_level1'),
         lat_token=pin and pin[1], lon_token=pin and pin[2], house_number=number and number[1])
+    building['streets'] = street_keys(fields.get('address'))
     room = _room(
         key=key, url=url, price_raw=amount if amount and re.search(r'\d', amount) else None,
         period_raw=_short_stay(amount or '', fields.get('additional_information', '')),

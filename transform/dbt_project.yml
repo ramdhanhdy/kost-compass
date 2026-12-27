@@ -18,6 +18,8 @@ clean-targets:
 vars:
   active_freshness_days: 30
   border_buffer_meters: 750
+  pin_on_street_meters: 250
+  short_street_meters: 250
   dedupe_radius_meters: 80
   food_radius_meters: 300
   min_valid_rent_idr: 100000

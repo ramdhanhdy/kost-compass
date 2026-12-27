@@ -50,6 +50,8 @@ models:
         data_type: text
       - name: house_number
         data_type: text
+      - name: streets
+        data_type: jsonb
       - name: raw_lat_token
         data_type: text
       - name: raw_lon_token

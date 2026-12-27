@@ -29,8 +29,10 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(buildings([offer(lat=None, lon=None)]), [])
 
     def test_a_pin_far_from_the_real_place_is_left_out(self):
-        self.assertEqual(well_placed([offer()], {'b1': {'metres': 1066}}), [])
-        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 90}})), 1)
+        pin = [offer()['lat'], offer()['lon']]
+        self.assertEqual(well_placed([offer()], {'b1': {'metres': 1066, 'pin': pin}}), [])
+        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 90, 'pin': pin}})), 1)
+        self.assertEqual(len(well_placed([offer()], {'b1': {'metres': 1066, 'pin': [pin[0] + 0.01, pin[1]]}})), 1)  # corrected since
         self.assertEqual(len(well_placed([offer()], {'b1': None})), 1)
 
     def test_photos_are_asked_for_at_card_size(self):

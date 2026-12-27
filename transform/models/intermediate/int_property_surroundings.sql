@@ -18,7 +18,7 @@ unique_geoms AS (
         serving_lon
     FROM validated_points
     WHERE serving_geom IS NOT NULL
-      AND location_confidence IN ('verified_point', 'border_buffer')
+      AND location_confidence IN ('verified_point', 'border_buffer', 'street_point')
 ),
 
 transit AS (

@@ -7,6 +7,7 @@ import os
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 
 DSN = os.environ.get('KOST_TEST_DATABASE_URL')
@@ -22,6 +23,7 @@ class WarehouseTests(unittest.TestCase):
         from kost_compass.warehouse import (
             LocalBlobStore, bootstrap_warehouse, connect_warehouse, load_admin_polygons, load_captures, load_transit_stops,
         )
+        from kost_compass.warehouse.osm import load_streets
         from tests.ingest import pages
 
         cls.conn = connect_warehouse(DSN)
@@ -41,6 +43,10 @@ class WarehouseTests(unittest.TestCase):
             square('d3', 'Tebet', None, 106.84, -6.24, 106.86, -6.22)])
         load_transit_stops(cls.conn, [{'stop_id': 's1', 'network': 'mrt', 'stop_name': 'Fatmawati', 'lat': -6.2905, 'lon': 106.80}])
 
+        def way(name, west, east, lat):
+            return {'tags': {'name': name}, 'geometry': [{'lat': lat, 'lon': west}, {'lat': lat, 'lon': east}]}
+        load_streets(cls.conn, [way('Jalan Mawar II', 106.790, 106.7915, -6.300), way('Jalan Panjang', 106.781, 106.795, -6.318)])
+
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         captures = [(source, pages.URLS[source], page) for source, page in pages.PAGES.items()]
@@ -56,6 +62,10 @@ class WarehouseTests(unittest.TestCase):
             ('308', pages.sewakost('Rp 3.500.000', '-6.2830,106.7903', 'Jl. Karbela No. 5').replace('Kos Bu Contoh', 'Kos Karbela')),
             ('304', pages.sewakost('Rp 2.900.000', '-6.3101,106.8103', 'Jl. Lain No. 42').replace('Kos Bu Contoh', 'Kos tetangga')),
             ('306', pages.sewakost('Rp 1.000.000', '-6.3130,106.8103').replace('Kos Bu Contoh', 'Kos Cilandak')),
+            ('401', pages.sewakost('Rp 1.100.000', '-6.2850,106.8150', 'Jl. Mawar II No. 3').replace('Kos Bu Contoh', 'Kos Satu')),
+            ('402', pages.sewakost('Rp 1.200.000', '34.30,74.16', 'Jl Mawar 2 no 9').replace('Kos Bu Contoh', 'Kos Dua')),
+            ('403', pages.sewakost('Rp 1.300.000', '-6.2850,106.8100', 'Jl. Panjang No. 7').replace('Kos Bu Contoh', 'Kos Tiga')),
+            ('404', pages.sewakost('Rp 1.400.000', '-6.3182,106.7930', 'Jl. Panjang No. 8').replace('Kos Bu Contoh', 'Kos Empat')),
             ('305', pages.sewakost('Rp 7.000.000', '-6.3001,106.8003').replace('Kos Bu Contoh', 'Kos nol lebih')))]
         captures.append(('infokost', 'https://infokost.id/listings/king-a-72', pages.infokost(72, 9, 'Cilandak House')))
         captures.append(('infokost', 'https://infokost.id/listings/king-a-71', pages.infokost(71, 8, 'Rumah Contoh 10')))
@@ -92,6 +102,15 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual({key: found[key] for key in ('rukita:11', 'sewakost:201951', 'sewakost:201952')}, {
             'rukita:11': 'verified_point', 'sewakost:201951': 'malformed_or_missing', 'sewakost:201952': 'district_mismatch'})
         self.assertIsNone(self.offers()['sewakost:201952'].location)
+
+    def test_the_written_street_corrects_a_pin(self):
+        found = {key: rest for key, *rest in self.rows(
+            'SELECT offer_id, location_confidence, round(lat::numeric, 3), round(lon::numeric, 3) FROM marts.fct_active_offers')}
+        middle = [Decimal('-6.300'), Decimal('106.791')]
+        self.assertEqual(found['sewakost:401'], ['street_point', *middle])  # its pin is on another street
+        self.assertEqual(found['sewakost:402'], ['street_point', *middle])  # its pin is in another country
+        self.assertEqual(found['sewakost:403'], ['street_mismatch', None, None])  # too long a street to guess where
+        self.assertEqual(found['sewakost:404'][0], 'verified_point')
 
     def test_one_room_on_two_sites_is_one_offer(self):
         offers = self.offers()

@@ -9,7 +9,7 @@ SELECT
     lon,
     kecamatan_name
 FROM {{ ref('fct_active_offers') }}
-WHERE location_confidence IN ('verified_point', 'border_buffer')
+WHERE location_confidence IN ('verified_point', 'border_buffer', 'street_point')
   AND (
       serving_geom IS NULL
       OR lat IS NULL

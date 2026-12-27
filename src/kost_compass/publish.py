@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .ingest.listings import DESTINATIONS
-from .value import room_value
+from .value import distance_km, room_value
 
 _OFFERS = """
 SELECT canonical_property_id AS building, building_title AS name, room_variant_label AS label, gender_policy AS gender,
@@ -153,8 +153,12 @@ PIN_OFF_M = 500  # an ad can carry the pin of another street
 
 
 def well_placed(offers: Iterable[Mapping[str, Any]], ratings: Mapping[str, Mapping[str, Any] | None]) -> list[Mapping[str, Any]]:
-    """Leave out kosts whose own name is found somewhere else on Google Maps: their distances would be wrong."""
-    return [offer for offer in offers if ((ratings.get(offer['building']) or {}).get('metres') or 0) <= PIN_OFF_M]
+    """Leave out ads whose kost is found somewhere else on Google Maps, unless their pin was corrected since."""
+    def wrong(offer: Mapping[str, Any]) -> bool:
+        place = ratings.get(offer['building'])
+        return bool(place and offer['lat'] is not None and place['metres'] > PIN_OFF_M
+                    and distance_km(offer, dict(zip(('lat', 'lon'), place['pin']))) < 0.1)
+    return [offer for offer in offers if not wrong(offer)]
 
 
 def publish(conn: Any, target: Path, ratings: Mapping[str, Any] | None = None) -> dict[str, int]:
