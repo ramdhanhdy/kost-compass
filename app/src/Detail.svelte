@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import Ask from './Ask.svelte'
-  import { NEAR, ROOM, RULES, SHARED, VERDICT, gallery, level, metres, partLevel, reasons, similar, type Facts } from './lib/detail.ts'
+  import { NEAR, ROOM, RULES, SHARED, VERDICT, checks, gallery, level, metres, partLevel, reasons, similar, type Facts } from './lib/detail.ts'
   import { GENDERS, distance, fit, km, rp, type Building, type Room, type State } from './lib/fit.ts'
   import { ICONS, type DetailIcon } from './lib/icons.ts'
   import { STATES, roomOf } from './lib/saved.ts'
@@ -58,6 +58,7 @@
     return { icon, label: named && note ? note : label, note: named ? '' : note }
   })
   const inRoom = $derived(more ? [...(more.size ? [{ icon: 'maximize-2' as DetailIcon, label: more.size, note: '' }] : []), ...facts(ROOM, more.has)] : [])
+  const look = $derived(checks(detail?.checks))
   const inHouse = $derived(detail ? facts(SHARED, detail.shared) : [])
 
   onMount(() => title?.focus({ preventScroll: true }))
@@ -179,10 +180,17 @@
             <h2>Nilai kost</h2>
             <div class={['score', lv]}><output>{more.value.total}</output><div><b>{VERDICT[lv]}</b><small>dari 100</small></div></div>
             <ul class="why">
-              {#each reasons(more.value, detail?.rating) as r (r.title)}
+              {#each reasons(more.value, detail?.rating, detail?.reviews) as r (r.title)}
                 <li class={partLevel(r.score)}><b>{r.title}</b><span>{#if r.map}<a href={mapLink} target="_blank" rel="noopener noreferrer">{r.text}</a>{:else}{r.text}{/if}</span><i style:--w="{Math.max(4, r.score)}%"></i></li>
               {/each}
             </ul>
+          </section>
+        {/if}
+
+        {#if look.length}
+          <section>
+            <h2>Yang perlu dicek saat survei</h2>
+            <ul class="rules look">{#each look as c (c.label)}<li>{@render ic(c.icon)}<div><b>{c.label}</b><small>{c.note}</small></div></li>{/each}</ul>
           </section>
         {/if}
 
@@ -309,6 +317,7 @@
   .rules li { display: flex; gap: 12px; }
   .rules svg { color: var(--soft); }
   .limit svg { color: var(--low); }
+  .look svg { color: var(--brand); }
   .rules b { font-weight: 600; display: block; }
   .rules small { font-size: 14px; color: var(--soft); display: block; text-wrap: pretty; }
   .near { list-style: none; }

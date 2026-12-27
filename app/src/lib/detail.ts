@@ -12,8 +12,10 @@ export type RoomDetail = {
   has: Facts; size?: string; photos?: Photo[]; thumb?: string; deposit?: number; min_months?: number; source: string; value?: Value
 }
 export type Detail = {
-  shared: Facts; rules: Facts; near: [kind: string, name: string | null, metres: number][]; photos: Photo[]; rating?: number; place?: string; rooms: RoomDetail[]
+  shared: Facts; rules: Facts; near: [kind: string, name: string | null, metres: number][]; photos: Photo[]; rating?: number; reviews?: number; place?: string; checks?: Check[]; rooms: RoomDetail[]
 }
+/** A complaint in reviews of the last three years; ``last`` is a month such as "2026-05". */
+export type Check = { topic: string; mentions: number; last: string; of: number }
 export type Level = 'good' | 'mid' | 'low'
 export type Reason = { title: string; score: number; text: string; map?: boolean }
 type Row = [icon: DetailIcon, label: string]
@@ -37,6 +39,20 @@ export const NEAR: Record<string, Row> = {
   rail: ['train-front', 'Stasiun'], brt: ['bus', 'Halte'], minimarket: ['store', 'Minimarket'], laundry: ['washing-machine', 'Laundry'],
   clinic: ['cross', 'Klinik atau rumah sakit'], mall: ['shopping-bag', 'Mall'],
 }
+/** What to do about a complaint while standing there, and what the complaint was about. */
+export const CHECKS: Record<string, [...Row, about: string]> = {
+  water: ['droplets', 'Nyalakan keran dan shower', 'air'], leak: ['toilet', 'Siram toilet, lihat saluran airnya', 'saluran mampet atau bocor'],
+  dirty: ['sparkles', 'Lihat kamar mandi dan lorong', 'kebersihan'], noise: ['volume-2', 'Dengarkan suasananya, lebih baik malam', 'suara berisik'],
+  wifi: ['wifi', 'Coba wifi di dalam kamar', 'wifi'], ac: ['snowflake', 'Nyalakan AC beberapa menit', 'AC'],
+  power: ['zap', 'Tanya daya dan biaya listrik', 'listrik'], repair: ['wrench', 'Tanya siapa yang memperbaiki kerusakan', 'kerusakan yang lama dibetulkan'],
+  deposit: ['banknote', 'Minta aturan deposit secara tertulis', 'pengembalian deposit'], fees: ['receipt-text', 'Tanya biaya tambahan dan kenaikan harga', 'biaya'],
+  safety: ['key-round', 'Tanya siapa saja yang bisa masuk', 'keamanan'], differs: ['images', 'Bandingkan kamar dengan fotonya', 'kamar yang tidak sesuai iklan'],
+}
+const MONTH = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+export const checks = (found: Check[] = []) => found.filter((c) => c.topic in CHECKS).map((c) => {
+  const [icon, label, about] = CHECKS[c.topic]!
+  return { icon, label, note: `${c.mentions > 1 ? `${c.mentions} keluhan` : 'Keluhan'} soal ${about}, ${c.mentions > 1 ? 'terakhir ' : ''}${MONTH.format(new Date(`${c.last}-01`))}` }
+})
 export const SOURCES: Record<string, string> = { rukita: 'Rukita', infokost: 'Infokost', cove: 'Cove', pinhome: 'Pinhome', sewakost: 'SewaKost', mamikos: 'Mamikos' }
 export const VERDICT: Record<Level, string> = { good: 'Layak disurvei', mid: 'Cukup layak', low: 'Pikir dua kali' }
 
@@ -47,7 +63,7 @@ export const partLevel = (score: number): Level => (score >= 60 ? 'good' : score
 const LOW_RATING = 3
 
 /** Why the value is what it is, the part that moved it most first. */
-export function reasons(value: Value, rating?: number): Reason[] {
+export function reasons(value: Value, rating?: number, reviews?: number): Reason[] {
   const { price, room, shared } = value
   const out: (Reason & { weight: number })[] = []
   if (price) {
@@ -58,7 +74,7 @@ export function reasons(value: Value, rating?: number): Reason[] {
   if (room) out.push({ title: 'Fasilitas kamar', score: room.score, text: `${room.have} dari ${room.of} fasilitas utama`, weight: 20 })
   if (shared) out.push({ title: 'Fasilitas umum', score: shared.score, text: `${shared.have} dari ${shared.of} fasilitas utama`, weight: 20 })
   if (value.rating && rating !== undefined)
-    out.push({ title: 'Rating Google', score: value.rating.score, text: `${rating.toLocaleString('id-ID', { minimumFractionDigits: 1 })} di Google Maps`, map: true, weight: rating < LOW_RATING ? 100 : 20 })
+    out.push({ title: 'Rating Google', score: value.rating.score, text: `${rating.toLocaleString('id-ID', { minimumFractionDigits: 1 })} di Google Maps${reviews ? `, ${reviews.toLocaleString('id-ID')} ulasan` : ''}`, map: true, weight: rating < LOW_RATING && (reviews ?? 0) >= 3 ? 100 : 20 })
   const pull = (r: { score: number; weight: number }) => Math.abs(r.score - 60) * r.weight
   return out.sort((a, b) => pull(b) - pull(a)).map(({ weight: _, ...reason }) => reason)
 }

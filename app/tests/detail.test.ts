@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { gallery, level, message, metres, reasons, similar, type Detail, type RoomDetail } from '../src/lib/detail.ts'
+import { checks, gallery, level, message, metres, reasons, similar, type Detail, type RoomDetail } from '../src/lib/detail.ts'
 import type { Building, Room } from '../src/lib/fit.ts'
 
 const room = (r: Partial<Room> = {}): Room => ({ rent: 2_000_000, state: 'available', ...r })
@@ -60,4 +60,10 @@ test('the room comes before the building, and no picture shows twice', () => {
 
 test('short distances are in metres', () => {
   assert.deepEqual([314, 1814].map(metres), ['310 m', '1,8 km'])
+})
+
+test('a complaint becomes something to do, and an unknown kind is skipped', () => {
+  const found = checks([{ topic: 'water', mentions: 2, last: '2026-04', of: 5 }, { topic: 'deposit', mentions: 1, last: '2026-05', of: 5 }, { topic: 'x', mentions: 1, last: '2026-05', of: 5 }])
+  assert.deepEqual(found.map((c) => c.note), ['2 keluhan soal air, terakhir April 2026', 'Keluhan soal pengembalian deposit, Mei 2026'])
+  assert.deepEqual(checks(), [])
 })
