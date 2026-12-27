@@ -63,10 +63,6 @@ h2 + .row { margin-top: 12px; }
 .end { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
 .btn { display: grid; place-items: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 700; text-decoration: none; }
 .btn.ghost { background: none; color: var(--brand); padding: 0 8px; }
-.step { display: flex; align-items: center; gap: 14px; margin-top: 16px; font-weight: 600; }
-.step span { margin-right: auto; }
-.step button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; font-size: 20px; }
-.step b { min-width: 22px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; }
 
 .sug { left: 0; width: 100%; min-width: 340px; padding: 8px; max-height: min(480px, 70vh); overflow: auto; }
 .sug h3 { font-size: 12px; font-weight: 600; color: var(--soft); padding: 10px 10px 4px; }

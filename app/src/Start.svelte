@@ -4,7 +4,7 @@
   import Icon from './Icon.svelte'
   import Scene from './Scene.svelte'
   import Who from './Who.svelte'
-  import { MODES, suggest, type Suggestion } from './lib/fit.ts'
+  import { suggest, type Suggestion } from './lib/fit.ts'
   import { store } from './lib/store.svelte.ts'
 
   let { onplace, onfinish }: { onplace: () => void; onfinish: () => void } = $props()
@@ -52,7 +52,7 @@
       <p class="where">{step} dari 3</p>
       {#if step === 1}
         <h1 tabindex="-1" bind:this={title}>Mau ke mana tiap hari?</h1>
-        <p class="why">Supaya ongkos dan waktu jalan ikut dihitung.</p>
+        <p class="why">Supaya kelihatan mana yang dekat.</p>
         <label class="field"><Icon name="search" />
           <input bind:value={typed} autocomplete="off" placeholder="Kantor, kampus, stasiun, atau area" aria-label="Cari tujuan atau area"
             onkeydown={(e) => { const first = groups[0]?.items[0]; if (e.key === 'Enter' && typed.trim() && first) choose(first) }} />
@@ -75,7 +75,7 @@
         <button class="quiet" onclick={() => choose(null)}>Belum tahu</button>
       {:else if step === 2}
         <h1 tabindex="-1" bind:this={title}>Budget sebulan berapa?</h1>
-        <p class="why">Sudah termasuk listrik{store.choice.goal ? ` dan ${MODES[store.choice.mode].by} ke ${store.choice.goal.name}, ${store.choice.days} hari` : ''}.</p>
+        <p class="why">Untuk sewa dan listrik. Ongkos jalan belum termasuk.</p>
         <Budget />
         <p class="count" aria-live="polite">{count ? `${count} kost cocok` : 'Belum ada yang cocok'}</p>
         <button class="main" onclick={() => show(3)}>Lanjut</button>

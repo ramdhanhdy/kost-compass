@@ -32,8 +32,8 @@ class Store {
     const all = this.listings?.buildings ?? []
     return this.onlySaved ? all.filter((b) => this.saved.has(b.id)) : all
   })
-  /** Trip and days only: what someone saved, or was sent, stays visible whatever the filters say. */
-  private unfiltered = $derived<Choice>({ ...ANY, full: true, goal: this.choice.goal, mode: this.choice.mode, days: this.choice.days })
+  /** Only the destination: what someone saved, or was sent, stays visible whatever the filters say. */
+  private unfiltered = $derived<Choice>({ ...ANY, full: true, goal: this.choice.goal })
   matches: Fit[] = $derived(fits(this.buildings, this.onlySaved ? this.unfiltered : this.choice, this.nearest && this.choice.goal !== null))
   pinned = $derived(this.matches.filter((f) => located(f.building)))
   here = $derived.by(() => {

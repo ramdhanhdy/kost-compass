@@ -23,10 +23,11 @@ Cost breakdown belongs in Detail kost. "What if I go to the office more often" b
 ## Rules for every page
 
 - The unit is a **building**, with its room types inside.
-- The main price is the estimated monthly cost. The advertised rent sits beside it.
+- The main price is rent plus electricity. The advertised rent sits beside it.
+- Budget and price never include travel: everyone travels differently, and we have no accurate routes yet. A destination adds the straight-line distance, and nothing more.
 - An estimate is marked "perkiraan". A missing fact reads "Tanya pemilik".
 - No evidence, claims, confidence, sources of extraction or review states. The link to the original ad stays, because that is where the renter makes contact.
-- A destination is optional. Without one, no travel time or travel cost appears anywhere.
+- A destination is optional. Without one, no distance appears.
 - Interface text is Indonesian.
 
 ## Page 0: Mulai
@@ -34,7 +35,7 @@ Cost breakdown belongs in Detail kost. "What if I go to the office more often" b
 **Story.** As someone opening the app for the first time, I want to answer three short questions, so that the first map I see is already about me.
 
 1. **Mau ke mana tiap hari?** A place, a station or an area, or "Belum tahu". It comes first because it decides which part of the map to load.
-2. **Budget sebulan berapa?** A slider with a live count. The figure includes electricity, and travel when there is a destination.
+2. **Budget sebulan berapa?** A slider with a live count. The figure covers rent and electricity, not travel.
 3. **Kost untuk siapa?** Putri, putra, campur; none chosen means all.
 
 - One question per screen. A day passes from morning to dusk over a row of kosts, and the lit windows are the share of kosts that match.
@@ -52,23 +53,22 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 ### What the person does
 
-1. **Says where.** One search box takes an office, campus, station or area, or they drop a pin. A place gives travel time; an area only moves the map.
+1. **Says where.** One search box takes an office, campus, station or area, or they drop a pin. A place gives the distance; an area only moves the map.
 2. **Says the limits.** Monthly budget, and who will live there (putra, putri, campur). Everything else is under Filter.
 3. **Looks.** Pins show the monthly cost. The list shows the same buildings. Moving the map updates the list.
-4. **Peeks.** Tapping a pin opens a small card: photo, name, monthly cost, travel time, rooms available. The map stays where it was.
+4. **Peeks.** Tapping a pin opens a small card: photo, name, monthly cost, distance, rooms available. The map stays where it was.
 5. **Saves or opens.** A heart saves without leaving. Tapping the card opens Detail kost, and Back returns to the same map position and filters.
 
 ### Smaller stories
 
-- As a renter with a budget, I want electricity and travel counted, so that a cheap room far away does not mislead me.
-- As a commuter, I want to choose how I travel and how many days a month, so that the travel cost is mine.
+- As a renter with a budget, I want electricity counted and the distance shown beside the price, so that a cheap room far away does not mislead me.
 - As someone without a vehicle, I want kosts within walking distance of a station or busway stop.
 - As a renter in a hurry, I want full buildings hidden, and to show them if I choose.
 - As a woman looking for a kost putri, I want to choose once and never see a kost putra again.
 
 ### States
 
-- **First visit:** South Jakarta, all available kosts, no travel figures.
+- **First visit:** South Jakarta, all available kosts, no distances.
 - **Nothing fits:** name the limit that removes the most and offer to loosen it, with the number of kosts it brings back.
 - **No map position:** 60 of 444 rooms. Listed under "Lokasi belum pasti", never pinned.
 - **Availability unknown:** shown below the available ones, marked "Tanya ketersediaan".
@@ -93,7 +93,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 - Deposit and minimum stay are too rare to filter by. They belong in Detail kost.
 - Photos are shown, linked from the original ad. Decided: they help the renter and the person who posted. 155 of 183 buildings have one.
-- Travel time is estimated from distance, so the choices are motorcycle, ride-hailing and car. Public transport waits for real routes.
+- Travel time and cost wait for real routes. When we have them, they are an optional figure the renter sets up, still outside the budget.
 - Searching for a place by name needs a place-search service. Today only coordinates work.
 
 ## Page 2: Detail kost

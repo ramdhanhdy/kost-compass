@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ANY, ELECTRICITY, fit, fits, loosen, rp, suggest, tag, trip, type Building, type Listings } from '../src/lib/fit.ts'
+import { ANY, ELECTRICITY, away, distance, fit, fits, loosen, rp, suggest, tag, type Building, type Listings } from '../src/lib/fit.ts'
 
 const goal = { name: 'Kantor', lat: -6.2252, lon: 106.8087 }
 const kost = (id: string, rooms: Partial<Building['rooms'][number]>[], more: Partial<Building> = {}): Building => ({
@@ -8,22 +8,22 @@ const kost = (id: string, rooms: Partial<Building['rooms'][number]>[], more: Par
   rooms: rooms.map((r) => ({ rent: 2_000_000, state: 'available', ...r })),
 })
 
-test('the monthly cost adds electricity unless the ad includes it, and travel only with a destination', () => {
+test('the monthly cost is rent plus electricity, and a destination never changes it', () => {
   assert.equal(fit(kost('a', [{ electricity: true }]), ANY)?.cost, 2_000_000)
   assert.equal(fit(kost('a', [{}]), ANY)?.cost, 2_000_000 + ELECTRICITY)
-  const near = fit(kost('a', [{ electricity: true }]), { ...ANY, goal })
-  assert.ok(near?.trip && near.cost === 2_000_000 + near.trip.cost)
+  assert.equal(fit(kost('a', [{}]), { ...ANY, goal })?.cost, 2_000_000 + ELECTRICITY)
 })
 
-test('a kost without a position never gets a travel figure', () => {
-  assert.equal(trip(kost('a', [{}], { lat: undefined, lon: undefined }), { ...ANY, goal }), null)
+test('distance needs both a destination and a position', () => {
+  const near = away(kost('a', [{}]), { ...ANY, goal })
+  assert.ok(near !== null && near > 1.8 && near < 2.0)
+  assert.equal(away(kost('a', [{}]), ANY), null)
+  assert.equal(away(kost('a', [{}], { lat: undefined, lon: undefined }), { ...ANY, goal }), null)
 })
 
-test('more days cost more, and the days do not change the minutes', () => {
-  const b = kost('a', [{}])
-  const few = trip(b, { ...ANY, goal, days: 10 })!, many = trip(b, { ...ANY, goal, days: 20 })!
-  assert.equal(many.cost, few.cost * 2)
-  assert.equal(many.minutes, few.minutes)
+test('nearest first, with unknown positions last', () => {
+  const list = [kost('unplaced', [{ rent: 1e6 }], { lat: undefined, lon: undefined }), kost('far', [{ rent: 1e6 }], { lat: -6.4 }), kost('near', [{ rent: 3e6 }])]
+  assert.deepEqual(fits(list, { ...ANY, goal }, true).map((f) => f.building.id), ['near', 'far', 'unplaced'])
 })
 
 test('full rooms stay out until asked for, and a free room leads a cheaper unknown one', () => {
@@ -56,7 +56,7 @@ test('nothing fits: each suggestion brings back what it says', () => {
 })
 
 test('prices read the way people say them', () => {
-  assert.deepEqual([rp(850_000), rp(2_000_000), rp(3_968_000), tag(999_000), tag(3_968_000)], ['Rp850 rb', 'Rp2 jt', 'Rp3,97 jt', '1 jt', '4 jt'])
+  assert.deepEqual([rp(850_000), rp(2_000_000), rp(3_968_000), tag(999_000), tag(3_968_000), distance(3.24)], ['Rp850 rb', 'Rp2 jt', 'Rp3,97 jt', '1 jt', '4 jt', '3,2 km'])
 })
 
 test('search finds places, stations and areas', () => {

@@ -21,7 +21,7 @@
       for (const fit of some) out.push({ key: fit.building.id, fit })
     }
     if (store.unplaced.length) {
-      out.push({ key: 'unplaced', head: 'Lokasi belum pasti', note: `Tidak tampil di peta${store.choice.goal ? ', biaya perjalanan belum dihitung' : ''}` })
+      out.push({ key: 'unplaced', head: 'Lokasi belum pasti', note: 'Tidak tampil di peta' })
       for (const fit of store.unplaced) out.push({ key: fit.building.id, fit })
     }
     return out

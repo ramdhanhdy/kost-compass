@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { GENDERS, MODES, rp, short, type Fit } from './lib/fit.ts'
+  import { GENDERS, distance, rp, short, type Fit } from './lib/fit.ts'
   import { store } from './lib/store.svelte.ts'
 
   let { fit, onopen }: { fit: Fit; onopen?: () => void } = $props()
@@ -10,7 +10,7 @@
   const saved = $derived(store.saved.has(b.id))
   const kinds = $derived([...new Set(b.rooms.map((r) => r.gender).filter((g) => g !== undefined))])
   const place = $derived([kinds.length === 1 && `Kost ${GENDERS[kinds[0]!].toLowerCase()}`, b.area].filter(Boolean).join(', '))
-  const parts = $derived(`Perkiraan: sewa ${rp(fit.room.rent)}${fit.trip ? ` + perjalanan ±${short(fit.trip.cost)}` : ''}${fit.electricity ? ` + listrik ±${short(fit.electricity)}` : ', termasuk listrik'}`)
+  const parts = $derived(fit.electricity ? `Perkiraan: sewa ${rp(fit.room.rent)} + listrik ±${short(fit.electricity)}` : 'Sewa, sudah termasuk listrik')
 </script>
 
 <article class={['card', (store.selected === b.id || store.hovered === b.id) && 'on']} data-id={b.id}>
@@ -25,7 +25,7 @@
     <p class="cost">{rp(fit.cost)}<small> /bulan</small></p>
     <p class="parts">{parts}</p>
     <p class="facts">
-      {#if fit.trip}<span>{fit.trip.minutes} menit {MODES[store.choice.mode].by}</span>{/if}
+      {#if fit.away !== null}<span>{distance(fit.away)} garis lurus ke {store.choice.goal?.name === 'Tujuanmu' ? 'tujuanmu' : store.choice.goal?.name}</span>{/if}
       {#if fit.state === 'available'}<span>{fit.free} tipe kamar tersedia</span>
       {:else if fit.state === 'unknown'}<span class="ask">Tanya ketersediaan</span>
       {:else}<span class="full">Penuh</span>{/if}

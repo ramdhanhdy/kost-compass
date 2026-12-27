@@ -7,11 +7,11 @@
   import Start from './Start.svelte'
   import Where from './Where.svelte'
   import Who from './Who.svelte'
-  import { GENDERS, MODES, WALK_M, located, rp, type Mode } from './lib/fit.ts'
+  import { GENDERS, WALK_M, located, rp } from './lib/fit.ts'
   import type { KostMap } from './lib/map.ts'
   import { store } from './lib/store.svelte.ts'
 
-  type Pop = 'trip' | 'money' | 'who' | 'more'
+  type Pop = 'money' | 'who' | 'more'
   type Stop = 'full' | 'mid' | 'low'
 
   let map = $state.raw<KostMap | null>(null)
@@ -116,9 +116,8 @@
     if (pop === 'money') store.set({ budget: null })
     if (pop === 'who') store.set({ who: [] })
     if (pop === 'more') store.set({ bath: false, walk: false, full: false })
-    if (pop === 'trip') { store.goTo(null); pop = null }
   }
-  const RESET: Record<Pop, string> = { money: 'Hapus batas', who: 'Hapus pilihan', more: 'Hapus filter', trip: 'Hapus tujuan' }
+  const RESET: Record<Pop, string> = { money: 'Hapus batas', who: 'Hapus pilihan', more: 'Hapus filter' }
   const SWITCHES = [
     { key: 'bath', label: 'Kamar mandi dalam', note: '' },
     { key: 'walk', label: 'Dekat stasiun atau halte', note: `Paling jauh ${WALK_M} m` },
@@ -171,7 +170,6 @@
     <div class="logo">Kost Compass</div>
     <Where onpoint={() => { picking = true; store.selected = null }} onchoose={() => (stop = 'mid')} />
     <div class="chips">
-      {#if c.goal}<button class="chip on" data-pop aria-expanded={pop === 'trip'} onclick={(e) => show('trip', e.currentTarget)}>{MODES[c.mode].label}, {c.days} hari</button>{/if}
       <button class={['chip', c.budget !== null && 'on']} data-pop aria-expanded={pop === 'money'} onclick={(e) => show('money', e.currentTarget)}>{c.budget === null ? 'Budget' : `Maks. ${rp(c.budget)}`}</button>
       <button class={['chip', c.who.length > 0 && 'on']} data-pop aria-expanded={pop === 'who'} onclick={(e) => show('who', e.currentTarget)}>{c.who.map((g) => GENDERS[g]).join(', ') || 'Jenis kost'}</button>
       <button class={['chip', extras > 0 && 'on']} data-pop aria-expanded={pop === 'more'} onclick={(e) => show('more', e.currentTarget)}><Icon name="sliders" />Filter{extras ? ` (${extras})` : ''}</button>
@@ -180,20 +178,14 @@
     {#if pop}
       <div class="pop" id="pop" role="dialog" aria-label="Pilihan" style:left="{popLeft}px">
         {#if pop === 'money'}
-          <h2>Budget per bulan</h2><p>Sewa dan listrik{c.goal ? ', ditambah perjalanan' : ''}</p><Budget />
+          <h2>Budget per bulan</h2><p>Sewa dan listrik, belum termasuk ongkos jalan</p><Budget />
         {:else if pop === 'who'}
           <h2>Jenis kost</h2><p>Boleh pilih lebih dari satu</p><Who />
-        {:else if pop === 'more'}
+        {:else}
           <h2>Filter</h2>
           {#each SWITCHES as s}
             <button class="row" role="switch" aria-checked={c[s.key]} onclick={() => store.set({ [s.key]: !c[s.key] })}><span>{s.label}{#if s.note}<small>{s.note}</small>{/if}</span><i class="sw"></i></button>
           {/each}
-        {:else if c.goal}
-          <h2>Perjalanan ke {c.goal.name}</h2><p>Dihitung pulang-pergi</p>
-          <div class="options">{#each Object.entries(MODES) as [key, m]}<button aria-pressed={c.mode === key} onclick={() => store.set({ mode: key as Mode })}>{m.label}</button>{/each}</div>
-          <div class="step"><span>Hari per bulan</span>
-            <button aria-label="Kurangi hari" onclick={() => store.set({ days: Math.max(1, c.days - 1) })}>−</button><b>{c.days}</b>
-            <button aria-label="Tambah hari" onclick={() => store.set({ days: Math.min(31, c.days + 1) })}>+</button></div>
         {/if}
         <div class="end"><button class="btn ghost" onclick={reset}>{RESET[pop]}</button><button class="btn" onclick={() => (pop = null)}>Lihat {store.matches.length} kost</button></div>
       </div>
