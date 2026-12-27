@@ -117,21 +117,21 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 ### Nilai kost
 
-**Story.** As someone who has wasted days surveying kosts that turned out nothing like their ad, I want one value that also counts what past guests say, so that I only visit the ones worth the trip.
+**Story.** As someone who has wasted days surveying kosts that turned out nothing like their ad, I want one value that also counts how others rated it, so that I only visit the ones worth the trip.
 
 One block, right under the room choice: a value out of 100, then the reasons in plain words, the strongest first. It is our own recommendation, worked out behind the scenes. Review text never appears.
 
 | Part | Weight (first proposal) | Where it comes from |
 |---|---:|---|
-| Review | 40 | Google reviews of the kost, read by a decision model |
-| Harga | 30 | The median of comparable kosts within 2.5 km |
-| Fasilitas kamar | 15 | The ad |
-| Fasilitas umum | 15 | The ad |
+| Rating | 20 | The kost's star rating on Google Maps |
+| Harga | 40 | The median of comparable kosts within 2.5 km |
+| Fasilitas kamar | 20 | The ad |
+| Fasilitas umum | 20 | The ad |
 
-- **Review.** The model marks complaints per review: smell or damp, cleanliness, water, noise, AC, wifi, management, and "not like the photos". Recent reviews count more. A kost with few reviews is pulled towards the average, so that two happy reviews do not beat fifty.
+- **Rating.** It weighs less than a full review would: Google Maps shows no review count without signing in, so a 5.0 may come from one person. Review text can take a larger share later, once we have an official key.
 - **Harga.** Far below comparable kosts is not a plus by itself. It adds a question to the message for the owner.
-- **A missing part is left out** and the other weights are scaled up. Without reviews the value still works.
-- **When it runs.** After each refresh, or when the page opens if the value is old. We keep the value, the complaint counts and the place ID, not the review text or reviewers' names.
+- **A missing part is left out** and the other weights are scaled up. Without a rating the value still works.
+- **When it runs.** After each refresh. We keep the rating, the place name and the date.
 - **Matching.** The Google place must have a matching name and lie close to our pin. In doubt, no match.
 - **No survey.** The app never asks renters to report back.
 
@@ -177,7 +177,7 @@ Of the 138 published buildings, how many ads mention it:
 | More than one room type | 44 |
 
 - Fair price: 81 of 138 buildings have at least five comparable kosts within 2.5 km (same private bathroom and AC). More listings raise this.
-- Google Maps: of ten kosts looked up by hand, four were found with certainty, all with a rating. Kosts with generic names are hard to match, and a wrong match is worse than none.
+- Google Maps rating: all 138 buildings were looked up on 27 December 2026. 69 matched by name and position, 61 have a rating, 15 of those are exactly 5.0 and 7 are below 4. Kosts with generic names have none.
 - Google returns at most five reviews per place and charges USD 25 per 1,000 detail views with reviews, after 1,000 free each month (price list of 16 December 2026).
 - Reading reviews live is fast enough. On 286 real Indonesian guest reviews of budget hotels (HoASA test set, human labels, six kinds of complaint), jev-1.14.0 caught 279 of 298 complaints with 93 false alarms at a 0.5 cut-off; median 225 ms per review. Most false alarms were cleanliness (40) and service (28). Kost reviews are untested.
 - Reviews need a Google Maps Platform key with billing on. Google hides reviews from visitors who are not signed in, its free demo key excludes them, and no public dataset found covers Jakarta kosts.
