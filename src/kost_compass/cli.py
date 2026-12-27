@@ -92,6 +92,14 @@ def _pipeline(args: argparse.Namespace) -> None:
         print(json.dumps(status_report(paths, ledger, limit=args.limit), ensure_ascii=False, indent=2))
 
 
+def _refresh(args: argparse.Namespace) -> None:
+    from .refresh import refresh
+    from .warehouse import connect_warehouse
+
+    with connect_warehouse(args.dsn) as conn:
+        refresh(conn, sources=args.source, dsn=args.dsn, max_pages=args.max_pages, max_listings=args.max_listings)
+
+
 def _warehouse(args: argparse.Namespace) -> None:
     from .warehouse import (
         LocalBlobStore,
@@ -115,6 +123,11 @@ def _warehouse(args: argparse.Namespace) -> None:
         if command == 'bootstrap':
             bootstrap_warehouse(conn)
             print('PostGIS warehouse schemas and tables initialized.')
+            return
+        if command == 'load-osm':
+            from .warehouse.osm import load_osm
+
+            print(json.dumps(load_osm(conn, args.folder, refresh=args.refresh)))
             return
         if command == 'load-saved':
             from .ingest.saved_pages import saved_captures
@@ -200,6 +213,13 @@ def main(argv: list[str] | None = None) -> int:
     status = commands.add_parser('status', help='Show recent runs and the current publication')
     status.add_argument('--limit', type=int, default=20)
 
+    refresh = sub.add_parser('refresh', help='Collect sources, then rebuild and check the warehouse')
+    refresh.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
+    refresh.add_argument('--source', action='append', default=[], help='Source to collect first; repeat for several')
+    refresh.add_argument('--max-pages', type=int, default=1, help='Result pages per source')
+    refresh.add_argument('--max-listings', type=int, default=30, help='Listings per source')
+    refresh.set_defaults(run=_refresh)
+
     warehouse = sub.add_parser('warehouse', help='Manage PostGIS warehouse DDL and raw data loaders')
     warehouse.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
     warehouse.set_defaults(run=_warehouse)
@@ -209,6 +229,10 @@ def main(argv: list[str] | None = None) -> int:
     render_ddl.add_argument('--output', type=Path, default=None, help='Optional SQL file to write')
 
     wh_commands.add_parser('bootstrap', help='Create PostGIS extension, schemas, and raw/cache tables')
+
+    osm = wh_commands.add_parser('load-osm', help='Load district borders, transit stops and places from OpenStreetMap')
+    osm.add_argument('--folder', type=Path, default=Path('var/lake/gis'), help='Where downloads are kept')
+    osm.add_argument('--refresh', action='store_true', help='Download again')
 
     saved = wh_commands.add_parser('load-saved', help='Load saved listing pages into raw.<source>_captures')
     saved.add_argument('folder', type=Path, help='Folder with one subfolder of pages per source')

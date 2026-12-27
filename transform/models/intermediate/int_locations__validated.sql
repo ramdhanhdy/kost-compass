@@ -66,6 +66,7 @@ matched_claimed AS (
                 WHEN LOWER(BTRIM(r.advertised_area_raw)) = LOWER(BTRIM(a.kecamatan_name)) THEN 2
                 ELSE 3
             END,
+            a.kelurahan_name IS NOT NULL,  -- a district name means the whole district
             a.admin_id
         LIMIT 1
     ) AS claimed ON TRUE
@@ -78,7 +79,7 @@ matched_claimed AS (
         FROM admin_areas AS a
         WHERE r.raw_point IS NOT NULL
           AND ST_Contains(a.geom::geometry, r.raw_point::geometry)
-        ORDER BY a.admin_id
+        ORDER BY a.kelurahan_name IS NULL, a.admin_id
         LIMIT 1
     ) AS actual ON TRUE
 ),

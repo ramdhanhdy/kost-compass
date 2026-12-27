@@ -137,7 +137,7 @@ pivoted AS (
         BOOL_OR(CASE WHEN canonical_field = 'private_bathroom' AND field_status <> 'conflicting'
                      THEN (resolved_value #>> '{}')::boolean END) AS text_private_bathroom,
         MAX(CASE WHEN canonical_field = 'private_bathroom' THEN field_status END) AS private_bathroom_status,
-        BOOL_OR(CASE WHEN canonical_field = 'facility' AND LOWER(COALESCE(claims_json::text, '')) ~ 'air_conditioning|\bac\b'
+        BOOL_OR(CASE WHEN canonical_field = 'facility' AND LOWER(COALESCE(claims_json::text, '')) ~ 'air_conditioning|\yac\y'
                      THEN TRUE END) AS text_has_ac,
         BOOL_OR(CASE WHEN canonical_field = 'facility' AND LOWER(COALESCE(claims_json::text, '')) ~ 'internet|wi-?fi'
                      THEN TRUE END) AS text_has_internet,

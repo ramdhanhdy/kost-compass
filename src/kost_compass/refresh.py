@@ -1,0 +1,87 @@
+"""One warehouse refresh: collect pages, stage them, read their text, build and check the marts.
+
+Each step can run alone; Dagster and ``kost-compass refresh`` call the same functions.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Sequence
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+from .contracts import RedactedText
+from .evidence.router import EvidenceRouter, TaskRouteConfig
+from .ingest.connector import Bounds, FetchFailed, SchemaDrift, StopSource
+from .ingest.connectors import CustomHttpBackend, RegistrySourceCollector, RequestsTransport, unpacker_for
+from .ingest.connectors.protocol import collect_and_unpack_batch
+from .ingest.connectors.registry import get_source_spec
+from .ingest.policy import default_policies
+from .warehouse import DEFAULT_DATABASE_URL, LocalBlobStore, load_captures, load_evidence_runs
+
+ROOT = Path(__file__).resolve().parents[2]
+LAKE = Path('var/lake/raw/blobs')
+# Mamikos answers plain requests with a browser check, so it is loaded from saved pages only.
+FETCHED_SOURCES = ('rukita', 'cove', 'pinhome', 'infokost', 'sewakost')
+STAGING = ('build', '--select', 'active_provider_routing', 'staging', '--indirect-selection', 'cautious')
+MARTS = ('build', '--select', 'snapshots', 'intermediate', 'marts', '--indirect-selection', 'cautious')
+
+
+def collect(conn: Any, source_id: str, *, max_pages: int = 1, max_listings: int = 30, lake: Path = LAKE) -> dict[str, Any]:
+    """Fetch one source within its bounds. A refusal by the site ends that source only."""
+    spec = get_source_spec(source_id)
+    policies = {policy.source_id: policy for policy in default_policies()}
+    bounds = Bounds(regions=(spec.default_area or 'all',), max_pages=max_pages, max_requests=max_listings,
+                    max_bytes=400_000_000, max_seconds=3600, min_delay_seconds=spec.min_delay_seconds)
+    backend = CustomHttpBackend(RequestsTransport(), bounds, allowed_domains=spec.allowed_domains,
+                                source_id=source_id, get_policy=policies.get)
+    run_id = f'{source_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}'
+    try:
+        rows = collect_and_unpack_batch(RegistrySourceCollector(source_id), backend, LocalBlobStore(lake),
+                                        unpacker_for(source_id), bounds, run_id=run_id)
+    except (StopSource, FetchFailed, SchemaDrift) as error:
+        return {'source': source_id, 'pages': 0, 'stopped': str(error)}
+    return {'source': source_id, 'pages': load_captures(conn, source_id, rows)}
+
+
+def dbt(args: Sequence[str], *, dsn: str | None = None, project: Path = ROOT / 'transform') -> str:
+    """Run dbt against the same database as the rest of the refresh."""
+    found = Path(sys.executable).with_name('dbt.exe' if os.name == 'nt' else 'dbt')
+    command = str(found) if found.exists() else shutil.which('dbt')
+    if command is None:
+        raise OSError('dbt is not installed; install the "pipeline" extra')
+    url = urlsplit(dsn or os.environ.get('KOST_DATABASE_URL') or DEFAULT_DATABASE_URL)
+    env = os.environ | {'KOST_DB_HOST': url.hostname or '127.0.0.1', 'KOST_DB_PORT': str(url.port or 5432),
+                        'KOST_DB_USER': unquote(url.username or ''), 'KOST_DB_PASSWORD': unquote(url.password or ''),
+                        'KOST_DB_NAME': url.path.lstrip('/')}
+    done = subprocess.run([command, '--no-use-colors', *args, '--project-dir', str(project), '--profiles-dir', str(project)],
+                          capture_output=True, text=True, encoding='utf-8', errors='replace', env=env)
+    if done.returncode:
+        raise OSError(f'dbt {args[0]} failed:\n' + '\n'.join(done.stdout.splitlines()[-40:]))
+    return next((line for line in reversed(done.stdout.splitlines()) if 'Done.' in line), '')
+
+
+def enrich(conn: Any, *, router: EvidenceRouter | None = None) -> dict[str, int]:
+    """Read every queued ad text once. A text already read by the current rules is never queued."""
+    with conn.cursor() as cursor:
+        cursor.execute('SELECT text_sha256, redacted_text FROM staging.int_enrichment_queue ORDER BY text_sha256')
+        queue = cursor.fetchall()
+    texts = [RedactedText(text_id=f'txt-{digest[7:23]}', observation_id=f'obs-{digest[7:23]}', language='id',
+                          text=text, sha256=digest) for digest, text in queue]
+    batch = (router or EvidenceRouter(TaskRouteConfig.default())).drain(texts)
+    return {'texts': len(texts)} | load_evidence_runs(
+        conn, batch.evidence_runs, batch.extracted_claims, batch.extracted_summaries)
+
+
+def refresh(conn: Any, *, sources: Sequence[str] = (), dsn: str | None = None, max_pages: int = 1,
+            max_listings: int = 30, say: Any = print) -> None:
+    for source_id in sources:
+        say(collect(conn, source_id, max_pages=max_pages, max_listings=max_listings))
+    say(dbt(STAGING, dsn=dsn))
+    say(enrich(conn))
+    say(dbt(MARTS, dsn=dsn))

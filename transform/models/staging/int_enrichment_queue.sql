@@ -19,8 +19,8 @@ active_text_providers AS (
         active_provider AS provider,
         active_version AS provider_version
     FROM {{ ref('active_provider_routing') }}
-    WHERE task IN ('extract', 'classify')
-      AND active_provider <> 'none'
+    WHERE task = 'extract'
+      AND tier = 'tier_1'  -- tier 2 only fills gaps, so it owes no result per text
 ),
 
 required_pairs AS (

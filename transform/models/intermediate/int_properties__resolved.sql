@@ -17,7 +17,7 @@ WITH base_rooms AS (
         BTRIM(REGEXP_REPLACE(
             REGEXP_REPLACE(
                 LOWER(COALESCE(r.building_title, '')),
-                '\b(rukita|cove|kost|kos|exclusive|eksklusif|residence|house|home|putri|putra|campur|syariah|jakarta|selatan|barat|timur|utara|pusat)\b',
+                '\y(rukita|cove|kost|kos|exclusive|eksklusif|residence|house|home|putri|putra|campur|syariah|jakarta|selatan|barat|timur|utara|pusat)\y',
                 ' ',
                 'g'
             ),

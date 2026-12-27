@@ -19,33 +19,33 @@ END
 {% macro parse_idr_amount(raw_expr) -%}
 CASE
     WHEN NULLIF(BTRIM(({{ raw_expr }})::text), '') IS NULL THEN NULL::bigint
-    WHEN LOWER(({{ raw_expr }})::text) ~ '[0-9]+([.,][0-9]+)?\s*(juta|jt)\b' THEN
+    WHEN LOWER(({{ raw_expr }})::text) ~ '[0-9]+([.,][0-9]+)?\s*(juta|jt)\y' THEN
         CASE
             WHEN ROUND(
                 REPLACE(
-                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:juta|jt)\b'))[1],
+                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:juta|jt)\y'))[1],
                     ',', '.'
                 )::numeric * 1000000
             )::bigint >= {{ var('min_valid_rent_idr', 100000) }}
             THEN ROUND(
                 REPLACE(
-                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:juta|jt)\b'))[1],
+                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:juta|jt)\y'))[1],
                     ',', '.'
                 )::numeric * 1000000
             )::bigint
             ELSE NULL::bigint
         END
-    WHEN LOWER(({{ raw_expr }})::text) ~ '[0-9]+([.,][0-9]+)?\s*(ribu|rb|k)\b' THEN
+    WHEN LOWER(({{ raw_expr }})::text) ~ '[0-9]+([.,][0-9]+)?\s*(ribu|rb|k)\y' THEN
         CASE
             WHEN ROUND(
                 REPLACE(
-                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:ribu|rb|k)\b'))[1],
+                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:ribu|rb|k)\y'))[1],
                     ',', '.'
                 )::numeric * 1000
             )::bigint >= {{ var('min_valid_rent_idr', 100000) }}
             THEN ROUND(
                 REPLACE(
-                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:ribu|rb|k)\b'))[1],
+                    (REGEXP_MATCH(LOWER(({{ raw_expr }})::text), '([0-9]+(?:[.,][0-9]+)?)\s*(?:ribu|rb|k)\y'))[1],
                     ',', '.'
                 )::numeric * 1000
             )::bigint
