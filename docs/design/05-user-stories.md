@@ -182,6 +182,9 @@ Counted on the first 138 published buildings; there are 275 since SewaKost was a
 - Fair price: 81 of 138 buildings have at least five comparable kosts within 2.5 km (same private bathroom and AC). More listings raise this.
 - Google Maps rating: all 138 buildings were looked up on 27 December 2026. 69 matched by name and position, 61 have a rating, 15 of those are exactly 5.0 and 7 are below 4. Kosts with generic names have none.
 - Later that day the SewaKost ads were looked up by the name their owner filled in, not the headline: 107 of 261 published kosts now have a rating. About one in six SewaKost pins that could be checked was more than 500 m off.
+- Exa's place pages (`exa.ai/library/place`) and a general web search filled 15 more, each confirmed on Google Maps the same day: 161 of 385 published kosts have a rating. Most of the rest are not on Google under a recognisable name.
+- Both also give the number of reviews, known for 151 of the 161. 54 kosts are rated exactly 5.0, and 27 of those have three reviews or fewer. Exa equals the Google Maps rating for 47 of 97 kosts and is within 0.2 for 82, so it finds places and Google Maps supplies the number.
+- The web search returns up to five reviews per place: 138 rated kosts have some text. Exa's own place pages carry none.
 - Pins are now checked against the street written in the ad, and corrected when that street is short enough to place the kost on.
 - Google returns at most five reviews per place and charges USD 25 per 1,000 detail views with reviews, after 1,000 free each month (price list of 16 December 2026).
 - Reading reviews live is fast enough. On 286 real Indonesian guest reviews of budget hotels (HoASA test set, human labels, six kinds of complaint), jev-1.14.0 caught 279 of 298 complaints with 93 false alarms at a 0.5 cut-off; median 225 ms per review. Most false alarms were cleanliness (40) and service (28). Kost reviews are untested.
