@@ -126,7 +126,7 @@ button.name::after { content: ''; position: absolute; inset: 0; border-radius: 1
 .peek { position: absolute; z-index: 1100; right: 20px; bottom: 28px; width: 400px; background: #fff; border-radius: 20px; box-shadow: var(--shadow); padding: 4px; transition: opacity 200ms var(--out), transform 200ms var(--out); }
 @starting-style { .peek { opacity: 0; transform: translateY(12px); } }
 .peek .card { background: none; }
-.peek .btn { margin: 4px 8px 8px; }
+.peek .btn { width: calc(100% - 16px); margin: 4px 8px 8px; }
 .hint { position: absolute; z-index: 1050; left: 50%; top: 16px; transform: translateX(-50%); background: var(--ink); color: #fff; border-radius: 12px; padding: 6px 6px 6px 16px; display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
 .hint button { min-height: 44px; padding: 0 12px; border-radius: 8px; background: #ffffff26; }
 

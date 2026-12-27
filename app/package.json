@@ -11,7 +11,7 @@
     "single": "node scripts/single.mjs"
   },
   "devDependencies": {
-    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "@fontsource-variable/plus-jakarta-sans": "6.0.0",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.12",

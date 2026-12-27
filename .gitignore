@@ -39,6 +39,8 @@ sketches/*/index.html
 # Public app: dependencies and the published listings
 app/node_modules/
 app/public/listings.json
+app/public/kost/
+app/public/kost.tmp/
 
 # Built mockup: holds ratings and full photo lists
 sketches/02-detail/index.html

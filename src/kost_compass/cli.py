@@ -56,11 +56,11 @@ def _benchmark(args: argparse.Namespace) -> None:
 
 
 def _publish(args: argparse.Namespace) -> None:
-    from .publish import publish
+    from .publish import latest_ratings, publish
     from .warehouse import connect_warehouse
 
     with connect_warehouse(args.dsn) as conn:
-        print(json.dumps(publish(conn, args.out)))
+        print(json.dumps(publish(conn, args.out, latest_ratings(args.ratings))))
 
 
 def _warehouse(args: argparse.Namespace) -> None:
@@ -155,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     publish = sub.add_parser('publish', help='Write the checked offers as the file the public app reads')
     publish.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
     publish.add_argument('--out', type=Path, default=Path('app/public/listings.json'))
+    publish.add_argument('--ratings', type=Path, default=Path('var/private/ratings'), help='Folder with Google Maps lookups')
     publish.set_defaults(run=_publish)
 
     warehouse = sub.add_parser('warehouse', help='Manage PostGIS warehouse DDL and raw data loaders')

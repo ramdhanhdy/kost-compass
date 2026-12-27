@@ -99,7 +99,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 ## Page 2: Detail kost
 
-**Status:** story and weights approved 27 December 2026. Mockup on real data in `sketches/02-detail/`, waiting for approval.
+**Status:** approved and built, 27 December 2026.
 
 **Story.** As someone who found a kost that looks right, I want to see the room, the monthly cost and the house rules in one place, so that I can decide whether to contact the owner.
 
@@ -121,7 +121,7 @@ Story approved 27 December 2026. Built in `app/`; the first mockup is in `sketch
 
 One block, right under the room choice: a value out of 100, then the reasons in plain words, the strongest first. It is our own recommendation, worked out behind the scenes. Review text never appears.
 
-| Part | Weight (first proposal) | Where it comes from |
+| Part | Weight | Where it comes from |
 |---|---:|---|
 | Rating | 20 | The kost's star rating on Google Maps |
 | Harga | 40 | The median of comparable kosts within 2.5 km |
@@ -186,8 +186,8 @@ Of the 138 published buildings, how many ads mention it:
 - Reviews need a Google Maps Platform key with billing on. Google hides reviews from visitors who are not signed in, its free demo key excludes them, and no public dataset found covers Jakarta kosts.
 - Google's terms (section 3.2.3) forbid creating content from its reviews and using them in a listings service, with no exemption for non-commercial apps. The owner accepts this risk. If Google cuts access, the review part drops out and the rest keeps working.
 - ScaleDown classify-1 could not be tested on 27 December 2026: every request timed out or failed.
-- Facilities and rules are still plain ad text. They have to be sorted into fixed items before this page can show them.
-- The saved pages hold more photos than the one we use. Collection has to store the building's own set and leave out photos of neighbouring listings.
+- Facilities, rules, room size and photos are sorted into fixed items when a page is read (`ingest/details.py`). Rukita and Infokost store them as ticked boxes; for the other sites they are read from the ad text.
+- Each kost has its own set of photos. Photos of neighbouring listings on the same page are left out.
 - Owners' phone numbers are removed on purpose, so contact goes through the original ad.
 
 ## Page 3: Simpanan

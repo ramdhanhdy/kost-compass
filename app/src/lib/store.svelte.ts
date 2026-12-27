@@ -1,3 +1,4 @@
+import type { Detail } from './detail.ts'
 import { ANY, fit, fits, inside, type Box, type Choice, type Fit, type Listings, type Place } from './fit.ts'
 
 const KEY = 'kost-compass'
@@ -27,6 +28,13 @@ class Store {
   /** Where the map should go next. */
   target = $state.raw<{ point: Place; zoom: number } | null>(null)
   area = $state<string | null>(null)
+  /** The kost whose own page is open. */
+  page = $state<string | null>(null)
+  details = $state.raw<ReadonlyMap<string, Detail>>(new Map())
+  detailFailed = $state(false)
+  private asked = new Set<string>()
+
+  shown = $derived(this.page === null ? null : (this.listings?.buildings.find((b) => b.id === this.page) ?? null))
 
   buildings = $derived.by(() => {
     const all = this.listings?.buildings ?? []
@@ -68,6 +76,21 @@ class Store {
       this.listings = answer
     } catch {
       this.failed = true
+    }
+  }
+
+  /** Photos, facilities and rules of one kost. Asked for as soon as someone seems about to open it. */
+  async loadDetail(id: string) {
+    if (this.asked.has(id)) return
+    this.asked.add(id)
+    this.detailFailed = false
+    try {
+      const inline = (globalThis as { __KOSTS__?: Record<string, Detail> }).__KOSTS__?.[id]
+      const answer: Detail = inline ?? (await fetch(`/kost/${id}.json`).then((r) => (r.ok ? r.json() : Promise.reject(r.status))))
+      this.details = new Map(this.details).set(id, answer)
+    } catch {
+      this.asked.delete(id)
+      if (this.page === id) this.detailFailed = true
     }
   }
 

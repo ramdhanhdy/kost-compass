@@ -9,6 +9,7 @@
   import Who from './Who.svelte'
   import { GENDERS, WALK_M, rp } from './lib/fit.ts'
   import type { KostMap } from './lib/map.ts'
+  import type DetailPage from './Detail.svelte'
   import { store } from './lib/store.svelte.ts'
 
   type Pop = 'money' | 'who' | 'more'
@@ -26,6 +27,7 @@
   let phone = $state(false)
   let height = $state(0)
   let leaving = $state(false)
+  let Detail = $state.raw<typeof DetailPage | null>(null)
 
   const c = $derived(store.choice)
   const extras = $derived(Number(c.bath) + Number(c.walk) + Number(c.full))
@@ -76,12 +78,14 @@
       const b = store.listings?.buildings.find((x) => x.id === shared)
       if (b) {
         store.target = { point: b, zoom: 15 }
-        store.selected = b.id
+        openPage(b.id, false)
       } else if (store.started && c.goal) store.target = { point: c.goal, zoom: 13.5 }
       if (store.started) startMap()
       else idle(() => mapCode())
+      idle(() => pageCode())
     })
-    return () => removeEventListener('resize', measure)
+    addEventListener('popstate', followAddress)
+    return () => { removeEventListener('resize', measure); removeEventListener('popstate', followAddress) }
   })
 
   let first = true
@@ -99,6 +103,37 @@
   }
   function open(id: string) {
     store.selected = id
+    store.loadDetail(id)
+  }
+
+  // ---- One kost on its own page. The map stays underneath, so going back finds everything where it was.
+  const pageCode = async () => (Detail ??= (await import('./Detail.svelte')).default)
+  let opener: Element | null = null
+  function openPage(id: string, push = true) {
+    if (!store.page) opener = document.activeElement
+    if (push) {
+      try {
+        history.pushState({ inside: true }, '', `?kost=${id}`)
+      } catch {
+        history.pushState({ inside: true }, '') // a file opened from a phone's storage may not change its address
+      }
+    }
+    turnTo(id)
+  }
+  function turnTo(id: string | null) {
+    store.page = id
+    store.detailFailed = false
+    if (id) { store.loadDetail(id); pageCode() }
+    else tick().then(() => (opener as HTMLElement | null)?.focus?.({ preventScroll: true }))
+  }
+  function closePage() {
+    if (history.state?.inside) return history.back()
+    history.replaceState(null, '', location.pathname) // opened from a link: there is no earlier page of ours
+    turnTo(null)
+  }
+  function followAddress() {
+    const id = new URLSearchParams(location.search).get('kost')
+    turnTo(store.listings?.buildings.some((b) => b.id === id) ? id : null)
   }
   function widen() {
     const points = store.matches.map((f) => f.building)
@@ -159,13 +194,17 @@
 
 <svelte:document
   onpointerdown={(e) => { if (pop && !(e.target as Element).closest('#pop, [data-pop]')) pop = null }}
-  onkeydown={(e) => { if (e.key === 'Escape') { pop = null; picking = false; store.selected = null } }} />
+  onkeydown={(e) => { if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return; if (store.page) closePage(); else { pop = null; picking = false; store.selected = null } }} />
 
 {#if !store.started || leaving}
   <div class={{ leaving }}><Start onplace={startMap} onfinish={finish} /></div>
 {/if}
 
-<div class="app" inert={!store.started}>
+{#if store.shown && Detail}
+  {#key store.shown.id}<Detail building={store.shown} onback={closePage} onopen={(id) => openPage(id)} />{/key}
+{/if}
+
+<div class="app" inert={!store.started || store.page !== null}>
   <header class="bar" bind:this={bar}>
     <div class="logo">Kost Compass</div>
     <Where onpoint={() => { picking = true; store.selected = null }} onchoose={() => (stop = 'mid')} />
@@ -203,15 +242,15 @@
           {#if c.goal && store.here.length}<button class="sort" onclick={() => (store.nearest = !store.nearest)}>Urut: {store.nearest ? 'terdekat' : 'termurah'}</button>{/if}
         </div>
       </div>
-      {#if looking}<List onopen={open} onwiden={widen} />{/if}
+      {#if looking}<List onopen={(id) => openPage(id)} onwiden={widen} />{/if}
     </section>
     <div class="map" bind:this={mapHost} role="region" aria-label="Peta kost"></div>
     {#if picking}<div class="hint">Ketuk lokasi tujuanmu di peta <button onclick={() => (picking = false)}>Batal</button></div>{/if}
     {#if store.open}
       {#key store.open.building.id}
         <aside class="peek" aria-label="Kost terpilih">
-          <Card fit={store.open} />
-          <a class="btn" href={store.open.room.url ?? store.open.building.url} target="_blank" rel="noopener noreferrer">Buka iklannya</a>
+          <Card fit={store.open} onopen={() => openPage(store.open!.building.id)} />
+          <button class="btn" onclick={() => openPage(store.open!.building.id)}>Lihat detail</button>
         </aside>
       {/key}
     {/if}

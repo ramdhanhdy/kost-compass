@@ -47,6 +47,8 @@ SELECT
     CASE WHEN room ->> 'min_months_raw' ~ '^[0-9]{1,2}$' THEN (room ->> 'min_months_raw')::integer END AS structured_min_months,
     {{ normalize_availability("room ->> 'availability_raw'") }} AS structured_availability,
     COALESCE(room ->> 'text', '')::text AS redacted_text,
-    {{ compute_text_sha256("room ->> 'text'") }} AS text_sha256
+    {{ compute_text_sha256("room ->> 'text'") }} AS text_sha256,
+    (b -> 'details')::jsonb AS building_details,
+    (room -> 'details')::jsonb AS room_details
 FROM rooms
 {%- endmacro %}

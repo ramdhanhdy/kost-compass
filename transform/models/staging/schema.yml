@@ -92,6 +92,10 @@ models:
         data_type: text
         tests:
           - not_null
+      - name: building_details
+        data_type: jsonb
+      - name: room_details
+        data_type: jsonb
 
   - name: stg_rukita__rooms
     description: "Normalized Rukita room grain (multi-room Next.js hydration unnested)."

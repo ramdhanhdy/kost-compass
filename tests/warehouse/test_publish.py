@@ -1,4 +1,4 @@
-"""The one file the public app reads."""
+"""The files the public app reads."""
 
 import json
 import tempfile
@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from kost_compass.ingest.connectors.unpackers.sites import shared_photo
-from kost_compass.publish import buildings, card_photo, publish
+from kost_compass.publish import buildings, card_photo, details, page_photo, publish
 
 
 def offer(**changes):
@@ -40,6 +40,26 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(shared_photo('<meta content="https://contoh.id/a.webp" property="og:image"/>'), 'https://contoh.id/a.webp')
         for bad in (tag('https://contoh.id/index.html'), tag('javascript:alert(1)'), '<html></html>'):
             self.assertIsNone(shared_photo(bad))
+
+    def test_details_follow_the_order_of_the_rooms(self):
+        first = offer(source='rukita', text='Listrik token\nDeposit sebesar 50% dari biaya sewa bulanan', deposit=None, min_months=None,
+                      rail_name='Tebet', minimarket_m=2600,
+                      building_details={'shared': {'wifi': ''}, 'rules': {'open': ''}, 'photos': [{'u': 'lobby'}]},
+                      room_details={'has': {'ac': ''}, 'size': '9\u00a0m²', 'photos': [{'u': 'bed'}]})
+        second = first | {'label': 'B', 'bath': False, 'text': '', 'deposit': 300_000, 'min_months': 3,
+                          'building_details': {'shared': {}, 'rules': {'curfew': ''}, 'photos': [{'u': 'lobby'}]},
+                          'room_details': {'has': {'bath': ''}, 'size': None, 'photos': []}}
+        page = details([first, second], buildings([first, second]), {'b1': {'rating': 4.5, 'google': 'Kost Contoh'}})['b1']
+        self.assertEqual([(r['deposit'], r.get('min_months'), r['has']) for r in page['rooms']],
+                         [(750_000, None, {'ac': '', 'bath': ''}), (300_000, 3, {})])
+        self.assertEqual((page['rules'], page['photos'], page['rating']), ({'curfew': ''}, [{'u': 'lobby'}], 4.5))
+        self.assertEqual(page['near'], [['rail', 'Tebet', 400]])  # 2.6 km away is not around the kost
+        self.assertEqual((page['rooms'][0]['token'], page['rooms'][0]['value']['rating']['score']), (True, 75))
+        self.assertNotIn('text', page['rooms'][0])
+
+    def test_gallery_photos_are_asked_for_at_page_size(self):
+        self.assertEqual(page_photo('https://images.rukita.co/a.jpg'), 'https://images.rukita.co/a.jpg?tr=w-1000')
+        self.assertIn('/rs:fit:1000:750/', page_photo('https://img.pinhome.id/unsafe/rs:fit:720:480/plain/a.jpg'))
 
     def test_an_empty_warehouse_keeps_the_last_file(self):
         class Empty:

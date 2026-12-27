@@ -2,6 +2,7 @@
 
 ``extracted_json`` is ``{"building": {...}, "rooms": [{...}], "discovery_context": ...}``.
 Every value is the site's token as text or null; dbt staging parses amounts and coordinates.
+``details`` holds photos, facilities and rules as the Detail page shows them.
 Only the listing the page is about is read: these pages also embed prices and pins of
 neighbouring listings, so nothing here searches the page for "a price" or "a latitude".
 """
@@ -16,6 +17,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from ...connector import SchemaDrift
+from ...details import pictures, room_size, ticked, worded
 from ...redact import redact
 
 BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token', 'photo_url')
@@ -64,6 +66,13 @@ def _building(**values: Any) -> dict[str, str | None]:
 
 def _room(**values: Any) -> dict[str, str | None]:
     return {name: _token(values.get(name)) for name in ROOM_KEYS}
+
+
+def _add_details(building: dict[str, Any], room: dict[str, Any], photos: list[str]) -> None:
+    """One ad, one room, and only prose to read the facilities from."""
+    has, shared, rules = worded(room['text'] or '')
+    building['details'] = {'shared': shared, 'rules': rules, 'photos': []}
+    room['details'] = {'has': has, 'size': room_size(room['text'] or ''), 'photos': [{'u': link} for link in dict.fromkeys(photos)]}
 
 
 def _slug(url: str) -> str:
@@ -131,25 +140,32 @@ def rukita(page: str, url: str) -> dict[str, Any]:
             availability_raw='available' if item.get('isAvailable') or start else 'full',
             gender_raw=item.get('gender'),
             text=_text([asset['name'], item['name'], f'Tersedia mulai {start}' if start else None,
-                        *_attributes(item.get('attributes') or ()), *shared])))
+                        *_attributes(item.get('attributes') or ()), *shared])) | {'details': {
+                            'has': ticked(item.get('attributes'))[0], 'photos': pictures(item.get('medias')),
+                            'size': room_size('', item.get('sizeMeter'))}})
+    facts, rules = ticked(asset.get('assetAttributes'), shared=True)
     return {'building': _building(
         key=asset['slug'], title=asset['name'], gender_raw=asset.get('gender'),
-        area_raw=where.get('districtName'), lat_token=pin.get('latitude'),
-        lon_token=pin.get('longitude')), 'rooms': rooms}
+        area_raw=where.get('districtName'), lat_token=pin.get('latitude'), lon_token=pin.get('longitude')) | {
+            'details': {'shared': facts, 'rules': rules, 'photos': pictures(asset.get('medias'))}}, 'rooms': rooms}
 
 
 def infokost(page: str, url: str) -> dict[str, Any]:
     data = _flight_object(page, '{"asset":{"id"')
     asset, room = data['asset'], data['variant']
     pin = asset.get('coordinate') or {}
+    facts, rules = ticked(data.get('assetAttributes'), shared=True)
     return {'building': _building(
         key=asset['id'], title=asset['name'], area_raw=(data.get('locDisplay') or {}).get('districtName'),
-        lat_token=pin.get('latitude'), lon_token=pin.get('longitude')), 'rooms': [_room(
+        lat_token=pin.get('latitude'), lon_token=pin.get('longitude')) | {'details': {
+            'shared': facts, 'rules': rules, 'photos': pictures((data.get('assetDisplay') or {}).get('assetMedias'))}}, 'rooms': [_room(
             key=room['id'], label=room['name'], url=url, price_raw=room.get('price') or None,
             period_raw='month', availability_raw=data.get('availability'), gender_raw=room.get('gender'),
             text=_text([asset['name'], room['name'], *_attributes(data.get('variantAttributes') or ()),
                         *_attributes(data.get('assetAttributes') or ()), asset.get('description'),
-                        room.get('description')]))]}
+                        room.get('description')])) | {'details': {
+                            'has': ticked(data.get('variantAttributes'))[0], 'size': room_size('', room.get('areaSizeMeter')),
+                            'photos': pictures((data.get('variantDisplay') or {}).get('medias'))}}]}
 
 
 _COVE_FACTS = (('ac', 'AC'), ('water_heater', 'Pemanas air'), ('wardrobe', 'Lemari'), ('desk', 'Meja'),
@@ -174,19 +190,28 @@ def cove(page: str, url: str) -> dict[str, Any]:
     tags = [tag['slug'] for tag in owner.get('tags') or ()]
     free = listing.get('available_now_monthly')
     facts = [label for key, label in _COVE_FACTS if True in (meta.get(key), owner.get(key), building.get(key))]
-    return {'building': _building(
+    home = _building(
         key=building['id'], title=named(building['name']), area_raw=named(building['area']['name']),
-        lat_token=building.get('lat'), lon_token=building.get('lng')), 'rooms': [_room(
-            key=listing['id'], label=named(listing['name']), url=url, price_raw=price, period_raw='month',
-            promo_raw=promo if price and promo and promo < price else None,
-            min_months_raw=owner.get('min_monthly_stay'),
-            availability_raw=None if free is None else 'available' if free > 0 else 'full',
-            gender_raw=next((t for t in tags if t in ('female-exclusive', 'male-exclusive')), None),
-            text=_text([named(building['name']), named(listing['name']), bath, *facts,
-                        named(listing.get('description')), named(building.get('description'))]))]}
+        lat_token=building.get('lat'), lon_token=building.get('lng'))
+    room = _room(
+        key=listing['id'], label=named(listing['name']), url=url, price_raw=price, period_raw='month',
+        promo_raw=promo if price and promo and promo < price else None,
+        min_months_raw=owner.get('min_monthly_stay'),
+        availability_raw=None if free is None else 'available' if free > 0 else 'full',
+        gender_raw=next((t for t in tags if t in ('female-exclusive', 'male-exclusive')), None),
+        text=_text([named(building['name']), named(listing['name']), bath, *facts,
+                    named(listing.get('description')), named(building.get('description'))]))
+
+    def shots(medias: Any) -> list[str]:
+        return [link for m in medias or () if (link := m.get('large') or m.get('medium'))]
+
+    _add_details(home, room, shots(listing.get('media')))
+    home['details']['photos'] = [{'u': link} for link in shots(owner.get('media') or building.get('media'))]
+    return {'building': home, 'rooms': [room]}
 
 
 _PIN = re.compile(r'"latitude":"([^"]*)","longitude":"([^"]*)"')
+_PINHOME_PHOTO = re.compile(r'https://img\.pinhome\.id/unsafe/rs:fit:720:480/plain/pinhome-production/secondary-listing/[\w-]+\.\w+')
 _PIN_GENDER = re.compile(r'\b(?:khusus|kost?|kos)\s+(pria|putra|laki|wanita|putri|perempuan|campur)', re.I)
 
 
@@ -210,16 +235,17 @@ def pinhome(page: str, url: str) -> dict[str, Any]:
                   specs and specs[1], about and about[1]])
     gender = _PIN_GENDER.search(text)
     title = re.sub(r'\s+di\s+(?:Jl|Jln|Jalan|Gg|Gang)\b.*$', '', unit['name'], flags=re.I)
-    return {'building': _building(
-        key=unit['slug'], title=title, area_raw=district.get('title'), lat_token=lat, lon_token=lon),
-        'rooms': [_room(
-            key=unit['id'], url=url, price_raw=unit.get('price') or None,
-            period_raw=(unit.get('rentPeriod') or '').rpartition('.')[2] or None,
-            min_months_raw=minimum and minimum[1], gender_raw=gender and gender[1], text=text)],
-        'warnings': warnings}
+    building = _building(key=unit['slug'], title=title, area_raw=district.get('title'), lat_token=lat, lon_token=lon)
+    room = _room(
+        key=unit['id'], url=url, price_raw=unit.get('price') or None,
+        period_raw=(unit.get('rentPeriod') or '').rpartition('.')[2] or None,
+        min_months_raw=minimum and minimum[1], gender_raw=gender and gender[1], text=text)
+    _add_details(building, room, _PINHOME_PHOTO.findall(page))  # this size is used for the ad itself, not for its neighbours
+    return {'building': building, 'rooms': [room], 'warnings': warnings}
 
 
 _SEWA_FIELD = re.compile(r'id="df_field_(\w+)"(.*?)<!-- field output tpl end -->', re.S)
+_SEWA_PHOTO = re.compile(r'https://[^"\'\s]+/listings/[^"\'\s)]+?_large\.webp')
 _SEWA_SKIP = frozenset({'telepon', 'nomorhp', 'whatsapp', 'address', 'price', 'aircon', 'free_wifi',
                         'kamar_mandi_dalam', 'nama_kost'})
 
@@ -243,12 +269,17 @@ def sewakost(page: str, url: str) -> dict[str, Any]:
     listing_id = re.search(r'-(\d+)$', _slug(url))
     key = listing_id[1] if listing_id else _slug(url)
     name = clean_text(title[1])
-    return {'building': _building(
+    building = _building(
         key=key, title=name, area_raw=fields.get('lokasi_level2') or fields.get('lokasi_level1'),
-        lat_token=pin and pin[1], lon_token=pin and pin[2]), 'rooms': [_room(
-            key=key, url=url, price_raw=amount if amount and re.search(r'\d', amount) else None,
-            gender_raw=fields.get('jenis'),
-            text=_text([name, bath, *(v for k, v in fields.items() if k not in _SEWA_SKIP)]))]}
+        lat_token=pin and pin[1], lon_token=pin and pin[2])
+    room = _room(
+        key=key, url=url, price_raw=amount if amount and re.search(r'\d', amount) else None,
+        gender_raw=fields.get('jenis'),
+        text=_text([name, bath, *(v for k, v in fields.items() if k not in _SEWA_SKIP)]))
+    photos = _SEWA_PHOTO.findall(page)
+    folder = photos[0].rpartition('/')[0] + '/' if photos else ''  # every ad keeps its photos in its own folder
+    _add_details(building, room, [link for link in photos if link.startswith(folder)])
+    return {'building': building, 'rooms': [room]}
 
 
 def mamikos(page: str, url: str) -> dict[str, Any]:
@@ -267,15 +298,15 @@ def mamikos(page: str, url: str) -> dict[str, Any]:
     building = re.split(r'\s+Tipe\s+', title)[0]
     label = title[len(building):].strip() or None
     about = re.search(r'\nCerita pemilik tentang kos ini\n(.*?)\n(?:Selengkapnya|Ketentuan pengajuan sewa)', text, re.S)
-    return {'building': _building(
-        key=f"{building}, {head['area']}".lower(), title=building, area_raw=head['area'].removeprefix('Kecamatan ')),
-        'rooms': [_room(
-            key=_slug(url), label=label, url=url, price_raw=amounts[0] if amounts else None,
-            promo_raw=amounts[1] if first_month else None,
-            period_raw='month' if first_month or '/bulan' in box[1] else None,
-            availability_raw=state, gender_raw=head['gender'],
-            text=_text([title, left and left[0], 'Promo bulan pertama' if first_month else None,
-                        about and about[1]]))]}
+    home = _building(key=f"{building}, {head['area']}".lower(), title=building, area_raw=head['area'].removeprefix('Kecamatan '))
+    room = _room(
+        key=_slug(url), label=label, url=url, price_raw=amounts[0] if amounts else None,
+        promo_raw=amounts[1] if first_month else None,
+        period_raw='month' if first_month or '/bulan' in box[1] else None,
+        availability_raw=state, gender_raw=head['gender'],
+        text=_text([title, left and left[0], 'Promo bulan pertama' if first_month else None, about and about[1]]))
+    _add_details(home, room, [])
+    return {'building': home, 'rooms': [room]}
 
 
 READERS: dict[str, Callable[[str, str], dict[str, Any]]] = {

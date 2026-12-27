@@ -13,7 +13,7 @@
   const parts = $derived(fit.electricity ? `Sewa ${rp(fit.room.rent)} + listrik ±${short(fit.electricity)}` : 'Termasuk listrik')
 </script>
 
-<article class={['card', (store.selected === b.id || store.hovered === b.id) && 'on']} data-id={b.id}>
+<article onpointerdown={() => onopen && store.loadDetail(b.id)} class={['card', (store.selected === b.id || store.hovered === b.id) && 'on']} data-id={b.id}>
   {#if b.photo && !broken}
     <img class="photo" src={b.photo} alt="" width="128" height="128" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror={() => (broken = true)} />
   {:else}

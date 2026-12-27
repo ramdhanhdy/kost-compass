@@ -47,6 +47,8 @@ SELECT
     structured_min_months,
     structured_availability,
     redacted_text,
-    text_sha256
+    text_sha256,
+    building_details,
+    room_details
 FROM fresh_rooms
 WHERE rn = 1

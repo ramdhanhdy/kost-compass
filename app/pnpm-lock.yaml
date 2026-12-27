@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@fontsource-variable/plus-jakarta-sans':
-        specifier: ^6.0.1
-        version: 6.0.1
+        specifier: 6.0.0
+        version: 6.0.0
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.4.0
         version: 7.4.0(svelte@5.63.0)(vite@8.4.6(@types/node@26.6.12))
@@ -38,8 +38,8 @@ importers:
 
 packages:
 
-  '@fontsource-variable/plus-jakarta-sans@6.0.1':
-    resolution: {integrity: sha512-aDylK8dyqBBlWfWOppGKFknDvS74qmDEck9b1GhefMFNfVz8pqGgmIsun+QIKKiUgmBu2cPc25jK88GtdiZ0uQ==}
+  '@fontsource-variable/plus-jakarta-sans@6.0.0':
+    resolution: {integrity: sha512-DTvsg1u5zdHWhaUXXbdY2dtzK4hszGD9bJZj6HIZj+zhrNTU0Vsvfcnqly+v8jiYTHZTu7V0aKBA9FPhMQr8Nw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -445,7 +445,7 @@ packages:
 
 snapshots:
 
-  '@fontsource-variable/plus-jakarta-sans@6.0.1': {}
+  '@fontsource-variable/plus-jakarta-sans@6.0.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

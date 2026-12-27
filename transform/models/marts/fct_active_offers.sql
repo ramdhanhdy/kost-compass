@@ -108,7 +108,9 @@ eligible_rows AS (
         clm.advertised_availability,
         clm.conflicting_fields,
         sm.summary_text,
-        r.redacted_text
+        r.redacted_text,
+        r.building_details,
+        r.room_details
     FROM rooms AS r
     INNER JOIN locations AS loc
         ON loc.source_id = r.source_id
@@ -200,6 +202,9 @@ SELECT
     advertised_availability,
     conflicting_fields,
     summary_text,
+    -- Photos, facilities and rules for the Detail page: {has, size, photos} and {shared, rules, photos}.
+    building_details,
+    room_details,
     -- The facts an offer is built from. Python turns them into the cited OfferBundle, in one place.
     JSONB_BUILD_OBJECT(
         'id', offer_id,

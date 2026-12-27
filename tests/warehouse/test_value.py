@@ -1,0 +1,45 @@
+"""Nilai kost: the approved weights and the two rules on top of them."""
+
+import unittest
+
+from kost_compass.value import price_score, room_value
+
+ALL_ROOM = dict.fromkeys(('ac', 'bath', 'hot', 'bed', 'wardrobe', 'desk'), '')
+ALL_SHARED = dict.fromkeys(('wifi', 'kitchen', 'laundry', 'cleaning', 'moto', 'cctv'), '')
+
+
+def home(rent=2_000_000, has=ALL_ROOM, shared=ALL_SHARED, lat=-6.24, **more):
+    return {'lat': lat, 'lon': 106.8, 'shared': shared, 'rooms': [{'rent': rent, 'electricity': True, 'has': has}], **more}
+
+
+def value(one, others=()):
+    return room_value(one, one['rooms'][0], [one, *others])
+
+
+class ValueTests(unittest.TestCase):
+    def test_a_fair_price_scores_sixty_and_far_below_is_no_plus(self):
+        self.assertEqual([round(price_score(gap)) for gap in (0, -0.25, -0.41, 0.5)], [60, 100, 60, 0])
+
+    def test_the_four_parts_and_their_weights(self):
+        found = value(home(rating=5.0), [home() for _ in range(5)])
+        self.assertEqual((found['price'], found['room']['have'], found['shared']['score']), ({'score': 60, 'gap': 0, 'peers': 5}, 6, 100))
+        self.assertEqual(found['total'], round(0.4 * 60 + 20 + 20 + 0.2 * found['rating']['score']))
+
+    def test_without_enough_peers_the_price_is_neutral_and_hidden(self):
+        found = value(home(), [home() for _ in range(4)])
+        self.assertNotIn('price', found)
+        self.assertEqual(found['total'], 80)
+
+    def test_only_the_same_kind_of_room_nearby_is_a_peer(self):
+        self.assertNotIn('price', value(home(), [home(has={'ac': ''}) for _ in range(6)] + [home(lat=-6.4) for _ in range(6)]))
+
+    def test_a_rating_below_three_caps_the_value(self):
+        self.assertEqual(value(home(rating=2.9), [home(4_000_000) for _ in range(5)])['total'], 50)
+        self.assertGreater(value(home(rating=3.0), [home(4_000_000) for _ in range(5)])['total'], 50)
+
+    def test_an_ad_that_says_nothing_has_no_value(self):
+        self.assertIsNone(value(home(has={}, shared={})))
+
+
+if __name__ == '__main__':
+    unittest.main()
