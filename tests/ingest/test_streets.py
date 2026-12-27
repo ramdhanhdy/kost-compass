@@ -2,7 +2,7 @@
 
 import unittest
 
-from kost_compass.ingest.streets import map_keys, street_keys
+from kost_compass.ingest.streets import house_number, map_keys, street_keys
 
 
 def exact(address):
@@ -37,6 +37,14 @@ class StreetTests(unittest.TestCase):
         self.assertIn('gurumughni', found['wide'])
         self.assertIn('gangkembang', found['hint'])
         self.assertNotIn('exact', street_keys('Gg. Mangga rt 10/5 no 39'))
+
+    def test_a_place_name_without_a_number_is_not_a_street(self):
+        self.assertEqual((street_keys('Cikoko Pancoran'), street_keys('kalibata')), ({}, {}))
+        self.assertEqual(list(street_keys('Gunung Balong')), ['hint'])
+        self.assertIn('pondokjaya 3', exact('Pondok Jaya 3 Nomor 1A'))
+
+    def test_a_house_number_keeps_its_letter(self):
+        self.assertEqual([house_number(a) for a in ('Jl X No.15 H RT09', 'no 4 RT 5', 'no.14a, cipete', 'Jl X')], ['15H', '4', '14A', None])
 
     def test_no_address_no_street(self):
         self.assertEqual((street_keys(None), street_keys('')), ({}, {}))

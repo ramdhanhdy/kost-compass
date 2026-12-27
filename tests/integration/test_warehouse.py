@@ -67,6 +67,10 @@ class WarehouseTests(unittest.TestCase):
             ('403', pages.sewakost('Rp 1.300.000', '-6.2850,106.8100', 'Jl. Panjang No. 7').replace('Kos Bu Contoh', 'Kos Tiga')),
             ('404', pages.sewakost('Rp 1.400.000', '-6.3182,106.7930', 'Jl. Panjang No. 8').replace('Kos Bu Contoh', 'Kos Empat')),
             ('305', pages.sewakost('Rp 7.000.000', '-6.3001,106.8003').replace('Kos Bu Contoh', 'Kos nol lebih')))]
+        for number, page in ((32, {'address': 'Jalan Mawar 2 no.3', 'price': 2_000_000, 'state': 'Sisa 1 Kamar', 'posted': '2026-01-01'}),
+                             (33, {'posted': '2023-01-01'}), (34, {'state': 'Kamar Penuh', 'posted': '2026-01-01', 'price': 1_600_000})):
+            captures.append(('pinhome', f'{pages.URLS["pinhome"]}-{number}',
+                             pages.pinhome('(-6.3001', '106.7911)', key=number, name=f'Kost Nomor {number}', kind='Kost Putri', about='', **page)))
         captures.append(('infokost', 'https://infokost.id/listings/king-a-72', pages.infokost(72, 9, 'Cilandak House')))
         captures.append(('infokost', 'https://infokost.id/listings/king-a-71', pages.infokost(71, 8, 'Rumah Contoh 10')))
         for seq, (source, url, page) in enumerate(captures):
@@ -95,7 +99,7 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(found['rukita:11'], 5_500_000)
         self.assertEqual(found['sewakost:201949'], 1_500_000)
         self.assertEqual(self.rows('SELECT offer_id, quarantine_reason_code FROM marts.fct_quarantined_listings ORDER BY 1'),
-                         [('sewakost:201950', 'missing_or_below_floor_price'), ('sewakost:305', 'implausible_price')])
+                         [('pinhome:33', 'outdated_ad'), ('sewakost:201950', 'missing_or_below_floor_price'), ('sewakost:305', 'implausible_price')])
 
     def test_only_checked_pins_are_served(self):
         found = dict(self.rows('SELECT offer_id, location_confidence FROM marts.fct_active_offers'))
@@ -126,6 +130,15 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(found['sewakost:308'], home)  # its pin is wrong, its name and number are not
         self.assertNotEqual(found['sewakost:307'], home)
         self.assertNotEqual(found['sewakost:304'], home)  # the same point, another house number
+
+    def test_the_same_address_on_two_sites_is_one_kost(self):
+        found = dict(self.rows("SELECT source_id || ':' || source_room_key, canonical_property_id FROM intermediate.int_properties__resolved"))
+        self.assertEqual(found['pinhome:32'], found['sewakost:401'])  # Mawar II No. 3
+        self.assertNotEqual(found['pinhome:32'], found['sewakost:402'])  # Mawar II No. 9
+
+    def test_an_old_ad_is_not_believed_about_free_rooms(self):
+        found = dict(self.rows('SELECT source_room_key, structured_availability FROM staging.int_rooms__latest_per_source'))
+        self.assertEqual((found['32'], found['34']), ('unknown', 'full'))
 
     def test_a_name_that_is_only_the_district_joins_nothing(self):
         found = dict(self.rows('SELECT offer_id, canonical_property_id FROM marts.fct_active_offers'))

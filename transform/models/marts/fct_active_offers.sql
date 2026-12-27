@@ -130,6 +130,7 @@ eligible_rows AS (
       AND clm.ordinary_rent_idr >= {{ var('min_valid_rent_idr', 100000) }}
       AND clm.billing_period IN ('month', 'year')
       AND NOT (clm.billing_period = 'month' AND clm.has_private_bathroom IS FALSE AND clm.ordinary_rent_idr >= {{ var('max_shared_bathroom_rent_idr') }})
+      AND COALESCE(r.ad_changed_on >= r.observed_at::date - {{ var('outdated_ad_days', 730) }}, TRUE)
       AND clm.has_prompt_injection = FALSE
       AND NULLIF(BTRIM(r.canonical_url), '') IS NOT NULL
 ),

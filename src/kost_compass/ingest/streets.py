@@ -15,7 +15,7 @@ _SAME = {'jln': 'jalan', 'jl': 'jalan', 'jlan': 'jalan', 'gg': 'gang', 'haji': '
 _STOP = frozenset({'no', 'rt', 'rw', 'kel', 'kelurahan', 'kec', 'kecamatan', 'blok', 'kav', 'kavling', 'belakang', 'depan', 'dekat', 'deket', 'patokan',
                    'sebrang', 'seberang', 'samping', 'sebelah', 'lokasi', 'kota'})
 _KIND = frozenset({'jalan', 'gang', 'komplek'})
-_AREAS = sorted((name.split() for name in (
+AREAS = sorted((name.split() for name in (
     'jakarta', 'jakarta selatan', 'jaksel', 'jak sel', 'dki jakarta', 'dki', 'tebet', 'tebet timur', 'tebet barat', 'menteng dalam', 'kebon baru', 'bukit duri', 'manggarai',
     'manggarai selatan', 'setiabudi', 'guntur', 'karet', 'karet kuningan', 'karet semanggi', 'kuningan', 'kuningan timur', 'kuningan barat', 'menteng atas',
     'pasar manggis', 'mampang prapatan', 'mampang', 'bangka', 'pela mampang', 'tegal parang', 'pasar minggu', 'ps minggu', 'jatipadang', 'jati padang', 'kebagusan',
@@ -68,7 +68,7 @@ def map_keys(name: str) -> set[str]:
 def _shorter(words: list[str]) -> list[list[str]]:
     """The same words, then without the districts written behind the street."""
     found = [words]
-    while area := next((a for a in _AREAS if len(a) < len(words) and words[-len(a):] == a), None):
+    while area := next((a for a in AREAS if len(a) < len(words) and words[-len(a):] == a), None):
         words = words[:-len(area)]
         found.append(words)
     return found
@@ -107,6 +107,12 @@ def _keys(spellings: list[list[str]]) -> list[str]:
     return [key for key in dict.fromkeys(_key(words) for words in spellings if words) if len(key) > 2 and not key[0].isdigit()]
 
 
+def house_number(address: str | None) -> str | None:
+    """One house is often advertised several times."""
+    found = re.search(r'\b(?:no|nomor|nomer)\b[.\s:]*(\d+)(?:\s?([a-z])\b)?', address or '', re.I)
+    return found and found[1] + (found[2] or '').upper()
+
+
 def street_keys(address: str | None) -> dict[str, list[str]]:
     """Where an address says the kost is, best reading first.
 
@@ -116,9 +122,17 @@ def street_keys(address: str | None) -> dict[str, list[str]]:
     chunks = _chunks(address or '')
     named = {kind: words for kind, words in reversed(chunks)}
     street = named.get('jalan') or (named.get('') if chunks and chunks[0][0] == '' else None)
+    loose = street if 'jalan' not in named else None
+    if loose and (any(words in AREAS for words in _shorter(loose)) or not re.search(r'\d', ' '.join(loose) + (house_number(address) or ''))):
+        street = None  # "Cikoko Pancoran" is a place, not Jalan Cikoko
+        loose = None if any(words in AREAS for words in _shorter(loose)) else loose
+    else:
+        loose = None
     alley, estate = named.get('gang'), named.get('komplek')
     main = _keys(_spellings(street)) if street else []
     found = {'exact': main, 'wide': [], 'hint': _keys(_spellings(estate)) if estate else []}
+    if loose:
+        found['hint'] += _keys(_spellings(loose))
     if chunks and chunks[0][0] == '' and named.get('jalan'):
         found['hint'] += _keys(_spellings(chunks[0][1]))
     if alley:

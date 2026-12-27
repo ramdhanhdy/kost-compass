@@ -56,13 +56,15 @@ def cove():
     return f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script>'
 
 
-def pinhome(lat='(-6.2851', lon='106.8112)'):
-    unit = {'id': 31, 'slug': 'kost-contoh', 'name': 'Kost Contoh di Jl. Mawar No. 5', 'price': 1_850_000,
+def pinhome(lat='(-6.2851', lon='106.8112)', *, key=31, name='Kost Contoh di Jl. Mawar No. 5', price=1_850_000, address='',
+            posted='2026-12-01', state='', kind='', about='KHUSUS PRIA'):
+    ad = {'@type': 'RealEstateListing', 'datePosted': posted, 'offers': {'itemOffered': {'address': {'streetAddress': address}}}}
+    unit = {'id': key, 'slug': 'kost-contoh' if key == 31 else f'kost-contoh-{key}', 'name': name, 'price': price,
             'rentPeriod': 'rent_period_type.monthly',
             'location': {'district': {'title': 'Cilandak', 'coordinate': '(-6.2845,106.8001)'}}}
-    return (f'<nav>Tentang Kami Karir</nav><h2 data-testid="price-range">Rp 1,85 Juta/Bulan</h2>'
+    return (f'<script type="application/ld+json">{json.dumps(ad)}</script><nav>Tentang Kami Karir</nav><b>{state}</b><b>{kind}</b><h2 data-testid="price-range">Rp 1,85 Juta/Bulan</h2>'
             '<span>Minimum sewa 1 bulan</span><h1>Kost Contoh</h1><ul><li>Kamar Mandi Dalam</li></ul>'
-            '<h2>Deskripsi Kost Contoh</h2><p>KHUSUS PRIA</p><p>MIN KOS 3 BLN.</p></section>'
+            f'<h2>Deskripsi Kost Contoh</h2><p>{about}</p><p>MIN KOS 3 BLN.</p></section>'
             f'<script id="__UNIT_DETAIL__">{json.dumps(unit)}</script>'
             f'<script>{{"latitude":"{lat}","longitude":"{lon}"}}</script>')
 

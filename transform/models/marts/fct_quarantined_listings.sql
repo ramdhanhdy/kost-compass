@@ -39,6 +39,7 @@ evaluated AS (
             WHEN r.billing_period IN ('day', 'week') THEN 'short_stay_rate_only'
             WHEN r.price_idr IS NULL OR r.price_idr < {{ var('min_valid_rent_idr', 100000) }} THEN 'missing_or_below_floor_price'
             WHEN r.billing_period = 'month' AND clm.has_private_bathroom = FALSE AND r.price_idr >= {{ var('max_shared_bathroom_rent_idr') }} THEN 'implausible_price'
+            WHEN r.ad_changed_on < r.observed_at::date - {{ var('outdated_ad_days', 730) }} THEN 'outdated_ad'
             WHEN r.billing_period NOT IN ('month', 'year') OR NULLIF(BTRIM(r.canonical_url), '') IS NULL THEN 'contract_validation_error'
             ELSE NULL
         END AS quarantine_reason_code

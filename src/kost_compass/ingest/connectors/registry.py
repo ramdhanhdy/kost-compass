@@ -17,6 +17,8 @@ class SourceSpec:
     detail_pattern: str
     extraction_strategy: ExtractionStrategy
     page_url: str | None = None  # results page n; None: a single page
+    changed_pattern: str | None = None  # on a results page: the path of an ad, then the day it last changed
+    bulk_change_days: tuple[str, ...] = ()  # days the site itself touched every ad
     default_area: str | None = None
     min_delay_seconds: float = 2.0
     multi_room_per_url: bool = False
@@ -72,6 +74,8 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         start_url='https://www.pinhome.id/kost/kota-jakarta-selatan-92',
         page_url='https://www.pinhome.id/kost/kota-jakarta-selatan-92?page={n}',
         detail_pattern=r'^https://(?:www\.)?pinhome\.id/kost/kamar/[^?#]+',
+        changed_pattern=r'"href":\[0,"(/kost/kamar/[^"]+)"\],"id":(?:(?!"href":).)*?"lastModifiedAt":\[0,"(\d{4}-\d\d-\d\d)T',
+        bulk_change_days=('2025-06-11',),
         extraction_strategy='json_ld_dom',
         default_area='Kebayoran Baru',
         min_delay_seconds=3.0,

@@ -28,9 +28,11 @@ SELECT
         {{ normalize_gender_policy("b ->> 'gender_raw'") }}
     )::text AS gender_policy,
     (b ->> 'area_raw')::text AS advertised_area_raw,
+    (b ->> 'subarea_raw')::text AS advertised_subarea_raw,
     (b ->> 'photo_url')::text AS photo_url,
     (b ->> 'house_number')::text AS house_number,
     (b -> 'streets')::jsonb AS streets,
+    (b ->> 'changed_on')::date AS ad_changed_on,
     (b ->> 'lat_token')::text AS raw_lat_token,
     (b ->> 'lon_token')::text AS raw_lon_token,
     {{ parse_lat_in_indonesia("b ->> 'lat_token'") }} AS parsed_lat,
@@ -48,7 +50,10 @@ SELECT
     (period <> '')::boolean AS price_period_stated,
     (LOWER(COALESCE(room ->> 'price_raw', '')) ~ '\m(mulai|start)')::boolean AS is_from_price,
     CASE WHEN room ->> 'min_months_raw' ~ '^[0-9]{1,2}$' THEN (room ->> 'min_months_raw')::integer END AS structured_min_months,
-    {{ normalize_availability("room ->> 'availability_raw'") }} AS structured_availability,
+    -- A room called free in an ad nobody touched for months is a question, not a fact. Full stays full.
+    CASE WHEN (b ->> 'changed_on')::date < fetched_at::date - {{ var('vacancy_trust_days', 90) }}
+         THEN REPLACE({{ normalize_availability("room ->> 'availability_raw'") }}, 'available', 'unknown')
+         ELSE {{ normalize_availability("room ->> 'availability_raw'") }} END AS structured_availability,
     COALESCE(room ->> 'text', '')::text AS redacted_text,
     {{ compute_text_sha256("room ->> 'text'") }} AS text_sha256,
     (b -> 'details')::jsonb AS building_details,

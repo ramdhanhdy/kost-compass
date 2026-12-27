@@ -2,6 +2,7 @@
 
 import unittest
 
+from kost_compass.ingest.connectors import RegistrySourceCollector
 from kost_compass.ingest.connector import SchemaDrift
 from kost_compass.ingest.connectors.unpackers import unpacker_for
 from tests.ingest import pages
@@ -51,6 +52,25 @@ class SiteReaderTests(unittest.TestCase):
         self.assertEqual((building['title'], room['gender_raw'], room['min_months_raw']), ('Kost Contoh', 'PRIA', '1'))
         self.assertIn('MIN KOS 3 BLN', room['text'])
         self.assertNotIn('Karir', room['text'])
+
+    def test_pinhome_says_who_how_many_and_since_when(self):
+        def one(**page):
+            capture = read('pinhome', pages.pinhome(**page)).extracted_json
+            return capture['building'] | {f'room_{key}': value for key, value in capture['rooms'][0].items()}
+        ad = one(name='Kost Rumah Nini Tipe B Cilandak Barat Lokasi Strategis di jalan Tumaritis no 4A', address='jalan Tumaritis no 4A',
+                 state='Sisa 2 Kamar', kind='Kost Putri', about='Dekat MRT')
+        self.assertEqual([ad[key] for key in ('title', 'room_label', 'room_gender_raw', 'room_availability_raw', 'changed_on', 'house_number')],
+                         ['Kost Rumah Nini', 'Tipe B', 'Putri', 'Sisa 2 Kamar', '2026-12-01', '4A'])
+        self.assertIn('tumaritis', ad['streets']['exact'])
+        self.assertEqual(one(kind='Kost Campur')['room_gender_raw'], 'PRIA')  # the form's default, against the owner's own words
+        self.assertEqual(one(name='Kost Ar Em 1 Tebet Tipe 1 Ar Em 1 Tebet')['title'], 'Kost Ar Em 1 Tebet')
+        self.assertEqual(one(name='Kost Strategis Murah Dekat Kokas')['title'], 'Kost Strategis Murah Dekat Kokas')  # nothing but sales talk
+
+    def test_a_results_page_dates_the_ads(self):
+        def card(slug, day):
+            return ('"href":[0,"/kost/kamar/%s"],"id":[0,1],"lastModifiedAt":[0,"%sT10:00:00Z"]' % (slug, day)).replace('"', '&quot;')
+        found = RegistrySourceCollector('pinhome')._changed((card('kost-a', '2026-12-20') + card('kost-b', '2025-06-11')).encode())
+        self.assertEqual(found, {'/kost/kamar/kost-a': {'changed_on': '2026-12-20'}})  # the site touched every ad on the other day
 
     def test_a_district_centre_is_not_a_pin(self):
         capture = read('pinhome', pages.pinhome('(-6.2845', '106.8001)'))

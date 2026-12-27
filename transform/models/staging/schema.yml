@@ -46,12 +46,16 @@ models:
                 where: "gender_policy is not null"
       - name: advertised_area_raw
         data_type: text
+      - name: advertised_subarea_raw
+        data_type: text
       - name: photo_url
         data_type: text
       - name: house_number
         data_type: text
       - name: streets
         data_type: jsonb
+      - name: ad_changed_on
+        data_type: date
       - name: raw_lat_token
         data_type: text
       - name: raw_lon_token

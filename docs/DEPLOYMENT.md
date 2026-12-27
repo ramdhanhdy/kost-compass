@@ -34,6 +34,7 @@ kost-compass app --port 8000
 - A site that refuses ends its own run; pages already fetched are kept. SewaKost waits 10 seconds between pages.
 - `--max-pages` and `--max-listings` set how far a source is read. Pages fetched in the last 7 days are not asked for again, so a stopped run can simply be repeated.
 - SewaKost lists its newest ads first and never removes old ones. The first 12 result pages for Jakarta Selatan reach back to about the start of 2025; most of what follows is older.
+- Pinhome lists about 200 kosts in Jakarta Selatan on six result pages (`--max-pages 6 --max-listings 260`). Only the result pages say when an ad last changed. A room called free is believed for 90 days after that; an ad unchanged for two years is held back. Pinhome touched every ad on 11 June 2025, so that date is ignored.
 - Mamikos answers plain requests with a browser check, so it is not collected. Load pages saved from a browser with `kost-compass warehouse load-saved FOLDER`, one subfolder per source.
 - The app rereads published offers every five minutes. Travel time is estimated from distance unless `KOST_OSRM_BASE_URL` names a routing server.
 - Daily run at 02.00 WIB: `dagster dev -m orchestration.definitions`.

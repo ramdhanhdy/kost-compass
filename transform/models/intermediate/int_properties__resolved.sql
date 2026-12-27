@@ -1,6 +1,6 @@
 {{ config(materialized='table') }}
 
-WITH base_rooms AS (
+WITH RECURSIVE base_rooms AS (
     SELECT
         r.source_id,
         r.source_room_key,
@@ -12,6 +12,7 @@ WITH base_rooms AS (
         r.gender_policy,
         r.price_idr,
         r.house_number,
+        r.streets,
         l.serving_geom,
         l.kecamatan_name,
         -- Strip common Indonesian kost marketing stopwords for name matching
@@ -113,21 +114,36 @@ verified_matches AS (
 
     UNION ALL
 
+    -- The same street and house number is one house, whichever site it is on.
     -- One site, one kost, several ads: the same house number at the same point or under the same name, or the same name a few doors away.
-    -- Here only an equal price makes it the same room.
+    -- On one site only an equal price makes it the same room.
     SELECT
         a.room_node_key,
         b.room_node_key,
         a.building_node_key,
         b.building_node_key,
         1.0,
-        CASE WHEN a.price_idr = b.price_idr THEN 0.0 ELSE 1.0 END,
+        CASE
+            WHEN a.gender_policy <> b.gender_policy THEN 1.0
+            WHEN a.price_idr = b.price_idr THEN 0.0
+            WHEN a.source_id = b.source_id THEN 1.0
+            ELSE COALESCE(ABS(a.price_idr - b.price_idr)::double precision / NULLIF(GREATEST(a.price_idr, b.price_idr), 0), 1.0)
+        END,
         COALESCE(LOWER(BTRIM(a.room_variant_label)) = LOWER(BTRIM(b.room_variant_label)), TRUE)
     FROM tokenized AS a
     INNER JOIN tokenized AS b
-        ON a.source_id = b.source_id
-       AND a.building_node_key <> b.building_node_key
+        ON a.building_node_key <> b.building_node_key
        AND (
+           (
+               a.house_number = b.house_number AND a.kecamatan_name = b.kecamatan_name
+               AND COALESCE(ST_DWithin(a.serving_geom, b.serving_geom, 500), TRUE)
+               AND EXISTS (
+                   SELECT 1
+                   FROM jsonb_array_elements_text(COALESCE(a.streets -> 'exact', '[]') || COALESCE(a.streets -> 'hint', '[]')) AS k(street_key)
+                   WHERE COALESCE(b.streets -> 'exact', '[]') || COALESCE(b.streets -> 'hint', '[]') @> TO_JSONB(k.street_key)
+               )
+           )
+           OR (a.source_id = b.source_id AND (
            (a.house_number = b.house_number AND ST_DWithin(a.serving_geom, b.serving_geom, 5))
            OR (
                a.house_number = b.house_number AND a.kecamatan_name = b.kecamatan_name
@@ -135,21 +151,40 @@ verified_matches AS (
                AND a.normalized_building_name <> LOWER(a.kecamatan_name)
            )
            OR (
-               CARDINALITY(a.name_tokens) >= 2
-               AND a.normalized_building_name = b.normalized_building_name
+               a.normalized_building_name = b.normalized_building_name AND a.normalized_building_name <> ''
                AND a.normalized_building_name <> LOWER(COALESCE(a.kecamatan_name, ''))
-               AND ST_DWithin(a.serving_geom, b.serving_geom, 300)
+               -- one word ("Agoes") is a common name, two are not
+               AND ST_DWithin(a.serving_geom, b.serving_geom, CASE WHEN CARDINALITY(a.name_tokens) >= 2 THEN 300 ELSE 30 END)
            )
+           ))
        )
 ),
 
 -- Assign deterministic canonical root key (lexicographically smallest matched building/room key)
+same_house AS (
+    SELECT DISTINCT left_building_key AS building_key, right_building_key AS other_key
+    FROM verified_matches
+),
+
+-- A is B and B is C, so C is A: follow every link.
+linked AS (
+    SELECT building_key, other_key FROM same_house
+    UNION
+    SELECT l.building_key, s.other_key
+    FROM linked AS l
+    INNER JOIN same_house AS s ON s.building_key = l.other_key
+),
+
+building_roots AS (
+    SELECT building_key, MIN(other_key) AS root FROM linked GROUP BY building_key
+),
+
 building_clusters AS (
     SELECT
         t.room_node_key,
         LEAST(
             t.building_node_key,
-            COALESCE(MIN(vm.right_building_key), t.building_node_key)
+            COALESCE(MIN(br.root), t.building_node_key)
         ) AS canonical_building_root,
         COUNT(vm.right_room_key) AS match_count,
         LEAST(
@@ -162,6 +197,8 @@ building_clusters AS (
     FROM tokenized AS t
     LEFT JOIN verified_matches AS vm
         ON vm.left_room_key = t.room_node_key
+    LEFT JOIN building_roots AS br
+        ON br.building_key = t.building_node_key
     GROUP BY t.room_node_key, t.building_node_key
 )
 

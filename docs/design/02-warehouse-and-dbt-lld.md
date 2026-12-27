@@ -287,7 +287,7 @@ Validates `parsed_lat` / `parsed_lon` against `raw.admin_polygons`:
    - A pin within 250 m of its written street is `verified_point`, also when the ad names the neighbouring district.
    - **`malformed_or_missing`**: `parsed_lat` or `parsed_lon` is `NULL` (e.g., Pinhome corrupted JSON-LD tokens). `serving_geom = NULL`.
 
-The written street comes from `ingest/streets.py`, which gives an ad and `raw.osm_streets` one spelling ("IXE", "9 E" and "IX-E" are the same). Only SewaKost ads carry an address so far. Checked on 27 December 2026: all 46 pins that Google Maps confirms lie within 150 m of their written street. Nine wrong pins, 262 to 1,891 m off, came within 129 m after the correction.
+The written street comes from `ingest/streets.py`, which gives an ad and `raw.osm_streets` one spelling ("IXE", "9 E" and "IX-E" are the same). SewaKost and Pinhome ads carry an address. A place name without "Jalan" or a number ("Cikoko Pancoran") moves nothing, and a namesake street is ignored when the ad and its pin agree on another kelurahan. Checked on 27 December 2026: all 46 pins that Google Maps confirms lie within 150 m of their written street. Nine wrong pins, 262 to 1,891 m off, came within 129 m after the correction.
 
 #### `int_property_surroundings.sql` (Precomputed Transit & Amenity Metrics)
 Runs lateral KNN (`<->`) and radius count joins on every unique `serving_geom` (`location_confidence IN ('verified_point', 'border_buffer', 'street_point')`):
@@ -340,7 +340,7 @@ Indexed by `USING GIST (serving_geom)`, `(gender_policy, price_idr)`, and `(h3_r
   - Pre-serialized `offer_bundle_base` (`JSONB`): a valid [`OfferBundle`](../CONTRACTS.md) (charges, claims with short cited quotes, facilities, observations, property, room_type, location) ready for FastAPI to attach the user's live commute `Route` and pass straight into `compare_offers()`.
 
 ### 4.2 `marts.fct_quarantined_listings`
-Holds rows excluded from `fct_active_offers` with `quarantine_reason_code` (`missing_or_below_floor_price`, `short_stay_rate_only`, `implausible_price`, `contract_validation_error`, `duplicate_source_key`, `prompt_injection_flagged`).
+Holds rows excluded from `fct_active_offers` with `quarantine_reason_code` (`missing_or_below_floor_price`, `short_stay_rate_only`, `implausible_price`, `outdated_ad`, `contract_validation_error`, `duplicate_source_key`, `prompt_injection_flagged`).
 
 ### 4.3 `marts.fct_extractor_disagreements` & Multi-Provider Benchmark Marts
 - **`marts.fct_extractor_disagreements`:** Tracks every `(text_sha256, field)` where Tier 1 local rules/scripts and any Tier 2 or shadow provider differed, grouped by normalized quote pattern to prioritize promoting new phrasings into $0 Tier 1 custom scripts.

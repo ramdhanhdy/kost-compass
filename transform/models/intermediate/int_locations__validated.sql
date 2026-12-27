@@ -7,6 +7,7 @@ WITH rooms AS (
         source_building_key,
         capture_id,
         advertised_area_raw,
+        advertised_subarea_raw,
         streets,
         raw_lat_token,
         raw_lon_token,
@@ -93,10 +94,19 @@ on_street AS MATERIALIZED (
         WHERE ST_DWithin(s.geom::geometry, m.claimed_geom::geometry, 0.0045)  -- 500 m, a hundred times faster than on the globe
     ) AS wide ON m.raw_point IS NOT NULL
     LEFT JOIN LATERAL (
+        SELECT a.geom::geometry AS geom
+        FROM admin_areas AS a
+        WHERE LOWER(a.kelurahan_name) = LOWER(BTRIM(m.advertised_subarea_raw))
+          AND LOWER(a.kelurahan_name) <> LOWER(a.kecamatan_name)  -- then the owner only repeated the district
+          AND ST_Contains(a.geom::geometry, m.raw_point::geometry)
+        LIMIT 1
+    ) AS agreed ON TRUE  -- the ad and its pin name the same kelurahan: a namesake street elsewhere does not outvote them
+    LEFT JOIN LATERAL (
         SELECT COUNT(*) AS places, MIN(s.reach_m) AS reach_m, (ARRAY_AGG(s.middle))[1] AS middle
         FROM jsonb_array_elements_text(m.streets -> 'exact') WITH ORDINALITY AS k(street_key, nth)
         INNER JOIN {{ source('raw', 'osm_streets') }} AS s USING (street_key)
         WHERE ST_DWithin(s.geom::geometry, m.claimed_geom::geometry, 0.0045)
+          AND COALESCE(ST_DWithin(s.geom::geometry, agreed.geom, 0.0045), TRUE)
         GROUP BY k.nth
         ORDER BY k.nth  -- the best reading that exists in this district
         LIMIT 1

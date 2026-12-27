@@ -19,9 +19,9 @@ from urllib.parse import urlsplit
 from ...connector import SchemaDrift
 from ...details import pictures, room_size, ticked, worded
 from ...redact import redact
-from ...streets import street_keys
+from ...streets import AREAS, house_number, street_keys
 
-BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token', 'photo_url', 'house_number')
+BUILDING_KEYS = ('key', 'title', 'area_raw', 'gender_raw', 'lat_token', 'lon_token', 'photo_url', 'house_number', 'changed_on', 'subarea_raw')
 ROOM_KEYS = ('key', 'label', 'url', 'price_raw', 'promo_raw', 'period_raw', 'min_months_raw',
              'availability_raw', 'gender_raw', 'text')
 
@@ -86,6 +86,10 @@ def _script(page: str, script_id: str) -> Any:
     if match is None:
         raise SchemaDrift(f'missing {script_id}')
     return json.loads(match[1])
+
+
+def _linked_data(page: str) -> list[dict[str, Any]]:
+    return [json.loads(block) for block in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', page, re.S)]
 
 
 def _flight_object(page: str, start: str) -> dict[str, Any]:
@@ -217,6 +221,34 @@ _PINHOME_PHOTO = re.compile(r'https://img\.pinhome\.id/unsafe/rs:fit:720:480/pla
 _PIN_GENDER = re.compile(r'\b(?:khusus|kost?|kos)\s+(pria|putra|laki|wanita|putri|perempuan|campur)', re.I)
 
 
+_SALES_TALK = re.compile(
+    r'(?<=\s)(?:kost?|kosan|kontrakan|petakan|kamar|tipe|type|(?:non\s+)?ac|full|lokasi|letak|strategis|dekat|khusus|only|disewa(?:kan)?|terima|menyewakan|'
+    r'murah|murmer|lengkap|rapi|nyaman|aman|bersih|bebas|siap|standar[dt]?|singg?[el]{2}|single|deluxe|reguler|medium|studio|exclusive|eks?k?lusif|exlusive|daerah|area|unit|satu|luas|'
+    r'fasilitas|harga|bisa|pet|di|dengan|tersedia|promo|lantai|campur|putr[ai]|karyawan|pria|wanita|include|free|jakarta|jaksel|brand|bulanan|ukuran|'
+    r'\d+[.,]\d+|\d+x\d+|\[\w+\])(?![\w])|[(,]', re.I)
+
+
+def _pinhome_name(name: str, address: str) -> tuple[str, str | None]:
+    """The kost and its room type. The site glues both, and often the address, into one title."""
+    if address and name.lower().endswith(' di ' + address.lower()):
+        name = name[:-len(address) - 4]
+    name = re.sub(r'\s+di\s+(?:Jl|Jln|Jalan|Gg|Gang)\b.*$', '', name, flags=re.I)
+    name = re.sub(r'\b(kost?)(?:\s+kost?)+\b', r'\1', name, flags=re.I)
+    words, low = name.split(), name.lower().split()
+    for size in range(len(words) // 2, 1, -1):
+        for at in range(len(words) - 2 * size + 1):
+            again = next((i for i in range(at + size, len(words) - size + 1) if low[i:i + size] == low[at:at + size]), None)
+            if again is not None:
+                del words[again:again + size], low[again:again + size]
+    name = ' '.join(words)
+    kind = re.search(r'\b(?:tipe|type)\s+(?!(?:tipe|type|kamar|kost?)\b)\w{1,9}', name, re.I)
+    for sold in _SALES_TALK.finditer(name):  # "Kost Rumah Nini Tipe B Cilandak Barat Lokasi Strategis" is Kost Rumah Nini
+        short = re.sub(r'\s+dan$', '', name[:sold.start()].strip(' ,.-(/'), flags=re.I)
+        if _own_name(short) and short.lower().removeprefix('kost ').split() not in AREAS:
+            return short, kind and kind[0]
+    return re.sub(r'https?://\S+', '', name).strip(), kind and kind[0]
+
+
 def pinhome(page: str, url: str) -> dict[str, Any]:
     unit = _script(page, '__UNIT_DETAIL__')
     district = (unit.get('location') or {}).get('district') or {}
@@ -235,13 +267,22 @@ def pinhome(page: str, url: str) -> dict[str, Any]:
     about = re.search(r'>\s*Deskripsi [^<]*</h2>(.*?)</section>', body, re.S)
     text = _text([unit['name'], minimum and minimum[0], summary and summary[1],
                   specs and specs[1], about and about[1]])
+    said = re.findall(r'>\s*Kost (Putri|Putra|Campur)\s*<', body[:price.start()]) if price else []
     gender = _PIN_GENDER.search(text)
-    title = re.sub(r'\s+di\s+(?:Jl|Jln|Jalan|Gg|Gang)\b.*$', '', unit['name'], flags=re.I)
-    building = _building(key=unit['slug'], title=title, area_raw=district.get('title'), lat_token=lat, lon_token=lon)
+    # "Campur" is what the form starts with; the owner's "khusus putri" is the better source.
+    policy = said[-1] if said and (said[-1] != 'Campur' or gender is None) else gender and gender[1]
+    ad = next((block for block in _linked_data(page) if block.get('@type') == 'RealEstateListing'), {})
+    address = ' '.join((((ad.get('offers') or {}).get('itemOffered') or {}).get('address') or {}).get('streetAddress', '').split())
+    title, label = _pinhome_name(unit['name'], address)
+    left = re.findall(r'>\s*((?:Sisa|Tersedia) \d+ Kamar|Kamar Penuh)\b', body[:price.start()]) if price else []  # after it come the neighbours
+    building = _building(key=unit['slug'], title=title, area_raw=district.get('title'), lat_token=lat, lon_token=lon,
+                         house_number=house_number(address), changed_on=ad.get('datePosted'),
+                         subarea_raw=((unit.get('location') or {}).get('subDistrict') or {}).get('title'))
+    building['streets'] = street_keys(address)
     room = _room(
-        key=unit['id'], url=url, price_raw=unit.get('price') or None,
+        key=unit['id'], label=label, url=url, price_raw=unit.get('price') or None, availability_raw=left[-1] if left else None,
         period_raw=(unit.get('rentPeriod') or '').rpartition('.')[2] or None,
-        min_months_raw=minimum and minimum[1], gender_raw=gender and gender[1], text=text)
+        min_months_raw=minimum and minimum[1], gender_raw=policy, text=text)
     _add_details(building, room, _PINHOME_PHOTO.findall(page))  # this size is used for the ad itself, not for its neighbours
     return {'building': building, 'rooms': [room], 'warnings': warnings}
 
@@ -254,7 +295,7 @@ _SEWA_SKIP = frozenset({'telepon', 'nomorhp', 'whatsapp', 'address', 'price', 'a
 
 def _own_name(name: str | None) -> str | None:
     """What the kost is called. The headline is often only "Kost murah"; so, sometimes, is this field."""
-    plain = re.sub(r'\b(?:kos|kost|kosan|indekost?|putr[ai]|pria|wanita|campur|khusus|baru|bersih|nyaman|murah|disewakan|kamar|di|jakarta|selatan|none)\b|[\W_]',
+    plain = re.sub(r'\b(?:kos|kost|kosan|indekost?|putr[ai]|pria|wanita|campur|khusus|baru|bersih|nyaman|murah|disewakan|kamar|di|jakarta|selatan|none|strategis|karyawan|kontrakan|petakan|tipe|type|rumah(?:an)?|lengkap|dekat|dan)\b|[\W_]',
                    '', name or '', flags=re.I)
     return name if len(plain) >= 2 else None
 
@@ -285,10 +326,10 @@ def sewakost(page: str, url: str) -> dict[str, Any]:
     listing_id = re.search(r'-(\d+)$', _slug(url))
     key = listing_id[1] if listing_id else _slug(url)
     name = clean_text(title[1])
-    number = re.search(r'\bno(?:mor)?\b[.\s]*(\d+)', fields.get('address', ''), re.I)  # one house is often advertised several times
     building = _building(
         key=key, title=_own_name(fields.get('nama_kost')) or name, area_raw=fields.get('lokasi_level2') or fields.get('lokasi_level1'),
-        lat_token=pin and pin[1], lon_token=pin and pin[2], house_number=number and number[1])
+        lat_token=pin and pin[1], lon_token=pin and pin[2], house_number=house_number(fields.get('address')),
+        subarea_raw=fields.get('lokasi_level3'))
     building['streets'] = street_keys(fields.get('address'))
     room = _room(
         key=key, url=url, price_raw=amount if amount and re.search(r'\d', amount) else None,

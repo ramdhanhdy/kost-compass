@@ -58,6 +58,7 @@ class CustomHttpBackend:
         self._last_request: float | None = None
         self._requests = 0
         self._bytes = 0
+        self.search_page = b''  # the results page read last: some sites date their ads only there
         self._initial_policy: SourcePolicy | None = None
         if self._get_policy is not None and self.source_id is not None:
             self._initial_policy = self._get_policy(self.source_id)
@@ -168,6 +169,7 @@ class CustomHttpBackend:
             max_bytes=bounds.max_bytes,
             bounds=bounds,
         )
+        self.search_page = payload.body
         document = parse_html(payload.body)
         urls: list[str] = []
         seen: set[str] = set()

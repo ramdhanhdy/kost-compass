@@ -7,8 +7,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
 import hashlib
+import html
 import re
 from typing import Any, Literal, Protocol
+from urllib.parse import urlsplit
 
 from ...warehouse.blobs import BlobStore
 from ..connector import Bounds, FetchFailed, SchemaDrift, check_url
@@ -107,6 +109,12 @@ class RegistrySourceCollector:
         self.query_or_seed_url = query_or_seed_url or spec.start_url
         self._detail_pattern = re.compile(spec.detail_pattern)
 
+    def _changed(self, page: bytes) -> dict[str, dict[str, str]]:
+        if not self.spec.changed_pattern:
+            return {}
+        found = re.findall(self.spec.changed_pattern, html.unescape(page.decode('utf-8', 'replace')), re.S)
+        return {path: {'changed_on': day} for path, day in found if day not in self.spec.bulk_change_days}
+
     def discover(self, cursor: str | None, bounds: Bounds, backend: AcquisitionBackend) -> DiscoveryBatch:
         urls, next_cursor = backend.search_urls(
             self.query_or_seed_url,
@@ -114,6 +122,7 @@ class RegistrySourceCollector:
             bounds=bounds,
             cursor=cursor,
         )
+        changed = self._changed(getattr(backend, 'search_page', b''))
         refs: list[DiscoveredRef] = []
         seen: set[str] = set()
         for rank, candidate in enumerate(urls, start=1):
@@ -121,7 +130,7 @@ class RegistrySourceCollector:
                 continue
             seen.add(candidate)
             refs.append(DiscoveredRef(url=candidate, artifact_role='detail_page',
-                                      discovery_context={'list_rank': rank}))
+                                      discovery_context={'list_rank': rank} | changed.get(urlsplit(candidate).path, {})))
         if next_cursor is None and refs and self.spec.page_url:
             before, after = map(re.escape, self.spec.page_url.split('{n}'))
             here = re.fullmatch(f'{before}(\\d+){after}', cursor or '')
