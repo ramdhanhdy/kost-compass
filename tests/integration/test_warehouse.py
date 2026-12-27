@@ -62,7 +62,7 @@ class WarehouseTests(unittest.TestCase):
             ('308', pages.sewakost('Rp 3.500.000', '-6.2830,106.7903', 'Jl. Karbela No. 5').replace('Kos Bu Contoh', 'Kos Karbela')),
             ('304', pages.sewakost('Rp 2.900.000', '-6.3101,106.8103', 'Jl. Lain No. 42').replace('Kos Bu Contoh', 'Kos tetangga')),
             ('306', pages.sewakost('Rp 1.000.000', '-6.3130,106.8103').replace('Kos Bu Contoh', 'Kos Cilandak')),
-            ('309', pages.sewakost('Rp 1.000.000', '-6.2900,106.8000').replace('Kos Bu Contoh', 'Kos Cilandak')),
+            ('309', pages.sewakost('Rp 1.000.000', '-6.2900,106.8000').replace('Kos Bu Contoh', 'Kos Cilandak').replace('Putri', 'Campur')),
             ('401', pages.sewakost('Rp 1.100.000', '-6.2850,106.8150', 'Jl. Mawar II No. 3').replace('Kos Bu Contoh', 'Kos Satu')),
             ('402', pages.sewakost('Rp 1.200.000', '34.30,74.16', 'Jl Mawar 2 no 9').replace('Kos Bu Contoh', 'Kos Dua')),
             ('403', pages.sewakost('Rp 1.300.000', '-6.2850,106.8100', 'Jl. Panjang No. 7').replace('Kos Bu Contoh', 'Kos Tiga')),
