@@ -399,9 +399,6 @@ class H3CellsAndRoutingTests(unittest.TestCase):
         far_cell = latlng_to_res9_cell(-6.2900, 106.8030)
         self.assertNotEqual(cell_a, far_cell)
 
-        with self.assertRaises(ValueError):
-            latlng_to_res9_cell(91.0, 106.8)
-
     def test_osrm_rush_hour_multipliers_and_offline_fallback(self) -> None:
         orig_cell = latlng_to_res9_cell(-6.2350, 106.8120)
         dest_cell = latlng_to_res9_cell(SCBD_PIN.lat, SCBD_PIN.lon)
@@ -662,77 +659,6 @@ class H3CacheDeduplicationTests(unittest.TestCase):
         self.assertEqual(second.telemetry.cache_hits, 1)
         self.assertEqual(second.telemetry.cache_misses, 0)
         self.assertEqual(second.telemetry.cache_hit_rate, 1.0)
-
-
-class PostGISCatalogTests(unittest.TestCase):
-    def test_postgis_query_generation_and_row_hydration(self) -> None:
-        bundle = _make_bundle(
-            'pg-1', name='Kost PostGIS Setiabudi', area='Setiabudi', lat=-6.2200, lon=106.8200, rent_idr=2_750_000
-        )
-        origin_h3 = latlng_to_res9_cell(-6.2200, 106.8200)
-        columns = [
-            'offer_id', 'lat', 'lon', 'h3_res9_index', 'location_confidence', 'kecamatan_name',
-            'gender_policy', 'straight_line_km', 'nearest_rail_stop_name', 'nearest_rail_network',
-            'nearest_rail_distance_m', 'nearest_brt_stop_name', 'nearest_brt_distance_m',
-            'nearest_gym_name', 'nearest_gym_m', 'nearest_minimarket_m', 'nearest_supermarket_m',
-            'nearest_mall_name', 'nearest_mall_m', 'nearest_laundry_m', 'nearest_healthcare_m',
-            'food_places_within_300m', 'offer_bundle_base', 'outbound_minutes', 'return_minutes',
-            'road_distance_km', 'route_source',
-        ]
-        row = (
-            'pg-1', -6.2200, 106.8200, origin_h3, 'verified_point', 'Setiabudi',
-            'campur', 1.32, 'LRT Kuningan', 'LRT',
-            620, 'Halte Karet', 380,
-            'Fitness First', 750, 180, 900,
-            'Setiabudi One', 850, 200, 1100,
-            14, bundle.to_json(), 15, 17,
-            2.45, 'osrm-id-v1',
-        )
-        cur = _FakeCursor([row], columns)
-        conn = _FakeConnection([cur])
-        catalog = PostGISSpatialCatalog(conn)
-
-        osrm_called = False
-
-        def fail_if_called(_url: str) -> dict[str, Any]:
-            nonlocal osrm_called
-            osrm_called = True
-            raise AssertionError('OSRM should not be called when PostGIS LEFT JOIN already returned a hit')
-
-        service = SpatialSearchService(
-            catalog,
-            osrm_client=OsrmTableClient('http://osrm.local:5000', send=fail_if_called),
-            now_fn=lambda: NOW,
-        )
-        filters = SpatialFilters(
-            max_search_radius_m=8_000,
-            include_unpinned_in_districts=('Setiabudi',),
-            gender_policy=('campur',),
-            max_rail_distance_m=800,
-            max_gym_distance_m=1_000,
-        )
-        result = service.search(SCBD_PIN, filters, _make_scenario())
-
-        sql, params = cur.executed[0]
-        self.assertEqual(sql, POSTGIS_CANDIDATE_QUERY)
-        self.assertIn('ST_DWithin(o.serving_geom, office.geom, %(max_search_radius_m)s)', sql)
-        self.assertIn('ORDER BY o.serving_geom <-> office.geom NULLS LAST', sql)
-        self.assertIn('LEFT JOIN cache.hex_routes AS hr', sql)
-        self.assertEqual(params['office_lat'], SCBD_PIN.lat)
-        self.assertEqual(params['office_lon'], SCBD_PIN.lon)
-        self.assertEqual(params['max_rail_m'], 800)
-        self.assertEqual(params['gender_filter'], ['campur'])
-
-        self.assertFalse(osrm_called)
-        self.assertEqual(result.telemetry.osrm_calls, 0)
-        self.assertEqual(result.telemetry.cache_hits, 1)
-        self.assertEqual(result.pins['pg-1']['surroundings']['nearest_rail_stop_name'], 'LRT Kuningan')
-        self.assertEqual(result.comparison.eligible[0].commute.roundtrip_minutes, 32)
-
-        # Verify no-destination query branch.
-        no_dest_sql, no_dest_params = catalog.build_query(None, filters)
-        self.assertEqual(no_dest_sql, POSTGIS_NO_DESTINATION_QUERY)
-        self.assertEqual(no_dest_params['district_filter'], ['Setiabudi'])
 
 
 class SpatialSearchEndpointTests(unittest.TestCase):

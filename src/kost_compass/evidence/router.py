@@ -1033,9 +1033,10 @@ class EvidenceRouter:
             shadow_claims=shadow_claims,
             active_summary=active_summary,
             shadow_summaries=shadow_summaries,
-            evidence_runs=tuple(run_rows),
+            # The warehouse looks work up by ad text; ``replay_key`` already covers the exact request.
+            evidence_runs=tuple(row | {'input_digest': text.sha256} for row in run_rows),
             extracted_claims=tuple(claim_rows),
-            extracted_summaries=tuple(summary_rows),
+            extracted_summaries=tuple(row | {'input_digest': text.sha256} for row in summary_rows),
         )
 
     def drain(self, texts: Sequence[RedactedText], *, reset_run_budget: bool = True) -> RouterBatchResult:

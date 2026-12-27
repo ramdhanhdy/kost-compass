@@ -19,7 +19,7 @@ from .contracts import RedactedText
 from .evidence.router import EvidenceRouter, TaskRouteConfig
 from .ingest.connector import Bounds, FetchFailed, SchemaDrift, StopSource
 from .ingest.connectors import CustomHttpBackend, RegistrySourceCollector, RequestsTransport, unpacker_for
-from .ingest.connectors.protocol import collect_and_unpack_batch
+from .ingest.connectors.protocol import iter_captures
 from .ingest.connectors.registry import get_source_spec
 from .ingest.policy import default_policies
 from .warehouse import DEFAULT_DATABASE_URL, LocalBlobStore, load_captures, load_evidence_runs
@@ -35,18 +35,22 @@ MARTS = ('build', '--select', 'snapshots', 'intermediate', 'marts', '--indirect-
 def collect(conn: Any, source_id: str, *, max_pages: int = 1, max_listings: int = 30, lake: Path = LAKE) -> dict[str, Any]:
     """Fetch one source within its bounds. A refusal by the site ends that source only."""
     spec = get_source_spec(source_id)
-    policies = {policy.source_id: policy for policy in default_policies()}
-    bounds = Bounds(regions=(spec.default_area or 'all',), max_pages=max_pages, max_requests=max_listings,
+    bounds = Bounds(regions=(spec.default_area or 'all',), max_pages=max_pages, max_requests=2 * max_listings + max_pages,
                     max_bytes=400_000_000, max_seconds=3600, min_delay_seconds=spec.min_delay_seconds)
-    backend = CustomHttpBackend(RequestsTransport(), bounds, allowed_domains=spec.allowed_domains,
-                                source_id=source_id, get_policy=policies.get)
+    backend = CustomHttpBackend(transport=RequestsTransport(), bounds=bounds, allowed_domains=spec.allowed_domains,
+                                source_id=source_id, get_policy=default_policies().get)
     run_id = f'{source_id}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}'
+    rows, stopped = [], None
     try:
-        rows = collect_and_unpack_batch(RegistrySourceCollector(source_id), backend, LocalBlobStore(lake),
-                                        unpacker_for(source_id), bounds, run_id=run_id)
+        for row in iter_captures(RegistrySourceCollector(source_id), backend, LocalBlobStore(lake),
+                                 unpacker_for(source_id), bounds, run_id=run_id):
+            rows.append(row)
+            if len(rows) == max_listings:
+                break
     except (StopSource, FetchFailed, SchemaDrift) as error:
-        return {'source': source_id, 'pages': 0, 'stopped': str(error)}
-    return {'source': source_id, 'pages': load_captures(conn, source_id, rows)}
+        stopped = str(error)
+    result = {'source': source_id, 'pages': load_captures(conn, source_id, rows)}
+    return result | ({'stopped': stopped} if stopped else {})
 
 
 def dbt(args: Sequence[str], *, dsn: str | None = None, project: Path = ROOT / 'transform') -> str:

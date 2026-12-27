@@ -1,0 +1,147 @@
+"""The whole refresh against a real PostGIS: pages in, checked offers and a spatial search out.
+
+Set KOST_TEST_DATABASE_URL to a database this test may empty.
+"""
+
+import os
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+DSN = os.environ.get('KOST_TEST_DATABASE_URL')
+
+
+@unittest.skipUnless(DSN, 'KOST_TEST_DATABASE_URL is not set')
+class WarehouseTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from kost_compass.ingest.connectors.protocol import AcquiredPayload, capture_row
+        from kost_compass.ingest.connectors.unpackers import unpacker_for
+        from kost_compass.refresh import refresh
+        from kost_compass.warehouse import (
+            LocalBlobStore, bootstrap_warehouse, connect_warehouse, load_admin_polygons, load_captures, load_transit_stops,
+        )
+        from tests.ingest import pages
+
+        cls.conn = connect_warehouse(DSN)
+        cls.addClassCleanup(cls.conn.close)
+        cls.conn.execute('DROP SCHEMA IF EXISTS raw, staging, intermediate, snapshots, marts, cache CASCADE')
+        cls.conn.commit()
+        bootstrap_warehouse(cls.conn)
+
+        def square(admin_id, kecamatan, kelurahan, west, south, east, north):
+            ring = [[west, south], [east, south], [east, north], [west, north], [west, south]]
+            return {'admin_id': admin_id, 'province_name': 'DKI Jakarta', 'city_name': 'Jakarta Selatan',
+                    'kecamatan_name': kecamatan, 'kelurahan_name': kelurahan,
+                    'geometry': {'type': 'Polygon', 'coordinates': [ring]}}
+        load_admin_polygons(cls.conn, [
+            square('d1', 'Cilandak', None, 106.78, -6.32, 106.82, -6.28),
+            square('d2', 'Cilandak', 'Cilandak', 106.78, -6.32, 106.785, -6.315),  # a small area of the same name
+            square('d3', 'Tebet', None, 106.84, -6.24, 106.86, -6.22)])
+        load_transit_stops(cls.conn, [{'stop_id': 's1', 'network': 'mrt', 'stop_name': 'Fatmawati', 'lat': -6.2905, 'lon': 106.80}])
+
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        captures = [(source, pages.URLS[source], page) for source, page in pages.PAGES.items()]
+        captures += [('sewakost', pages.URLS['sewakost'].replace('201949', number), page) for number, page in (
+            ('201950', pages.sewakost('Rp 2')), ('201951', pages.sewakost(pin='34.30,74.16')),
+            ('201952', pages.sewakost(pin='-6.23,106.85')))]
+        for seq, (source, url, page) in enumerate(captures):
+            payload = AcquiredPayload(url=url, status=200, body=page.encode(), payload_format='raw_html',
+                                      acquisition_provider='test', acquisition_version='1', elapsed_ms=0)
+            load_captures(cls.conn, source, [capture_row(
+                payload, LocalBlobStore(Path(folder.name)), unpacker_for(source), source_id=source, run_id='t', seq=seq,
+                fetched_at=datetime.now(timezone.utc) - timedelta(hours=1))])
+        cls.said = []
+        # Nine rooms are too few for a meaningful rejection rate; the one bad price is tested below.
+        refresh(cls.conn, dsn=DSN, say=cls.said.append)
+
+    def rows(self, sql):
+        rows = self.conn.execute(sql).fetchall()
+        self.conn.commit()
+        return rows
+
+    def offers(self):
+        from kost_compass.ingest.listings import bundle_from_json
+
+        return {offer: bundle_from_json(listing) for offer, listing in self.rows(
+            'SELECT offer_id, listing::text FROM marts.fct_active_offers')}
+
+    def test_prices_reach_the_offers_and_a_broken_one_is_held_back(self):
+        found = dict(self.rows('SELECT offer_id, ordinary_rent_idr FROM marts.fct_active_offers'))
+        self.assertEqual(found['rukita:11'], 5_500_000)
+        self.assertEqual(found['sewakost:201949'], 1_500_000)
+        self.assertEqual(self.rows('SELECT offer_id, quarantine_reason_code FROM marts.fct_quarantined_listings'),
+                         [('sewakost:201950', 'missing_or_below_floor_price')])
+
+    def test_only_checked_pins_are_served(self):
+        found = dict(self.rows('SELECT offer_id, location_confidence FROM marts.fct_active_offers'))
+        self.assertEqual({key: found[key] for key in ('rukita:11', 'sewakost:201951', 'sewakost:201952')}, {
+            'rukita:11': 'verified_point', 'sewakost:201951': 'malformed_or_missing', 'sewakost:201952': 'district_mismatch'})
+        self.assertIsNone(self.offers()['sewakost:201952'].location)
+
+    def test_one_room_on_two_sites_is_one_offer(self):
+        offers = self.offers()
+        self.assertNotIn('infokost:70', offers)
+        self.assertEqual({o.source_id for o in offers['rukita:11'].observations}, {'rukita', 'infokost'})
+        self.assertIn('rukita:12', offers)  # a similar price is not the same room
+
+    def test_terms_carry_their_evidence(self):
+        offer = self.offers()['rukita:11'].offer
+        charges = {c.category: c for c in offer.charges}
+        self.assertEqual((charges['deposit'].amount_idr, charges['deposit'].status), (2_750_000, 'inferred'))
+        self.assertEqual((charges['electricity'].treatment, charges['electricity'].status), ('payable', 'unknown'))
+        self.assertIsNone(offer.minimum_commitment.months)
+        self.assertEqual(self.offers()['pinhome:31'].offer.minimum_commitment.months, 3)
+        self.assertEqual(dict(self.rows('SELECT offer_id, has_private_bathroom FROM marts.fct_active_offers'))['rukita:11'], True)
+
+    def test_text_is_read_once(self):
+        from kost_compass.refresh import enrich
+
+        self.assertGreater(self.said[1]['texts'], 0)
+        self.assertEqual(enrich(self.conn)['texts'], 0)
+
+    def test_offers_carry_a_summary(self):
+        summary, = self.rows("SELECT summary_text FROM marts.fct_active_offers WHERE offer_id = 'rukita:11'")[0]
+        self.assertIn('listrik', summary.lower())
+
+    def test_search_near_an_office(self):
+        from fastapi.testclient import TestClient
+
+        from kost_compass.routing.service import OsrmTableClient, PostgresHexRouteCache
+        from kost_compass.web.app import create_app
+        from kost_compass.web.spatial import PostGISSpatialCatalog, SpatialSearchService
+        from kost_compass.web.warehouse import LiveConnection, PublishedOffers
+
+        calls = []
+
+        def road(url):
+            calls.append(url)
+            count = url.split('/driving/')[1].split('?')[0].count(';')
+            return {'code': 'Ok', 'durations': [[600.0]] * count, 'distances': [[4000.0]] * count}
+
+        conn = LiveConnection(DSN)
+        self.addCleanup(lambda: conn._conn.close())
+        service = SpatialSearchService(PostGISSpatialCatalog(conn), route_cache=PostgresHexRouteCache(conn),
+                                       osrm_client=OsrmTableClient('http://osrm.invalid', send=road))
+        client = TestClient(create_app(offline=False, hosts=None, published=PublishedOffers(conn), spatial_service=service))
+        body = {'destination': {'label': 'Kantor', 'lat': -6.291, 'lon': 106.801, 'modes': ['motorcycle']},
+                'spatial_filters': {'max_search_radius_m': 3000, 'max_rail_distance_m': 800},
+                'scenario': {'scenario_id': 'uji', 'stay_months': 6, 'office_days_per_month': 20, 'mode': 'motorcycle'}}
+        first = client.post('/api/search', json=body)
+        self.assertEqual(first.status_code, 200, first.text)
+        pin = first.json()['pins']['rukita:11']
+        self.assertEqual(pin['surroundings']['nearest_rail_stop_name'], 'Fatmawati')
+        self.assertEqual(pin['roundtrip_minutes'], 28)
+        self.assertGreater(len(calls), 0)
+        asked = len(calls)
+        second = client.post('/api/search', json=body).json()
+        self.assertEqual((len(calls), second['telemetry']['cache_hit_rate']), (asked, 1.0))
+        page = client.get('/?kantor_nama=Kantor&kantor_lat=-6.291&kantor_lon=106.801&radius_km=3')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Rumah Contoh', page.text)
+
+
+if __name__ == '__main__':
+    unittest.main()

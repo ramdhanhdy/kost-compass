@@ -1,8 +1,5 @@
 # Architecture
 
-> [!NOTE]
-> **Current Codebase vs. Target Production Platform:** This document describes the **v0.1 Python package layout** currently running in `src/kost_compass/`. For the target production **PostGIS + R2 + dbt Sandwich + Dagster** data platform and live office-pin spatial search architecture, see the [**Documentation Map**](README.md), [**Platform HLD (`design/00-platform-hld.md`)**](design/00-platform-hld.md), and [**ADRs (`decisions/`)**](decisions/0001-elt-medallion-dbt-sandwich.md).
-
 One Python package, `kost_compass`. The records and entry points between its parts are fixed in [CONTRACTS.md](CONTRACTS.md).
 
 ## Comparison path
@@ -14,7 +11,7 @@ flowchart TB
         scenario["scenario JSON<br/>budget, stay, travel days, assumptions"]
         upload["JSONL or CSV upload<br/>opt-in local API"]
     end
-    ads["collected listing rows<br/>private file"] --> listings["ingest.listings: rules, cited text, travel estimates"]
+    ads[("PostGIS: marts.fct_active_offers")] --> listings["ingest.listings: rules, cited text, travel estimates"]
     listings --> web
     upload --> ingest["ingest: source policy, redaction, dry run"]
     ingest --> store[("store: SQLite file or memory")]
@@ -37,7 +34,8 @@ flowchart TB
 | `contracts` | Records, validation, canonical JSON, digests (standard library only), split into `base`, `enums`, `offers`, `scenarios`, `providers`, `store`, `boundary` | all |
 | `decision` | Payment ledger, hard gates, sorting, Pareto set, thresholds, sensitivity | `compare`, web, research |
 | `ingest` | Collected listing rows (`listings`), local CSV and JSONL import, source policies, redaction, connector interface, concrete `connectors` transport and source adapters | `app`, web import API, pipeline, pilot |
-| `pipeline` | Raw capture store, run ledger, source collection, parse and clean stages, immutable snapshots and atomic publication | CLI, app dataset mode |
+| `refresh` | One warehouse refresh: collect, stage, read text, publish | CLI, Dagster |
+| `warehouse` | Page store, database tables, loaders, OpenStreetMap layers | `refresh`, app |
 | `store` | Versioned offers, reviews, work queue, cached provider results | web, pilot |
 | `evidence` | Indonesian rules, span checks, reconciliation, provider adapters, task pipeline | pilot; the web app uses reconciliation |
 | `resolution` | Suggested entity matches with reversible review history | library only |

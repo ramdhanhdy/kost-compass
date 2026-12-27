@@ -262,7 +262,7 @@ class _Builder:
                 commitment = {'months': row['minimum_months'], 'status': 'observed', 'claim_ids': [
                     self.claim(ClaimField.MINIMUM_COMMITMENT, match, row['minimum_months'], Unit.MONTHS)]}
         # A form's default minimum is often shorter than the one the owner wrote. Keep the longer, citing both.
-        written = self.body(_MINIMUM) if not commitment.get('claim_ids') else _MINIMUM.search(self.text, len(self.head))
+        written = max(_MINIMUM.finditer(self.text, len(self.head)), key=lambda m: int(m['n']), default=None)
         if written and int(written['n']) > (commitment['months'] or 0):
             months, ids = int(written['n']), list(commitment.get('claim_ids', ()))
             status = 'inferred' if ids else 'observed'

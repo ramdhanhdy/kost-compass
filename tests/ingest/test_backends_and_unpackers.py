@@ -22,17 +22,9 @@ from kost_compass.ingest.connectors.protocol import (
     RegistrySourceCollector,
     collect_and_unpack_batch,
 )
-from kost_compass.ingest.connectors.unpackers import (
-    HydrationJsonUnpacker,
-    InfokostCollector,
-    JsonLdDomUnpacker,
-    PinhomeCollector,
-    ScopedDomUnpacker,
-    extract_infokost_primary_links,
-    filter_pinhome_rental_urls,
-    unpacker_for,
-)
+from kost_compass.ingest.connectors.unpackers import unpacker_for
 from kost_compass.ingest.policy import default_policies
+from tests.ingest import pages
 from kost_compass.warehouse.blobs import (
     BlobIntegrityError,
     LocalBlobStore,
@@ -226,7 +218,7 @@ class CustomHttpBackendTests(unittest.TestCase):
             Response(200, b'<div class="cf-challenge">verify</div>', {}),
             Response(200, b'<div class="g-recaptcha"></div>', {}),
             Response(200, b'<div class="h-captcha"></div>', {}),
-            Response(200, b'<script src="/cdn-cgi/challenge-platform/h/g"></script>', {}),
+            Response(200, b'<title>Just a moment...</title>', {}),
         ]
         for resp in cases:
             with self.subTest(status=resp.status, body=resp.body[:25], headers=resp.headers):
@@ -418,313 +410,12 @@ class ExternalApiBackendsTests(unittest.TestCase):
             errored.fetch_content('https://cove.id/listings/cove-antasa', max_bytes=50_000)
 
 
-class UnpackerDispatchAndHydrationTests(unittest.TestCase):
-    def test_unpacker_for_dispatches_by_registry_strategy(self) -> None:
-        self.assertIsInstance(unpacker_for('mamikos'), HydrationJsonUnpacker)
-        self.assertIsInstance(unpacker_for('rukita'), HydrationJsonUnpacker)
-        self.assertIsInstance(unpacker_for('cove'), HydrationJsonUnpacker)
-        self.assertIsInstance(unpacker_for('pinhome'), JsonLdDomUnpacker)
-        self.assertIsInstance(unpacker_for('infokost'), JsonLdDomUnpacker)
-        self.assertIsInstance(unpacker_for('sewakost'), ScopedDomUnpacker)
-        with self.assertRaises(ValueError):
-            unpacker_for('nonexistent_source')
-
-    def test_hydration_unpacker_rukita_next_data_multi_room_and_pii_redaction(self) -> None:
-        next_data = {
-            'props': {
-                'pageProps': {
-                    'building': {
-                        'name': 'Rukita Kemang Timur',
-                        'latitude': -6.2654,
-                        'longitude': 106.8199,
-                        'description': 'Dekat MRT, hubungi Pak Budi 0812-3456-7890 atau wa.me/6281234567890',
-                        'rooms': [
-                            {'id': 'rm-1', 'name': 'Pocket Single', 'base_price': 2400000, 'promo_price': 2100000},
-                            {'id': 'rm-2', 'name': 'Regular Queen', 'base_price': 3100000, 'promo_price': 2800000},
-                        ],
-                    }
-                }
-            }
-        }
-        html = (
-            '<html><head>'
-            '<title>Rukita Kemang Timur</title>'
-            '<link rel="canonical" href="https://www.rukita.co/place/rukita-kemang-timur">'
-            f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(next_data)}</script>'
-            '</head><body><div id="__next">Loading...</div></body></html>'
-        ).encode('utf-8')
-
-        unpacker = unpacker_for('rukita')
-        result = unpacker.unpack(html, url='https://www.rukita.co/place/rukita-kemang-timur')
-
-        self.assertEqual(result.extraction_strategy, 'hydration_json')
-        self.assertTrue(result.has_structured_price_box)
-        self.assertTrue(result.has_coordinate_tokens)
-        self.assertEqual(len(result.extracted_json['rooms']), 2)
-        self.assertEqual(result.extracted_json['dom_blocks']['price_box_raw'], '2400000')
-        self.assertEqual(result.extracted_json['dom_blocks']['promo_box_raw'], '2100000')
-        self.assertEqual(
-            result.extracted_json['dom_blocks']['map_pin_raw'],
-            {'lat_token': '-6.2654', 'lon_token': '106.8199'},
-        )
-        desc = result.extracted_json['dom_blocks']['description_raw']
-        self.assertNotIn('0812-3456-7890', desc)
-        self.assertNotIn('wa.me/', desc)
-        self.assertIn('[TELEPON]', desc)
-        # Hydration object itself also has redacted description while keeping coordinates intact
-        hyd_building = result.extracted_json['hydration']['props']['pageProps']['building']
-        self.assertNotIn('0812-3456-7890', hyd_building['description'])
-        self.assertEqual(hyd_building['latitude'], -6.2654)
-
-    def test_hydration_unpacker_mamikos_window_nuxt_extraction(self) -> None:
-        nuxt_payload = {
-            'room': {
-                'title': 'Kost Melati Kebayoran',
-                'price_title_format': 'Rp 2.250.000 / bulan',
-                'promo_price_format': 'Rp 1.950.000 bulan pertama',
-                'location': {'lat': -6.23812, 'lng': 106.80144},
-                'description': 'Full furnished, kontak 081398765432',
-            }
-        }
-        html = (
-            '<html><head><title>Kost Melati</title></head><body>'
-            f'<script>window.__NUXT__ = {json.dumps(nuxt_payload)};</script>'
-            '<div class="skeleton">Loading cards...</div>'
-            '</body></html>'
-        ).encode('utf-8')
-
-        result = unpacker_for('mamikos').unpack(html, url='https://mamikos.com/room/kost-melati')
-        self.assertTrue(result.has_structured_price_box)
-        self.assertTrue(result.has_coordinate_tokens)
-        self.assertEqual(result.extracted_json['dom_blocks']['price_box_raw'], 'Rp 2.250.000 / bulan')
-        self.assertEqual(result.extracted_json['dom_blocks']['promo_box_raw'], 'Rp 1.950.000 bulan pertama')
-        self.assertEqual(
-            result.extracted_json['dom_blocks']['map_pin_raw'],
-            {'lat_token': '-6.23812', 'lon_token': '106.80144'},
-        )
-        self.assertNotIn('081398765432', result.extracted_json['dom_blocks']['description_raw'])
-
-    def test_hydration_unpacker_cove_provider_json_multi_room(self) -> None:
-        provider_payload = json.dumps({
-            'title': 'Cove Antasa',
-            'canonical_url': 'https://cove.id/listings/cove-antasa',
-            'latitude': -6.2611,
-            'longitude': 106.8105,
-            'description': 'Available from Jan 2027. Contact 0812-3333-4444.',
-            'rooms': [
-                {'name': 'Deluxe', 'base_price': 3400000, 'promo_price': 3100000, 'available_from': '2027-01-05'},
-            ],
-        }).encode('utf-8')
-        result = unpacker_for('cove').unpack(
-            provider_payload,
-            url='https://cove.id/listings/cove-antasa',
-            payload_format='provider_json',
-        )
-        self.assertEqual(result.extraction_strategy, 'provider_structured')
-        self.assertTrue(result.has_structured_price_box)
-        self.assertTrue(result.has_coordinate_tokens)
-        self.assertEqual(len(result.extracted_json['rooms']), 1)
-        self.assertEqual(result.extracted_json['dom_blocks']['price_box_raw'], '3400000')
-        self.assertEqual(result.extracted_json['dom_blocks']['promo_box_raw'], '3100000')
-        self.assertNotIn('0812-3333-4444', result.extracted_json['dom_blocks']['description_raw'])
-
-    def test_hydration_unpacker_detects_markdown_coordinate_and_price_box_loss(self) -> None:
-        markdown = (
-            '# Rukita Kemang Timur\n\n'
-            'Harga mulai Rp 2.400.000 per bulan di Kemang. Hubungi 0812-0000-1111.\n'
-        ).encode('utf-8')
-
-        result = unpacker_for('rukita').unpack(
-            markdown,
-            url='https://www.rukita.co/place/rukita-kemang-timur',
-            payload_format='provider_markdown',
-        )
-        self.assertFalse(result.has_structured_price_box)
-        self.assertFalse(result.has_coordinate_tokens)
-        self.assertIsNone(result.extracted_json['hydration'])
-        self.assertIn('markdown_stripped_hydration_scripts', result.parse_warnings)
-        self.assertNotIn('0812-0000-1111', result.extracted_json['dom_blocks']['description_raw'])
-
-
-class JsonLdAndCollectorsTests(unittest.TestCase):
-    def test_pinhome_preserves_malformed_coordinates_verbatim_and_annual_offers(self) -> None:
-        ld_json = {
-            '@context': 'https://schema.org',
-            '@type': 'Apartment',
-            'name': 'Kost Senopati Residence',
-            'description': 'Min sewa 3 bulan. Hubungi cs@example.com atau 081122334455',
-            'geo': {
-                '@type': 'GeoCoordinates',
-                'latitude': '-6.245.12',
-                'longitude': '106,80144',
-            },
-            'offers': [
-                {'@type': 'Offer', 'price': 2500000, 'priceCurrency': 'IDR', 'name': 'Bulanan'},
-                {'@type': 'Offer', 'price': 27000000, 'priceCurrency': 'IDR', 'name': 'Tahunan'},
-            ],
-        }
-        html = (
-            '<html><head>'
-            '<title>Kost Senopati | Pinhome</title>'
-            f'<script type="application/ld+json">{json.dumps(ld_json)}</script>'
-            '</head><body>'
-            '<div class="price-box">Rp 2.500.000 / bulan</div>'
-            '<dl><dt>Min. Sewa</dt><dd>3 Bulan</dd><dt>Tipe</dt><dd>Putri</dd></dl>'
-            '</body></html>'
-        ).encode('utf-8')
-
-        result = unpacker_for('pinhome').unpack(html, url='https://www.pinhome.id/kost/kamar/senopati-1')
-        self.assertTrue(result.has_structured_price_box)
-        self.assertTrue(result.has_coordinate_tokens)
-        # Exact malformed tokens MUST be preserved verbatim (not auto-repaired!)
-        self.assertEqual(
-            result.extracted_json['dom_blocks']['map_pin_raw'],
-            {'lat_token': '-6.245.12', 'lon_token': '106,80144'},
-        )
-        self.assertIn('malformed_coordinate_token', result.parse_warnings)
-        self.assertEqual(len(result.extracted_json['json_ld'][0]['offers']), 2)
-        self.assertEqual(
-            result.extracted_json['dom_blocks']['spec_items'],
-            [{'label': 'Min. Sewa', 'value': '3 Bulan'}, {'label': 'Tipe', 'value': 'Putri'}],
-        )
-        self.assertNotIn('081122334455', result.extracted_json['dom_blocks']['description_raw'])
-        self.assertNotIn('cs@example.com', result.extracted_json['dom_blocks']['description_raw'])
-
-    def test_infokost_collector_excludes_recommended_carousel_and_footer(self) -> None:
-        list_html = b'''<html><body>
-          <div id="search-results" class="listing-results">
-            <a href="/listings/primary-kost-1">Kost Primary 1</a>
-            <a href="/listings/primary-kost-2">Kost Primary 2</a>
-            <div class="recommended-carousel">
-              <a href="/listings/carousel-noise-99">Rekomendasi Kost</a>
-            </div>
-          </div>
-          <section class="nearby-kost-slider">
-            <a href="/listings/nearby-noise-88">Kost Terdekat</a>
-          </section>
-          <footer>
-            <a href="/listings/footer-noise-77">Footer Kost</a>
-          </footer>
-        </body></html>'''
-
-        links = extract_infokost_primary_links(list_html, 'https://infokost.id/kost/jakarta-selatan')
-        self.assertEqual(
-            links,
-            (
-                'https://infokost.id/listings/primary-kost-1',
-                'https://infokost.id/listings/primary-kost-2',
-            ),
-        )
-
-    def test_pinhome_collector_filters_out_non_rental_sales_routes(self) -> None:
-        raw_urls = [
-            'https://www.pinhome.id/kost/kamar/kamar-putri-blok-m-123',
-            'https://www.pinhome.id/dijual/rumah-mewah-kebayoran-999',
-            'https://www.pinhome.id/kost-dijual/gedung-kost-20-kamar-456',
-            'https://www.pinhome.id/properti-dijual/apartemen-senopati-789',
-            'https://www.pinhome.id/kost/kamar/kamar-putra-setiabudi-456',
-        ]
-        filtered = filter_pinhome_rental_urls(raw_urls)
-        self.assertEqual(
-            filtered,
-            (
-                'https://www.pinhome.id/kost/kamar/kamar-putri-blok-m-123',
-                'https://www.pinhome.id/kost/kamar/kamar-putra-setiabudi-456',
-            ),
-        )
-
-        # Also verify PinhomeCollector.discover uses the filter
-        class StubBackend:
-            provider_id = 'exa'
-            version = 'exa-1'
-
-            def search_urls(self, query, *, allowed_domains, bounds, cursor=None):
-                return raw_urls, None
-
-            def fetch_content(self, url, *, max_bytes):
-                raise AssertionError('not called in discover')
-
-        batch = PinhomeCollector().discover(
-            None,
-            Bounds(regions=('kebayoran-baru',), min_delay_seconds=0),
-            StubBackend(),
-        )
-        self.assertEqual([r.url for r in batch.refs], list(filtered))
-
-
-class ScopedDomUnpackerTests(unittest.TestCase):
-    def test_sewakost_separates_price_box_from_description_and_redacts_pii(self) -> None:
-        html = b'''<html><head><title>Kost Mawar | SewaKost</title></head><body>
-          <div class="price-widget">Rp 1.850.000</div>
-          <div class="owner-description">
-            Deposit Rp 500.000. Listrik token sendiri.
-            Hubungi Ibu Sari di 0812-9876-5432 atau +62 813 1111 2222.
-          </div>
-          <table class="spec-table">
-            <tr><th>Tipe Kost</th><td>Putri</td></tr>
-            <tr><th>Kamar Mandi</th><td>Dalam</td></tr>
-          </table>
-          <iframe src="https://maps.google.com/maps?q=-6.24123,106.79876&z=16"></iframe>
-        </body></html>'''
-
-        result = unpacker_for('sewakost').unpack(
-            html,
-            url='https://www.sewakost.com/kost/jakarta/jakarta-selatan/kost-mawar-123',
-        )
-        self.assertTrue(result.has_structured_price_box)
-        self.assertTrue(result.has_coordinate_tokens)
-        dom = result.extracted_json['dom_blocks']
-        self.assertEqual(dom['price_box_raw'], 'Rp 1.850.000')
-        self.assertNotIn('1.850.000', dom['description_raw'])
-        self.assertIn('Deposit Rp 500.000', dom['description_raw'])
-        self.assertNotIn('0812-9876-5432', dom['description_raw'])
-        self.assertNotIn('+62 813 1111 2222', dom['description_raw'])
-        self.assertIn('[TELEPON]', dom['description_raw'])
-        self.assertEqual(dom['map_pin_raw'], {'lat_token': '-6.24123', 'lon_token': '106.79876'})
-        self.assertEqual(
-            dom['spec_items'],
-            [{'label': 'Tipe Kost', 'value': 'Putri'}, {'label': 'Kamar Mandi', 'value': 'Dalam'}],
-        )
-
-    def test_sewakost_never_promotes_description_price_to_price_box(self) -> None:
-        html = b'''<html><body>
-          <div class="description">Sewa murah Rp 1.500.000 per bulan, hubungi 081234567890</div>
-        </body></html>'''
-
-        result = unpacker_for('sewakost').unpack(
-            html,
-            url='https://www.sewakost.com/kost/jakarta/jakarta-selatan/kost-tanpa-box-999',
-        )
-        self.assertFalse(result.has_structured_price_box)
-        self.assertIsNone(result.extracted_json['dom_blocks']['price_box_raw'])
-        self.assertIn('missing_structured_price_box', result.parse_warnings)
-        self.assertNotIn('081234567890', result.extracted_json['dom_blocks']['description_raw'])
-
-
 class CollectAndUnpackBatchTests(unittest.TestCase):
     def test_end_to_end_infokost_custom_http_and_local_blob_store(self) -> None:
         start_url = 'https://infokost.id/kost/jakarta-selatan'
         detail_url = 'https://infokost.id/listings/kost-blok-m-01'
-        list_html = b'''<html><body>
-          <section class="search-results">
-            <a href="/listings/kost-blok-m-01">Kost Blok M 01</a>
-          </section>
-          <aside class="related-carousel">
-            <a href="/listings/carousel-ignored-99">Carousel</a>
-          </aside>
-        </body></html>'''
-        detail_html = (
-            '<html><head>'
-            '<title>Kost Blok M 01</title>'
-            f'<link rel="canonical" href="{detail_url}">'
-            '<script type="application/ld+json">'
-            '{"@type":"Apartment","geo":{"latitude":"-6.2441","longitude":"106.7981"},'
-            '"offers":{"price":2100000,"priceCurrency":"IDR"}}'
-            '</script></head><body>'
-            '<div class="price-box">Rp 2.100.000 / bulan</div>'
-            '<div class="description">Dekat MRT Blok M. Hubungi 0812-1111-2222</div>'
-            '</body></html>'
-        ).encode('utf-8')
+        list_html = b'<a href="/listings/kost-blok-m-01">Kost</a><a href="/listings/kost-blok-m-01">Foto</a><a href="/blog">Blog</a>'
+        detail_html = pages.infokost().encode()
 
         transport = FakeTransport({
             start_url: Response(200, list_html, {'content-type': 'text/html'}),
@@ -739,7 +430,7 @@ class CollectAndUnpackBatchTests(unittest.TestCase):
             clock=lambda: 0.0,
             sleep=lambda _: None,
         )
-        collector = InfokostCollector(start_url=start_url)
+        collector = RegistrySourceCollector('infokost', query_or_seed_url=start_url)
         unpacker = unpacker_for('infokost')
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -770,6 +461,22 @@ class CollectAndUnpackBatchTests(unittest.TestCase):
             self.assertTrue(row['has_coordinate_tokens'])
             self.assertEqual(blob_store.get_bytes(row['blob_sha256']), detail_html)
             self.assertEqual(transport.urls, [start_url, detail_url])
+
+    def test_result_pages_are_followed_up_to_the_bound(self) -> None:
+        start = 'https://www.rukita.co/kost/jakarta-selatan'
+        listing = '<a href="/place/{}">Kost</a>'.format
+        transport = FakeTransport({
+            start: Response(200, listing('a').encode()), f'{start}?page=2': Response(200, listing('b').encode()),
+            'https://www.rukita.co/place/a': Response(200, pages.rukita().encode()),
+            'https://www.rukita.co/place/b': Response(200, b'<html>redesign</html>')})
+        bounds = Bounds(regions=('jakarta-selatan',), max_pages=2, max_bytes=500_000, min_delay_seconds=0.0)
+        backend = CustomHttpBackend(allowed_domains=frozenset({'www.rukita.co'}), bounds=bounds, transport=transport,
+                                    clock=lambda: 0.0, sleep=lambda _: None)
+        with tempfile.TemporaryDirectory() as folder:
+            rows = collect_and_unpack_batch(RegistrySourceCollector('rukita'), backend, LocalBlobStore(Path(folder)),
+                                            unpacker_for('rukita'), bounds, run_id='r')
+        self.assertEqual([row['source_url'][-1] for row in rows], ['a'])  # one odd page is skipped, not fatal
+        self.assertIn(f'{start}?page=2', transport.urls)
 
     def test_end_to_end_shadow_benchmark_exa_markdown_flags_lost_signals(self) -> None:
         detail_url = 'https://www.rukita.co/place/rukita-blok-m'

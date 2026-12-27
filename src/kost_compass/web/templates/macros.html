@@ -13,7 +13,7 @@
 {%- endmacro %}
 
 {% macro tile(offer_id, leads=false) -%}
-<span class="tile{% if leads %} leads{% endif %}">{{ offer_id }}</span>
+<span class="tile{% if leads %} leads{% endif %}">{{ offer_id|short_id }}</span>
 {%- endmacro %}
 
 {% macro money(total, known_min, missing='') -%}

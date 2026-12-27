@@ -168,7 +168,16 @@ flowchart LR
 
 ---
 
-## Quick Confirmation Before Starting Phase 0
+## Build Status (27 December 2026)
 
-1. **Dev PostGIS setup for Phase 2:** Is adding a local `docker-compose.yml` (`postgis/postgis:16-3.4`) good for your local machine, or do you prefer pointing directly to a managed Postgres/PostGIS URL (Supabase / Neon)?
-2. **Commit a copy of this plan in Git:** Should we also write this plan to `docs/design/04-implementation-plan.md` as part of Phase 0?
+Phases 0 to 3 run end to end on 221 saved pages (459 rooms) and on live pages from five sites. Phase 4 has the search API and the office pin in the current screens; the map is not built.
+
+Where the code differs from the LLDs, the code is right:
+
+- **Unpackers.** One reader per site in `unpackers/sites.py`, all writing `building` and `rooms`. The three strategy classes searched pages for likely keys and took prices from neighbouring listings. Rukita and Infokost keep their data in the Next.js stream, not `__NEXT_DATA__`.
+- **Staging.** One macro, `stage_rooms`, serves all six models.
+- **Offers.** `marts.fct_active_offers.listing` holds plain facts. `ingest.listings` turns them into the `OfferBundle`; SQL no longer builds it.
+- **H3.** Cells are computed in Python, so the warehouse stores none. Estimated routes are never cached.
+- **Enrichment queue.** A text is queued until the current local rules have read it. Bump `rules-N` in `providers/rules.py` and the seed when the rules change.
+- **Orchestration.** The steps live in `kost_compass/refresh.py`; Dagster and the CLI both call them.
+- **Mamikos** is loaded from saved pages only.

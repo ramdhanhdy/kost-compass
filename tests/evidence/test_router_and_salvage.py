@@ -1,4 +1,4 @@
-"""Comprehensive unit tests for Phase 3 Evidence Router, salvage, providers, rules & orchestration."""
+"""Comprehensive unit tests for Phase 3 Evidence Router, salvage, providers, rules & rules."""
 
 from __future__ import annotations
 
@@ -25,10 +25,6 @@ from kost_compass.evidence.router import (
     EvidenceRouter, FieldRoute, ProviderBudget, TaskRouteConfig,
 )
 from kost_compass.evidence.rules import extract
-from orchestration import (
-    DBT_CORE_AND_MARTS_ARGS, DBT_STAGING_ARGS, SandwichOrchestrator, StepName,
-    build_definitions, defs,
-)
 
 
 def make_text(text: str, obs_id: str = 'obs-1') -> RedactedText:
@@ -300,6 +296,12 @@ class UpgradedRulesRealAdPhrasingTests(unittest.TestCase):
         rent_jt = self._by_field('Sewa Rp1.5jt/bln', 'price')
         self.assertEqual(len(rent_jt), 1)
         self.assertEqual((rent_jt[0].value, rent_jt[0].period), (1_500_000, 'month'))
+
+    def test_a_childs_age_is_not_a_lease(self):
+        for text in ('Anak-anak Diperbolehkan: Minimal 4 tahun', 'Usia minimal 4 tahun', 'Minimal 17 tahun ke atas'):
+            with self.subTest(text):
+                self.assertEqual([f for f in extract(text) if f.field == 'minimum_commitment'], [])
+        self.assertEqual([f.value for f in extract('Minimal 1 tahun') if f.field == 'minimum_commitment'], [12])
 
     def test_minimum_commitment_and_bathrooms(self):
         for txt, expected in (
@@ -710,105 +712,6 @@ class EvidenceRouterTests(unittest.TestCase):
         batch_daily = router_daily.drain([t1])
         self.assertEqual(len(stub_daily.requests), 0)
         self.assertIn('exa', batch_daily.budget_exhausted_providers)
-
-
-class SandwichOrchestrationTests(unittest.TestCase):
-    def test_four_step_execution_order_and_dbt_arguments(self):
-        events: list[str] = []
-        dbt_calls: list[tuple[str, ...]] = []
-        loaded_batches = []
-
-        sample = make_text(
-            'Kost bersih dekat MRT Blok M. Token masing-masing kamar. Deposit Rp500.000. '
-            'Km mandi DALAM. Min. kos 3 bln. Tersedia 3 kamar kosong.'
-        )
-
-        def ingest():
-            events.append('ingest')
-            return {'captured_rows': 1}
-
-        def dbt_runner(args):
-            args_t = tuple(args)
-            dbt_calls.append(args_t)
-            events.append(f'dbt:{" ".join(args_t)}')
-            return {'returncode': 0}
-
-        def loader():
-            events.append('load_queue')
-            return [sample]
-
-        def sink(batch):
-            events.append('sink_evidence')
-            loaded_batches.append(batch)
-            return {'written_runs': len(batch.evidence_runs)}
-
-        orch = SandwichOrchestrator(
-            ingest_fn=ingest,
-            dbt_runner=dbt_runner,
-            enrichment_loader=loader,
-            evidence_router=EvidenceRouter(TaskRouteConfig.default(tier_2='none')),
-            evidence_sink=sink,
-        )
-        result = orch.run(run_id='test-run-1')
-
-        self.assertEqual(result.status, 'succeeded')
-        self.assertEqual(result.execution_order, (
-            StepName.INGEST_UNPACK.value,
-            StepName.DBT_STAGING.value,
-            StepName.EVIDENCE_DRAIN.value,
-            StepName.DBT_BUILD.value,
-        ))
-        self.assertEqual(dbt_calls, [DBT_STAGING_ARGS, DBT_CORE_AND_MARTS_ARGS])
-        self.assertEqual(events, [
-            'ingest',
-            'dbt:run --select staging',
-            'load_queue',
-            'sink_evidence',
-            'dbt:build --select snapshots intermediate marts',
-        ])
-        self.assertEqual(len(loaded_batches), 1)
-        self.assertGreaterEqual(len(loaded_batches[0].evidence_runs), 1)
-
-    def test_stops_pipeline_when_staging_fails(self):
-        dbt_calls: list[tuple[str, ...]] = []
-
-        def failing_dbt(args):
-            dbt_calls.append(tuple(args))
-            raise RuntimeError('staging contract violation')
-
-        orch = SandwichOrchestrator(
-            ingest_fn=lambda: {'captured_rows': 5},
-            dbt_runner=failing_dbt,
-            enrichment_loader=lambda: (_ for _ in ()).throw(AssertionError('should not run')),
-        )
-        result = orch.run()
-        self.assertEqual(result.status, 'failed')
-        self.assertEqual(
-            [(s.step, s.status) for s in result.steps],
-            [
-                (StepName.INGEST_UNPACK, 'succeeded'),
-                (StepName.DBT_STAGING, 'failed'),
-                (StepName.EVIDENCE_DRAIN, 'skipped'),
-                (StepName.DBT_BUILD, 'skipped'),
-            ],
-        )
-        self.assertEqual(dbt_calls, [DBT_STAGING_ARGS])
-
-    def test_dagster_definitions_import_cleanly_offline_and_preserve_dag(self):
-        self.assertIsNotNone(defs)
-        built = build_definitions(SandwichOrchestrator(
-            ingest_fn=lambda: {'ok': 1},
-            dbt_runner=lambda args: {'args': list(args)},
-        ))
-        self.assertEqual(len(built.assets), 4)
-        self.assertEqual(len(built.schedules), 1)
-        if hasattr(built, 'dependency_graph'):
-            self.assertEqual(built.dependency_graph(), {
-                'raw_source_captures': (),
-                'dbt_staging_models': ('raw_source_captures',),
-                'raw_evidence_enrichment': ('dbt_staging_models',),
-                'dbt_core_and_marts': ('raw_evidence_enrichment',),
-            })
 
 
 if __name__ == '__main__':

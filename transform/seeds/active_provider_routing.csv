@@ -15,4 +15,4 @@ extract,water_billing,tier_1,rules,rules-2,0.000
 extract,water_billing,tier_2,scaledown,scaledown-1,0.850
 extract,availability,tier_1,rules,rules-2,0.000
 extract,availability,tier_2,scaledown,scaledown-1,0.850
-summarize,offer_summary,tier_1,template_summary,template-1,0.000
+summarize,offer_summary,tier_1,rules,rules-2,0.000

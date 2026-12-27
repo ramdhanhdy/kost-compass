@@ -66,7 +66,7 @@ _HEADERS = {
 templates = Jinja2Templates(directory=_HERE / 'templates')
 templates.env.filters.update(
     rupiah=lambda amount: present.figures(present.rupiah(amount)), figures=present.figures,
-    grouped=present.grouped, input_label=present.input_label)
+    grouped=present.grouped, short_id=present.short_id, input_label=present.input_label)
 for _name in ('STATUS', 'ORIGINS', 'CATEGORIES', 'FACILITIES', 'MODES', 'OBJECTIVES'):
     templates.env.globals[_name] = getattr(present, _name)
 

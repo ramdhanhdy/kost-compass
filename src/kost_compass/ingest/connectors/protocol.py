@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -167,7 +167,7 @@ def capture_row(payload: AcquiredPayload, blob_store: BlobStore, unpacker: Sourc
     }
 
 
-def collect_and_unpack_batch(
+def iter_captures(
     collector: SourceCollector,
     backend: AcquisitionBackend,
     blob_store: BlobStore,
@@ -178,13 +178,12 @@ def collect_and_unpack_batch(
     cursor: str | None = None,
     is_shadow_benchmark: bool = False,
     now_fn: Callable[[], datetime] | None = None,
-) -> list[dict[str, Any]]:
-    """Orchestrate discover -> fetch -> content-addressed blob write -> offline unpack.
+) -> Iterator[dict[str, Any]]:
+    """Discover, fetch, store and unpack, one ``raw.<source>_captures`` row at a time.
 
-    Returns rows matching ``raw.<source>_captures`` columns in LLD 02 Section 2.1.
+    Rows already yielded are the caller's to keep when the site stops the run.
     """
     clock_now = now_fn or (lambda: datetime.now(timezone.utc))
-    captures: list[dict[str, Any]] = []
     at_cursor = cursor
     pages = 0
     fetched_requests = 0
@@ -196,10 +195,10 @@ def collect_and_unpack_batch(
         pages += 1
         for ref in batch.refs:
             if fetched_requests >= bounds.max_requests:
-                return captures
+                return
             remaining_bytes = bounds.max_bytes - fetched_bytes
             if remaining_bytes <= 0:
-                return captures
+                return
             check_url(ref.url, collector.allowed_domains)
             try:
                 payload = backend.fetch_content(ref.url, max_bytes=remaining_bytes)
@@ -210,10 +209,10 @@ def collect_and_unpack_batch(
             fetched_bytes += len(payload.body)
             seq += 1
             try:
-                captures.append(capture_row(
+                yield capture_row(
                     payload, blob_store, unpacker, source_id=collector.source_id, run_id=run_id, seq=seq,
                     fetched_at=clock_now(), artifact_role=ref.artifact_role,
-                    discovery_context=ref.discovery_context, is_shadow_benchmark=is_shadow_benchmark))
+                    discovery_context=ref.discovery_context, is_shadow_benchmark=is_shadow_benchmark)
             except SchemaDrift:  # the page is in the blob store; one odd page is not a redesign
                 drift += 1
                 if drift >= bounds.max_drift:
@@ -223,7 +222,11 @@ def collect_and_unpack_batch(
         at_cursor = batch.next_cursor
         if at_cursor is None:
             break
-    return captures
+    return
+
+
+def collect_and_unpack_batch(*args: Any, **options: Any) -> list[dict[str, Any]]:
+    return list(iter_captures(*args, **options))
 
 
 __all__ = [
@@ -240,4 +243,5 @@ __all__ = [
     'UnpackedCapture',
     'capture_row',
     'collect_and_unpack_batch',
+    'iter_captures',
 ]

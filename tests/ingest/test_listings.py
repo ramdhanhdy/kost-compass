@@ -1,13 +1,10 @@
 """Collected listings: rows to offers, and the app over them. Every row here is invented."""
 
-import json
-import tempfile
 import unittest
-from pathlib import Path
 
-from kost_compass.contracts import ContractError, verify_span
+from kost_compass.contracts import verify_span
 from kost_compass.decision import compare_offers, sensitivity_grid
-from kost_compass.ingest.listings import bundle_from_row, read_listings
+from kost_compass.ingest.listings import bundle_from_row
 from kost_compass.web import present
 from kost_compass.web.state import load_state, scenario_from_params
 
@@ -15,9 +12,9 @@ from kost_compass.web.state import load_state, scenario_from_params
 def row(offer_id='X1', **changes):
     return {'id': offer_id, 'source': 'mamikos', 'url': f'https://example.invalid/{offer_id}',
             'observed_at': '2026-12-26T12:00:00+00:00', 'title': f'Kost Contoh {offer_id}', 'area': 'Tebet',
-            'lat': -6.23, 'lon': 106.85, 'precision': 'property', 'box': 'Rp1.500.000 /bulan', 'price_idr': 1_500_000,
+            'lat': -6.23, 'lon': 106.85, 'price_idr': 1_500_000,
             'price_period': 'month', 'price_period_stated': True, 'from_price': False, 'promo_idr': None,
-            'minimum_months': None, 'gender': None, 'text': 'Kamar mandi dalam. Wifi.', 'also': []} | changes
+            'minimum_months': None, 'availability': 'unknown', 'gender': None, 'text': 'Kamar mandi dalam. Wifi.', 'also': []} | changes
 
 
 def charge(bundle, category):
@@ -95,12 +92,11 @@ class RowTests(unittest.TestCase):
         self.assertEqual(charge(bundle_from_row(row(text='Deposit (refundable) Rp 500.000')), 'deposit').refundable, 'refundable')
 
     def test_longer_minimum_stay_in_the_text_wins(self):
-        box = 'Rp1.500.000 /bulan Minimum sewa 1 bulan'
         for changes, months, status in (({'text': 'MIN KOS 3 BLN.'}, 3, 'observed'),
-                                        ({'text': 'Min. kos 3 bln.', 'box': box, 'minimum_months': 1}, 3, 'inferred'),
-                                        ({'text': 'AC.', 'box': box, 'minimum_months': 1}, 1, 'observed'),
+                                        ({'text': 'Min. kos 3 bln.', 'minimum_months': 1}, 3, 'inferred'),
+                                        ({'text': 'AC.', 'minimum_months': 1}, 1, 'observed'),
                                         ({'text': 'Diskon sewa min. 12 Bulan'}, None, 'unknown')):
-            with self.subTest(changes['text'], box='box' in changes):
+            with self.subTest(changes['text'], stated='minimum_months' in changes):
                 found = bundle_from_row(row(**changes)).offer.minimum_commitment
                 self.assertEqual((found.months, found.status), (months, status))
 
@@ -109,18 +105,18 @@ class RowTests(unittest.TestCase):
         self.assertEqual([c.amount_idr for c in bundle.offer.charges], [1_500_000])
 
     def test_missing_price_stays_unknown(self):
-        rent = charge(bundle_from_row(row(box='Hubungi', price_idr=None)), 'rent')
+        rent = charge(bundle_from_row(row(price_idr=None)), 'rent')
         self.assertEqual((rent.amount_idr, rent.status), (None, 'unknown'))
 
     def test_period_not_stated_is_inferred(self):
         self.assertEqual(charge(bundle_from_row(row(price_period_stated=False)), 'rent').status, 'inferred')
 
-    def test_bad_file_names_the_line(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / 'rows.jsonl'
-            path.write_text(json.dumps(row()) + '\n' + json.dumps(row()) + '\n', encoding='utf-8')
-            with self.assertRaisesRegex(ContractError, 'line 2'):
-                read_listings(path)
+    def test_status_on_the_page_is_cited(self):
+        for state in ('available', 'full'):
+            availability = bundle_from_row(row(availability=state)).offer.availability
+            self.assertEqual((availability.state, availability.status, len(availability.claim_ids)), (state, 'observed', 1))
+        # What the owner wrote wins over the site's own badge.
+        self.assertEqual(bundle_from_row(row(availability='available', text='Kamar sudah full.')).offer.availability.state, 'full')
 
 
 class AppTests(unittest.TestCase):
@@ -132,15 +128,12 @@ class AppTests(unittest.TestCase):
             from kost_compass.web.app import create_app
         except ImportError as error:
             raise unittest.SkipTest(f'web extra not installed: {error}')
-        folder = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(folder.cleanup)
-        cls.path = Path(folder.name) / 'rows.jsonl'
         rows = [row(f'X{n:02d}', price_idr=1_000_000 + n * 40_000, lat=-6.30 + n * 0.003, text='Listrik token.')
                 for n in range(24)]
         rows += [row('Z01', area='Cilandak', gender='putra', title='Kost Lelaki', price_idr=900_000, source='pinhome'),
-                 row('Z02', box='Hubungi', price_idr=None)]
-        cls.path.write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
-        cls.client = TestClient(create_app(offline=False, listings=cls.path, hosts=None))
+                 row('Z02', price_idr=None)]
+        cls.offers = tuple(map(bundle_from_row, rows))
+        cls.client = TestClient(create_app(offline=False, published=lambda: cls.offers, hosts=None))
 
     def get(self, url):
         response = self.client.get(url)
@@ -153,7 +146,7 @@ class AppTests(unittest.TestCase):
 
     def test_travel_counts_only_with_a_destination(self):
         plain = self.get('/?hari=20')
-        for word in ('id="hari"', 'Pulang-pergi', 'kantor', '>Perjalanan<'):
+        for word in ('id="hari"', 'Pulang-pergi', '>Perjalanan<'):
             self.assertNotIn(word, plain)
         with_place = self.get('/?tempat=ui')
         self.assertIn('id="hari"', with_place)
@@ -168,7 +161,7 @@ class AppTests(unittest.TestCase):
         for text, clashes in (('Kamar mandi dalam. Dapur. Wifi.', 0), ('Kamar mandi luar. Kamar mandi dalam. Dapur.', 2)):
             with self.subTest(text):
                 offer = bundle_from_row(row(text=text))
-                scenario = load_state(False, None, self.path).base_scenario((offer,), {})
+                scenario = load_state(False, None, lambda: (offer,)).base_scenario((offer,), {})
                 item = present.assessments(compare_offers((offer,), scenario))[0]
                 view = present.evidence(offer, item, scenario)
                 cited = [c for p in view['texts'][0]['cites'] for c in p['claims']]
@@ -180,10 +173,8 @@ class AppTests(unittest.TestCase):
         from fastapi.testclient import TestClient
 
         from kost_compass.web.app import create_app
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / 'rows.jsonl'
-            path.write_text('\n'.join(json.dumps(r) for r in rows), encoding='utf-8')
-            page = TestClient(create_app(offline=False, listings=path, hosts=None)).get('/perubahan?tempat=scbd').text
+        offers = tuple(map(bundle_from_row, rows))
+        page = TestClient(create_app(offline=False, published=lambda: offers, hosts=None)).get('/perubahan?tempat=scbd').text
         self.assertRegex(page, r'<h1>Mulai \d+ hari bepergian per bulan, Kost Dekat termurah. Di bawah itu, Kost Jauh.</h1>')
 
     def test_original_ad_is_linked(self):
@@ -209,7 +200,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(cost[1] - cost[0], 200_000)
 
     def test_leaders_match_the_full_grid(self):
-        state = load_state(False, None, self.path)
+        state = load_state(False, None, lambda: self.offers)
         for pairs in ([], [('anggaran', '1700000')], [('tujuan', 'fastest_commute')], [('moda', 'motorcycle')]):
             with self.subTest(pairs):
                 scenario = scenario_from_params(state.base_scenario(state.offers, {'tempat': 'scbd'}), pairs)

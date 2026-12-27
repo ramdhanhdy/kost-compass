@@ -6,6 +6,7 @@ only labels, formats, groups ledger lines for display and places marks on a draw
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
@@ -438,6 +439,14 @@ def _open_offers(offers: Sequence[OfferBundle], points) -> list[OfferBundle]:
     return [o for o in offers if any(o.offer_id not in p.excluded for p in points)]
 
 
+def short_id(offer_id: str) -> str:
+    """A badge-sized code: ``pinhome:3107918`` is P7918. The name beside it says which room."""
+    source, found, key = offer_id.partition(':')
+    if not found:
+        return offer_id
+    return source[0].upper() + (key[-4:] if key.isdecimal() else hashlib.sha256(key.encode()).hexdigest()[:4])
+
+
 def _strip(points, ties: Sequence[dict], scenario: Scenario) -> list[dict]:
     """The slider's track: which offer leads at each number of office days."""
     selected, last = scenario.office_days_per_month, DAYS[-1]
@@ -445,10 +454,10 @@ def _strip(points, ties: Sequence[dict], scenario: Scenario) -> list[dict]:
     for run in _lead_runs([p.eligible[0] if p.eligible else None for p in points], ties):
         share = (run['end'] - run['start']) / last
         word = _WINNER[scenario.objective] if run['id'] else 'yang sesuai'
-        name = run['id'] or 'Tidak ada'
+        name = short_id(run['id']) if run['id'] else 'Tidak ada'
         strip.append({
             'x': _percent(run['start'], last), 'width': _percent(run['end'] - run['start'], last),
-            'label': f'{name} {word}' if share > 0.3 else (run['id'] or '–') if share > 0.05 else '',
+            'label': f'{name} {word}' if share > 0.3 else (name if run['id'] else '–') if share > 0.05 else '',
             'active': run['first'] <= selected <= run['last'], 'empty': run['id'] is None,
             'text': f'{run["first"]} sampai {run["last"]} hari: {name} {word}',
         })
@@ -597,7 +606,7 @@ def chart(size: tuple, costs: dict[str, list[int | None]], minimums: dict[str, l
         'minimums': [path(line, 0, DAYS[-1]) for line in minimums.values()],
         'leads': [path(complete[r['id']], r['start'], r['end']) for r in runs if r['id'] in complete],
         'areas': [{'x': round((x(r['start']) + x(r['end'])) / 2, 1), 'active': r['first'] <= selected <= r['last'],
-                   'label': f'{r["id"]} termurah' if x(r['end']) - x(r['start']) > 80 else r['id']}
+                   'label': f'{short_id(r["id"])} termurah' if x(r['end']) - x(r['start']) > 80 else short_id(r['id'])}
                   for r in runs if r['id'] and x(r['end']) - x(r['start']) > 16],
         # Names at both ends, so a crossing reads as two lines. The left ones sit between the scale and the plot.
         'starts': _spread((y(line[0]), offer_id, False) for offer_id, line in complete.items()),

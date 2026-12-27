@@ -3,8 +3,6 @@
 Run with: dagster dev -m orchestration.definitions
 """
 
-from __future__ import annotations
-
 import dagster as dg
 
 from kost_compass.refresh import FETCHED_SOURCES, MARTS, STAGING, collect, dbt, enrich

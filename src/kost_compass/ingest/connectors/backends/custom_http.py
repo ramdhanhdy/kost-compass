@@ -17,7 +17,9 @@ from ..protocol import AcquiredPayload
 
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 _ACCESS_DENIED = frozenset({401, 403, 429, 451})
-_CHALLENGE_MARKERS = (b'cf-challenge', b'g-recaptcha', b'h-captcha', b'challenge-platform')
+_CHALLENGE_MARKERS = (
+    b'cf-challenge', b'_cf_chl_opt', b'g-recaptcha', b'h-captcha', b'<title>just a moment', b'vercel security checkpoint',
+)  # not "challenge-platform": Cloudflare adds that script to pages it serves in full
 _MAX_REDIRECTS = 3
 
 

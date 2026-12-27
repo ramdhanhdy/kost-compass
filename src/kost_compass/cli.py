@@ -44,6 +44,17 @@ def _refresh(args: argparse.Namespace) -> None:
         refresh(conn, sources=args.source, dsn=args.dsn, max_pages=args.max_pages, max_listings=args.max_listings)
 
 
+def _benchmark(args: argparse.Namespace) -> None:
+    from .warehouse import connect_warehouse
+
+    with connect_warehouse(args.dsn) as conn:
+        for mart in ('fct_benchmark_acquisition', 'fct_benchmark_providers'):
+            cursor = conn.execute(f'SELECT * FROM marts.{mart} ORDER BY 1, 2, 3')
+            names = [column.name for column in cursor.description]
+            print(json.dumps({mart: [dict(zip(names, row)) for row in cursor.fetchall()]},
+                             default=str, ensure_ascii=False, indent=2))
+
+
 def _warehouse(args: argparse.Namespace) -> None:
     from .warehouse import (
         LocalBlobStore,
@@ -123,6 +134,10 @@ def main(argv: list[str] | None = None) -> int:
     refresh.add_argument('--max-pages', type=int, default=1, help='Result pages per source')
     refresh.add_argument('--max-listings', type=int, default=30, help='Listings per source')
     refresh.set_defaults(run=_refresh)
+
+    benchmark = sub.add_parser('benchmark', help='Show how each page source and text reader performed')
+    benchmark.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')
+    benchmark.set_defaults(run=_benchmark)
 
     warehouse = sub.add_parser('warehouse', help='Manage PostGIS warehouse DDL and raw data loaders')
     warehouse.add_argument('--dsn', default=None, help='PostgreSQL DSN (default: KOST_DATABASE_URL)')

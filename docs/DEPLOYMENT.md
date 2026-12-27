@@ -15,21 +15,29 @@ kost-compass demo --offline --port 8000
 - Stop with Ctrl+C. Restarting reloads the demo files; anything imported into memory is gone.
 - To roll back, check out the previous commit and run the install command again.
 
-## Collected listings
+## Real listings: the warehouse
+
+Needs PostgreSQL 16 with PostGIS and the pipeline packages.
 
 ```
-kost-compass app --listings var/private/listings.jsonl --port 8000
+docker compose up -d
+python -m pip install -e ".[web,pipeline]"
+kost-compass warehouse bootstrap
+kost-compass warehouse load-osm
+kost-compass refresh --source rukita --source infokost --source pinhome --source cove --source sewakost
+kost-compass app --port 8000
 ```
 
-Each line is one ad; `ingest/listings.py` describes the fields. A bad line stops the start and is named in the error.
+- `KOST_DATABASE_URL` names the database; every command also takes `--dsn`.
+- `load-osm` downloads district borders, stops and places once into `var/lake/gis`. `--refresh` downloads again.
+- `refresh` collects the named sources, stages them, reads new ad texts, then builds and checks the published tables. A failed check stops it with the reason. Without `--source` it only rebuilds.
+- A site that refuses ends its own run; pages already fetched are kept. SewaKost waits 10 seconds between pages.
+- Mamikos answers plain requests with a browser check, so it is not collected. Load pages saved from a browser with `kost-compass warehouse load-saved FOLDER`, one subfolder per source.
+- The app rereads published offers every five minutes. Travel time is estimated from distance unless `KOST_OSRM_BASE_URL` names a routing server.
+- Daily run at 02.00 WIB: `dagster dev -m orchestration.definitions`.
+- `kost-compass benchmark` prints how each page source and text reader performed.
 
-For a versioned snapshot produced by the pipeline, point the app at the data root instead:
-
-```
-kost-compass app --dataset var/data --port 8000
-```
-
-It resolves `published/current.json` and serves `published/<version>/listings.jsonl`; publishing a newer snapshot does not change a running server until it is restarted.
+To test the warehouse itself, set `KOST_TEST_DATABASE_URL` to a database the test may empty and run `python -m unittest discover -s tests/integration -t .`.
 
 ## Hosted copy (v0.1 snapshot vs. production spatial target)
 
