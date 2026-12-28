@@ -66,6 +66,16 @@ def page_photo(link: str) -> str:
     return re.sub(r'/rs:fit:\d+:\d+/', '/rs:fit:1000:750/', link) if link.startswith('https://img.pinhome.id/') else link
 
 
+def public_link(link: str) -> str:
+    """The ad's address without a phone number an owner typed in its title. SewaKost finds an ad by the number at the end."""
+    return re.sub(r'-(?:wa-)?(?:0|62)8[\d-]{7,}(?=-\d+/$)', '', link) if '//www.sewakost.com/' in link else link
+
+
+def plain_name(name: str | None) -> str:
+    """Without the marks left where contact details were removed."""
+    return ' '.join(re.sub(r'\[[A-Z]+\]', ' ', name or '').split()) or 'Kost'
+
+
 def _present(row: Mapping[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in row.items() if value is not None}
 
@@ -79,8 +89,8 @@ def buildings(offers: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     for offer in offers:
         building = found.setdefault(offer['building'], {
-            'id': offer['building'], 'name': offer['name'] or 'Kost', 'area': offer['area'], 'city': offer['city'],
-            'url': offer['url'], 'rooms': []})
+            'id': offer['building'], 'name': plain_name(offer['name']), 'area': offer['area'], 'city': offer['city'],
+            'url': public_link(offer['url']), 'rooms': []})
         if 'lat' not in building and offer['lat'] is not None:
             building |= _present({'lat': round(offer['lat'], 5), 'lon': round(offer['lon'], 5), 'area': offer['area'],
                                   'city': offer['city'], 'rail_m': offer['rail_m'], 'brt_m': offer['brt_m']})
@@ -90,7 +100,7 @@ def buildings(offers: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
         building['rooms'].append(_present({
             'name': offer['label'], 'gender': offer['gender'], 'rent': offer['rent'], 'bath': offer['bath'],
             'electricity': {'included': True, 'separate': False}.get(offer['electricity']), 'state': offer['state'],
-            'url': offer['url'] if offer['url'] != building['url'] else None}))
+            'url': link if (link := public_link(offer['url'])) != building['url'] else None}))
     return [_present(building) for building in found.values() if 'lat' in building]
 
 

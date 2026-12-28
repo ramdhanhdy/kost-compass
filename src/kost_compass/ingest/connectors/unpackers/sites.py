@@ -245,8 +245,9 @@ def _pinhome_name(name: str, address: str) -> tuple[str, str | None]:
             again = next((i for i in range(at + size, len(words) - size + 1) if low[i:i + size] == low[at:at + size]), None)
             if again is not None:
                 del words[again:again + size], low[again:again + size]
-    name = ' '.join(words)
+    name = re.sub(r'\b(?!kura\b)([a-z]\w{2,}) \1\b', r'\1', ' '.join(words), flags=re.I)  # "Kost Khadijah Khadijah"; Kura Kura is a word
     kind = re.search(r'\b(?:tipe|type)\s+(?!(?:tipe|type|kamar|kost?)\b)\w{1,9}', name, re.I)
+    name = re.sub(r'^kost (?:tipe|type) \w{1,3} (?=kost )', '', name, flags=re.I)  # "Kost Tipe 1 Kost Zakky"
     for sold in _SALES_TALK.finditer(name):  # "Kost Rumah Nini Tipe B Cilandak Barat Lokasi Strategis" is Kost Rumah Nini
         short = re.sub(r'\s+dan$', '', name[:sold.start()].strip(' ,.-(/'), flags=re.I)
         if _own_name(short) and short.lower().removeprefix('kost ').split() not in AREAS:

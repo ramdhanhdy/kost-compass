@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from kost_compass.ingest.connectors.unpackers.sites import shared_photo
-from kost_compass.publish import buildings, card_photo, details, page_photo, publish, well_placed
+from kost_compass.publish import buildings, card_photo, details, page_photo, plain_name, public_link, publish, well_placed
 
 
 def offer(**changes):
@@ -42,6 +42,13 @@ class PublishTests(unittest.TestCase):
         sewa = 'https://sgp1.digitaloceanspaces.com/www.sewakost.com-1/listings/05-2026/ad1/kamar-9_large'
         self.assertEqual((card_photo(sewa + '.webp'), card_photo(sewa + '.jpg')), (sewa.removesuffix('_large') + '.webp', sewa + '.jpg'))
         self.assertIsNone(card_photo(None))
+
+    def test_contact_details_do_not_reach_the_page(self):
+        site = 'https://www.sewakost.com/kost/jakarta/jakarta-selatan/'
+        self.assertEqual(public_link(site + 'kosan-strategis-080000000000-189499/'), site + 'kosan-strategis-189499/')
+        self.assertEqual(public_link(site + 'kos-ph-wa-0800-0000-0000-185481/'), site + 'kos-ph-185481/')
+        self.assertEqual(public_link(site + 'kost-asia-baru-40a-201528/'), site + 'kost-asia-baru-40a-201528/')
+        self.assertEqual((plain_name('Mangga [AKUN] Kost'), plain_name(None)), ('Mangga Kost', 'Kost'))
 
     def test_only_a_real_picture_link_is_a_photo(self):
         tag = '<meta property="og:image" content="{}">'.format

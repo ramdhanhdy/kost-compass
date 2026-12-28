@@ -79,6 +79,11 @@ class SiteReaderTests(unittest.TestCase):
         self.assertEqual(_pinhome_name('Kost Ibu Fariha No Type Khusus Cewe di Condet', '')[0], 'Kost Ibu Fariha')
         self.assertEqual(_pinhome_name('Kost Indrakilla 1 .', '')[0], 'Kost Indrakilla 1')
 
+    def test_a_name_said_twice_is_kept_once(self):
+        self.assertEqual(_pinhome_name('Kost Khadijah Khadijah Kost Murah', '')[0], 'Kost Khadijah')
+        self.assertEqual(_pinhome_name('Kost Kura Kura Hijau Standar', '')[0], 'Kost Kura Kura Hijau')
+        self.assertEqual(_pinhome_name('Kost Tipe Tipe 1 Kost Zakky Tebet', ''), ('Kost Zakky Tebet', 'Tipe 1'))
+
     def test_each_city_has_its_own_results_pages(self):
         self.assertEqual(RegistrySourceCollector('pinhome', city='jakarta-pusat').query_or_seed_url, 'https://www.pinhome.id/kost/kota-jakarta-pusat-91')
         self.assertEqual(RegistrySourceCollector('sewakost').query_or_seed_url, 'https://www.sewakost.com/kost/jakarta/jakarta-selatan/')
