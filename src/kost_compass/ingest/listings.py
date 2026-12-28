@@ -45,6 +45,15 @@ DESTINATIONS = {
     'unj': ('Kampus UNJ Rawamangun', -6.1948, 106.8782),
     'uki': ('Kampus UKI Cawang', -6.2489, 106.8723),
     'pulogadung': ('Kawasan Industri Pulogadung', -6.2062, 106.9155),
+    'binus': ('Kampus Binus Anggrek', -6.2019, 106.7812),
+    'untar': ('Kampus Untar Grogol', -6.1689, 106.7903),
+    'trisakti': ('Kampus Trisakti Grogol', -6.1678, 106.7903),
+    'esa-unggul': ('Kampus Esa Unggul Kebon Jeruk', -6.1857, 106.7789),
+    'mercu-buana': ('Kampus Mercu Buana Meruya', -6.2097, 106.7390),
+    'central-park': ('Central Park', -6.1773, 106.7915),
+    'kelapa-gading': ('Mal Kelapa Gading', -6.1574, 106.9084),
+    'pik': ('Pantai Indah Kapuk', -6.1089, 106.7392),
+    'priok': ('Pelabuhan Tanjung Priok', -6.1046, 106.8805),
 }
 
 # Planning figures, not measurements. The app says so and the renter can override the result.

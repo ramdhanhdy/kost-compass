@@ -13,7 +13,7 @@ from .loaders import load_osm_pois, load_transit_stops
 
 ENDPOINTS = ('https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter')
 JABODETABEK = '-6.80,106.35,-5.90,107.30'  # south, west, north, east
-STREETS = '-6.40,106.72,-6.12,106.98'  # Jakarta Selatan, Pusat, Timur and their edges; all of Jabodetabek would be too much to ask for
+STREETS = '-6.40,106.68,-6.08,106.98'  # the five cities of Jakarta and their edges; all of Jabodetabek would be too much to ask for
 USER_AGENT = 'KostCompass/0.2 (kost comparison; low volume)'
 
 QUERIES = {

@@ -29,7 +29,7 @@ kost-compass app --port 8000
 ```
 
 - `KOST_DATABASE_URL` names the database; every command also takes `--dsn`.
-- `load-osm` downloads district borders, stops, places and the street names of Jakarta Selatan once into `var/lake/gis`. `--refresh` downloads again.
+- `load-osm` downloads district borders, stops, places and the street names of Jakarta once into `var/lake/gis`. `--refresh` downloads again.
 - `refresh` collects the named sources, stages them, reads new ad texts, then builds and checks the published tables. A failed check stops it with the reason. Without `--source` it only rebuilds.
 - A site that refuses ends its own run; pages already fetched are kept. SewaKost waits 10 seconds between pages.
 - `--max-pages` and `--max-listings` set how far a source is read. Pages fetched in the last 7 days are not asked for again, so a stopped run can simply be repeated.
@@ -56,7 +56,7 @@ pnpm preview
 - Ads placed or last changed more than two years ago are held back as `outdated_ad`. SewaKost shows no date; its photo folders and ad numbers give the month. It lists new ads first, so its collection ends by itself after 30 outdated ads in a row. A result that says `limit of ... reached` was cut short: raise the limit.
 - `kost-compass refresh --city jakarta-pusat` collects another city; repeat `--city` for several. A city is added in `registry.py`: its name on each site's results page. Its streets must lie inside the box in `warehouse/osm.py`, and its districts in `ingest/streets.py`.
 - `kost-compass places` looks kosts up on Google Maps and stores rating, number of reviews and review text. Run it before `publish`; without it, Nilai kost is worked out from price and facilities.
-  - It asks Parallel first (free without a key, but with a low limit that varies; it waits when refused. `PARALLEL_API_KEY` raises it to 600 a minute, billed after the free credit), then Exa (`EXA_API_KEY`, about USD 0.007 a search) for kosts still not found. `--max-usd` caps what a run may spend.
+  - It asks Parallel first (free without a key, but with a low limit that varies; it waits when refused. `PARALLEL_API_KEY` raises it to 600 a minute, billed after the free credit; every such search counts as USD 0.005 toward `--max-usd`, also while the credit lasts), then Exa (`EXA_API_KEY`, about USD 0.007 a search) for kosts still not found. `--max-usd` caps what a run may spend.
   - Whole answers stay in `raw.place_searches`. Parallel is asked again after 30 days, Exa after 180. `--reread` goes over the stored answers with a changed reader and pays nothing.
   - `TYPESAFE_API_KEY` lets Jev read each review once for twelve kinds of complaint.
   - A place is matched by rule only when name, number and position agree. Matches made by a person stay as they are.

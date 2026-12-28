@@ -35,7 +35,18 @@ AREAS = sorted((name.split() for name in (
     'cipinang besar selatan', 'cipinang besar utara', 'cipinang cempedak', 'cipinang muara', 'cipinang melayu', 'kampung melayu', 'rawa bunga', 'kramat jati',
     'bale kambang', 'balekambang', 'batu ampar', 'cawang', 'cililitan', 'makasar', 'halim', 'halim perdana kusuma', 'kebon pala', 'pinang ranti', 'matraman',
     'kayu manis', 'kebon manggis', 'palmeriam', 'pisangan baru', 'pisangan timur', 'utan kayu', 'utan kayu selatan', 'utan kayu utara', 'pasar rebo', 'cijantung',
-    'gedong', 'kalisari', 'pekayon', 'pulo gadung', 'pulogadung', 'jatinegara kaum', 'kayu putih', 'rawamangun')), key=len, reverse=True)
+    'gedong', 'kalisari', 'pekayon', 'pulo gadung', 'pulogadung', 'jatinegara kaum', 'kayu putih', 'rawamangun',
+    'jakarta barat', 'jakbar', 'jak bar', 'cengkareng', 'cengkareng barat', 'cengkareng timur', 'duri kosambi', 'kapuk', 'kedaung kali angke', 'rawa buaya',
+    'grogol petamburan', 'grogol', 'jelambar', 'jelambar baru', 'tanjung duren', 'tanjung duren selatan', 'tanjung duren utara', 'tomang', 'wijaya kusuma', 'kalideres',
+    'kamal', 'pegadungan', 'semanan', 'tegal alur', 'kebon jeruk', 'duri kepa', 'kedoya', 'kedoya selatan', 'kedoya utara', 'kelapa dua', 'sukabumi selatan',
+    'sukabumi utara', 'kembangan', 'kembangan selatan', 'kembangan utara', 'joglo', 'meruya', 'meruya selatan', 'meruya utara', 'srengseng', 'puri indah', 'palmerah',
+    'jati pulo', 'kemanggisan', 'kota bambu', 'kota bambu selatan', 'kota bambu utara', 'slipi', 'taman sari', 'tamansari', 'glodok', 'keagungan', 'krukut', 'maphar',
+    'pinangsia', 'tangki', 'tambora', 'angke', 'duri selatan', 'duri utara', 'jembatan besi', 'jembatan lima', 'kalianyar', 'krendang', 'pekojan', 'roa malaka',
+    'tanah sereal',
+    'jakarta utara', 'jakut', 'jak ut', 'cilincing', 'kalibaru', 'marunda', 'rorotan', 'semper', 'semper barat', 'semper timur', 'sukapura', 'kelapa gading',
+    'kelapa gading barat', 'kelapa gading timur', 'pegangsaan dua', 'koja', 'lagoa', 'rawa badak', 'rawa badak selatan', 'rawa badak utara', 'tugu selatan', 'tugu utara',
+    'pademangan', 'pademangan barat', 'pademangan timur', 'ancol', 'penjaringan', 'kamal muara', 'kapuk muara', 'pejagalan', 'pluit', 'pantai indah kapuk', 'pik',
+    'tanjung priok', 'tanjung priuk', 'priok', 'kebon bawang', 'papanggo', 'sungai bambu', 'sunter', 'sunter agung', 'sunter jaya', 'warakas')), key=len, reverse=True)
 
 
 def _words(text: str) -> list[str]:
