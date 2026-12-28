@@ -1,0 +1,17 @@
+[Unit]
+Description=Kost Compass weekly refresh (Dagster daemon)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=kost
+WorkingDirectory=/srv/kost/app
+EnvironmentFile=/etc/kost-compass.env
+Environment=DAGSTER_HOME=/srv/kost/dagster PATH=/srv/kost/app/.venv/bin:/srv/kost/tools/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/srv/kost/app/.venv/bin/dagster-daemon run -m orchestration.definitions
+Restart=always
+RestartSec=30
+MemoryMax=4G
+
+[Install]
+WantedBy=multi-user.target

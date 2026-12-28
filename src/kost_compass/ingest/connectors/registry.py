@@ -24,6 +24,7 @@ class SourceSpec:
     newest_first: bool = False  # results run from new to old, so a row of outdated ads means only older ones follow
     default_area: str | None = None
     min_delay_seconds: float = 2.0
+    keep_days: int = 5  # a page this recent is not asked for again; below 7, so a weekly run reads every ad
     multi_room_per_url: bool = False
     production_enabled: bool = True
     risk_flags: tuple[str, ...] = ()
@@ -116,6 +117,7 @@ SOURCE_REGISTRY: dict[str, SourceSpec] = {
         extraction_strategy='scoped_dom',
         default_area='Jakarta Selatan',
         min_delay_seconds=10.0,
+        keep_days=14,  # slow to read, and an ad stays published for 30 days after it was last seen
         multi_room_per_url=False,
         production_enabled=True,
         risk_flags=('missing_billing_period', 'map_point_outside_advertised_area', 'unverified_vacancy'),

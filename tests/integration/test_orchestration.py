@@ -17,6 +17,8 @@ class OrchestrationTests(unittest.TestCase):
                    for key in graph.get_all_asset_keys()}
         self.assertEqual(parents['staging'], {f'raw_{s}_captures' for s in FETCHED_SOURCES})
         self.assertEqual((parents['evidence'], parents['marts']), ({'staging'}, {'evidence'}))
+        self.assertEqual((parents['places'], parents['site']), ({'marts'}, {'places'}))
+        self.assertEqual([s.cron_schedule for s in defs.schedules], ['0 2 * * 1'])
         self.assertIsNotNone(dg)
 
 

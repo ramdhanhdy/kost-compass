@@ -32,15 +32,24 @@ kost-compass app --port 8000
 - `load-osm` downloads district borders, stops, places and the street names of Jakarta once into `var/lake/gis`. `--refresh` downloads again.
 - `refresh` collects the named sources, stages them, reads new ad texts, then builds and checks the published tables. A failed check stops it with the reason. Without `--source` it only rebuilds.
 - A site that refuses ends its own run; pages already fetched are kept. SewaKost waits 10 seconds between pages.
-- `--max-pages` and `--max-listings` set how far a source is read. Pages fetched in the last 7 days are not asked for again, so a stopped run can simply be repeated.
+- `--max-pages` and `--max-listings` set how far a source is read. Pages fetched in the last few days (`keep_days` in `registry.py`) are not asked for again, so a stopped run can simply be repeated.
 - SewaKost lists its newest ads first and never removes old ones. The first 12 result pages for Jakarta Selatan reach back to about the start of 2025; most of what follows is older.
 - Pinhome lists about 200 kosts in Jakarta Selatan on six result pages (`--max-pages 6 --max-listings 260`). Only the result pages say when an ad last changed. A room called free is believed for 90 days after that; an ad unchanged for two years is held back. Pinhome touched every ad on 11 June 2025, so that date is ignored.
 - Mamikos answers plain requests with a browser check, so it is not collected. Load pages saved from a browser with `kost-compass warehouse load-saved FOLDER`, one subfolder per source.
 - The app rereads published offers every five minutes. Travel time is estimated from distance unless `KOST_OSRM_BASE_URL` names a routing server.
-- Daily run at 02.00 WIB: `dagster dev -m orchestration.definitions`.
+- Weekly run, Monday 02.00 WIB: see "The weekly refresh".
 - `kost-compass benchmark` prints how each page source and text reader performed.
 
 To test the warehouse itself, set `KOST_TEST_DATABASE_URL` to a database the test may empty and run `python -m unittest discover -s tests/integration -t .`.
+
+## The weekly refresh
+
+`dagster-daemon run -m orchestration.definitions` collects, stages, reads ad texts, builds and checks the marts, looks kosts up, then publishes and deploys the site. `deploy/` has the systemd units for it and for a weekly database backup (the last eight are kept).
+
+- The site keeps its old data when a dbt check fails, or when fewer than 70% of the kosts online would remain.
+- `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` are needed to deploy; `pnpm` and `vercel` must be on the path.
+- `KOST_PLACES_MAX_USD` caps paid searches per run (default 3). `KOST_SKIP_SOURCES` names sources to leave out, separated by commas.
+- `KOST_TELEGRAM_TOKEN` and `KOST_TELEGRAM_CHAT` send a message after each run, good or bad.
 
 ## The public app
 

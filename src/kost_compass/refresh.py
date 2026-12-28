@@ -29,7 +29,6 @@ ROOT = Path(__file__).resolve().parents[2]
 LAKE = Path('var/lake/raw/blobs')
 # Mamikos answers plain requests with a browser check, so it is loaded from saved pages only.
 FETCHED_SOURCES = ('rukita', 'cove', 'pinhome', 'infokost', 'sewakost')
-KEEP_DAYS = 7  # a page this recent is not asked for again
 OUTDATED_DAYS, OUTDATED_ROW = 730, 30  # as ``outdated_ad_days`` in dbt; so many old ads in a row end a site that lists new ones first
 STAGING = ('build', '--select', 'active_provider_routing', 'staging', '--indirect-selection', 'cautious')
 PLACES = ('build', '--select', 'int_places__matched', 'fct_kost_ratings', 'fct_survey_checks')
@@ -38,7 +37,7 @@ MARTS = ('build', '--select', 'snapshots', 'intermediate', 'marts', '--indirect-
 
 def _recent(conn: Any, source_id: str) -> set[str]:
     with conn.cursor() as cursor:
-        cursor.execute(f"SELECT canonical_url FROM {resolve_capture_table(source_id)} WHERE fetched_at > now() - %s * interval '1 day'", (KEEP_DAYS,))
+        cursor.execute(f"SELECT canonical_url FROM {resolve_capture_table(source_id)} WHERE fetched_at > now() - %s * interval '1 day'", (get_source_spec(source_id).keep_days,))
         found = {url for url, in cursor.fetchall()}
     conn.commit()  # a long collection must not sit inside one transaction
     return found

@@ -1,0 +1,8 @@
+[Unit]
+Description=Kost Compass database backup
+
+[Service]
+Type=oneshot
+User=kost
+EnvironmentFile=/etc/kost-compass.env
+ExecStart=/bin/bash -euc 'umask 077; cd /srv/kost/backups; f=kost-$(date +%%F).dump; pg_dump -Fc -d "$KOST_DATABASE_URL" -f "$f.tmp"; pg_restore -l "$f.tmp" >/dev/null; mv "$f.tmp" "$f"; ls -1t kost-*.dump | tail -n +9 | xargs -r rm --'
