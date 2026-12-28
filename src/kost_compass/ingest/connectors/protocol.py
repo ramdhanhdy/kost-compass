@@ -13,7 +13,7 @@ from typing import Any, Literal, Protocol
 from urllib.parse import urlsplit
 
 from ...warehouse.blobs import BlobStore
-from ..connector import Bounds, FetchFailed, SchemaDrift, check_url
+from ..connector import Bounds, FetchFailed, PageMissing, SchemaDrift, check_url
 from .registry import CITIES, get_source_spec
 
 ArtifactRole = Literal['discovery_page', 'detail_page', 'api_json']
@@ -134,7 +134,7 @@ class RegistrySourceCollector:
             seen.add(candidate)
             refs.append(DiscoveredRef(url=candidate, artifact_role='detail_page',
                                       discovery_context={'list_rank': rank} | changed.get(urlsplit(candidate).path, {})))
-        if next_cursor is None and refs and self._page_url:
+        if next_cursor is None and self._page_url:
             before, after = map(re.escape, self._page_url.split('{n}'))
             here = re.fullmatch(f'{before}(\\d+){after}', cursor or '')
             next_cursor = self._page_url.format(n=int(here[1]) + 1 if here else 2)
@@ -195,17 +195,25 @@ def iter_captures(
     """Discover, fetch, store and unpack, one ``raw.<source>_captures`` row at a time.
 
     Rows already yielded are the caller's to keep when the site stops the run. Addresses in ``skip`` are not asked for.
+    The list ends at a 404 after its first page, or at two results pages in a row without ads: Rukita now and then
+    serves an empty page in the middle of a list.
     """
     clock_now = now_fn or (lambda: datetime.now(timezone.utc))
     at_cursor = cursor
     pages = 0
     fetched_requests = 0
     fetched_bytes = 0
-    seq = drift = 0
+    seq = drift = empty = 0
 
     while pages < bounds.max_pages:
-        batch = collector.discover(at_cursor, bounds, backend)
+        try:
+            batch = collector.discover(at_cursor, bounds, backend)
+        except PageMissing:
+            if pages:
+                return
+            raise
         pages += 1
+        empty = 0 if batch.refs else empty + 1
         for ref in batch.refs:
             if ref.url in skip:
                 continue
@@ -235,7 +243,7 @@ def iter_captures(
             else:
                 drift = 0
         at_cursor = batch.next_cursor
-        if at_cursor is None:
+        if at_cursor is None or empty == 2:
             break
     return
 

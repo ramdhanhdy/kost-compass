@@ -52,6 +52,10 @@ class FetchFailed(Exception):
     """One page or record could not be retrieved. It is never an empty result."""
 
 
+class PageMissing(FetchFailed):
+    """The site answered 404. Past the last results page that is the end of the list."""
+
+
 class SchemaDrift(Exception):
     """Raised by ``parse`` when a payload no longer looks as expected."""
 

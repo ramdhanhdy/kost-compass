@@ -478,6 +478,32 @@ class CollectAndUnpackBatchTests(unittest.TestCase):
         self.assertEqual([row['source_url'][-1] for row in rows], ['a'])  # one odd page is skipped, not fatal
         self.assertIn(f'{start}?page=2', transport.urls)
 
+    def _follow(self, *results: Response) -> list[str]:
+        """The names found on these results pages, in order; asking for one more page is an error."""
+        start = 'https://www.rukita.co/kost/jakarta-selatan'
+        answers = {start if n == 1 else f'{start}?page={n}': answer for n, answer in enumerate(results, 1)}
+        answers |= {f'https://www.rukita.co/place/{name}': Response(200, pages.rukita().encode()) for name in 'abc'}
+        bounds = Bounds(regions=('x',), max_pages=9, max_requests=99, max_bytes=9_000_000, min_delay_seconds=0)
+        backend = CustomHttpBackend(allowed_domains=frozenset({'www.rukita.co'}), bounds=bounds, transport=FakeTransport(answers),
+                                    clock=lambda: 0.0, sleep=lambda _: None)
+        with tempfile.TemporaryDirectory() as folder:
+            rows = collect_and_unpack_batch(RegistrySourceCollector('rukita'), backend, LocalBlobStore(Path(folder)),
+                                            unpacker_for('rukita'), bounds, run_id='r')
+        return [row['source_url'][-1] for row in rows]
+
+    def test_where_a_list_ends(self) -> None:
+        a, b, c = (Response(200, f'<a href="/place/{name}">Kost</a>'.encode()) for name in 'abc')
+        empty, missing = Response(200, b'<html></html>'), Response(404)
+        self.assertEqual(self._follow(a, b, missing), ['a', 'b'])
+        self.assertEqual(self._follow(empty, a, empty, b, c, empty, empty), ['a', 'b', 'c'])  # one empty page is not the end
+        with self.assertRaisesRegex(FetchFailed, '404'):
+            self._follow(missing)
+        with self.assertRaisesRegex(FetchFailed, '500'):
+            self._follow(a, Response(500))
+        for refusal in (403, 429):
+            with self.assertRaises(StopSource):
+                self._follow(a, Response(refusal))
+
     def test_a_page_already_collected_is_not_asked_for(self) -> None:
         start = 'https://www.rukita.co/kost/jakarta-selatan'
         old, new = (f'https://www.rukita.co/place/{name}' for name in ('old', 'new'))

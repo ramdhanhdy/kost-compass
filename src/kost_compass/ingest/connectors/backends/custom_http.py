@@ -9,7 +9,7 @@ import time
 from urllib.parse import urljoin
 
 from ....contracts import AcquisitionMode, SourcePolicy
-from ...connector import Bounds, FetchFailed, StopSource, Transport, check_url
+from ...connector import Bounds, FetchFailed, PageMissing, StopSource, Transport, check_url
 from ...policy import check_acquisition
 from ..html import parse_html
 from ..http import RequestsTransport
@@ -135,6 +135,8 @@ class CustomHttpBackend:
                 target_url = urljoin(target_url, location)
                 continue
 
+            if response.status == 404:
+                raise PageMissing('status 404')
             if response.status != 200:
                 raise FetchFailed(f'status {response.status}')
 
