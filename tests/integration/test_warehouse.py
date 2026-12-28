@@ -69,6 +69,15 @@ class WarehouseTests(unittest.TestCase):
             ('900402', pages.sewakost('Rp 1.200.000', '34.30,74.16', 'Jl Mawar 2 no 9').replace('Kos Bu Contoh', 'Kos Dua')),
             ('900403', pages.sewakost('Rp 1.300.000', '-6.2850,106.8100', 'Jl. Panjang No. 7').replace('Kos Bu Contoh', 'Kos Tiga')),
             ('900404', pages.sewakost('Rp 1.400.000', '-6.3182,106.7930', 'Jl. Panjang No. 8').replace('Kos Bu Contoh', 'Kos Empat')),
+            ('900501', pages.sewakost('Rp 1.100.000', '-6.2870,106.8050').replace('Kos Bu Contoh', 'Kos Kenanga')),
+            ('900502', pages.sewakost('Rp 1.900.000', '-6.2880,106.8050').replace('Kos Bu Contoh', 'Kamar di Kenanga')),
+            ('900503', pages.sewakost('Rp 1.900.000', '-6.2871,106.8050', 'Jl. Dahlia No. 4').replace('Kos Bu Contoh', 'Kos Dahlia')),
+            ('900504', pages.sewakost('Rp 1.900.000', '-6.2872,106.8050', 'Jl. Dahlia No. 5').replace('Kos Bu Contoh', 'Kos Dahlia Putih')),
+            ('900505', pages.sewakost('Rp 1.900.000', '-6.2960,106.8120', 'Jl. Seruni No. 20').replace('Kos Bu Contoh', 'Kos Seruni')),
+            ('900506', pages.sewakost('Rp 2.300.000', '-6.2960,106.8120').replace('Kos Bu Contoh', 'Kos Seruni 20')),
+            ('900507', pages.sewakost('Rp 1.900.000', '-6.2890,106.8130').replace('Kos Bu Contoh', 'Kos Flamboyan')),
+            ('900508', pages.sewakost('Rp 2.300.000', '-6.28905,106.8130').replace('Kos Bu Contoh', 'Kos Flamboyan Kamar Double Cilandak')),
+            ('900509', pages.sewakost('Rp 2.300.000', '-6.28905,106.8130').replace('Kos Bu Contoh', 'Kos Flamboyan 2')),
             ('900305', pages.sewakost('Rp 7.000.000', '-6.3001,106.8003').replace('Kos Bu Contoh', 'Kos nol lebih')))]
         for number, page in ((32, {'address': 'Jalan Mawar 2 no.3', 'price': 2_000_000, 'state': 'Sisa 1 Kamar', 'posted': '2026-01-01'}),
                              (33, {'posted': '2023-01-01'}), (34, {'state': 'Kamar Penuh', 'posted': '2026-01-01', 'price': 1_600_000, 'more': 'Toilet tamu: kamar mandi luar'})):
@@ -83,6 +92,10 @@ class WarehouseTests(unittest.TestCase):
             load_captures(cls.conn, source, [capture_row(
                 payload, LocalBlobStore(Path(folder.name)), unpacker_for(source), source_id=source, run_id='t', seq=seq,
                 fetched_at=datetime.now(timezone.utc) - timedelta(hours=1))])
+        for number, place in (('900501', 'g1'), ('900502', 'g1'), ('900503', 'g2'), ('900504', 'g2')):
+            cls.conn.execute('INSERT INTO raw.place_matches (ad_url, place_key, metres, pin_lat, pin_lon, matched_by) VALUES (%s, %s, 0, 0, 0, %s)',
+                             (pages.URLS['sewakost'].replace('201949', number), place, 'rule'))
+        cls.conn.commit()
         cls.said = []
         # Nine rooms are too few for a meaningful rejection rate; the one bad price is tested below.
         refresh(cls.conn, dsn=DSN, say=cls.said.append)
@@ -170,6 +183,20 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(found['pinhome:32'], found['sewakost:900401'])  # Mawar II No. 3
         self.assertNotEqual(found['pinhome:32'], found['sewakost:900402'])  # Mawar II No. 9
 
+    def test_one_place_on_google_is_one_kost_unless_the_house_numbers_differ(self):
+        found = dict(self.rows("SELECT source_room_key, canonical_property_id FROM intermediate.int_properties__resolved WHERE source_id = 'sewakost'"))
+        self.assertEqual(found['900501'], found['900502'])
+        self.assertNotEqual(found['900503'], found['900504'])
+
+    def test_the_same_own_words_at_one_point_are_one_kost(self):
+        found = dict(self.rows("SELECT source_room_key, canonical_property_id FROM intermediate.int_properties__resolved WHERE source_id = 'sewakost'"))
+        self.assertEqual(found['900507'], found['900508'])
+        self.assertNotEqual(found['900507'], found['900509'])
+
+    def test_a_house_number_in_the_name_is_the_same_house(self):
+        found = dict(self.rows("SELECT source_room_key, canonical_property_id FROM intermediate.int_properties__resolved WHERE source_id = 'sewakost'"))
+        self.assertEqual(found['900505'], found['900506'])
+
     def test_a_guest_toilet_does_not_hide_the_private_bathroom(self):
         self.assertEqual(self.rows("SELECT has_private_bathroom FROM marts.fct_active_offers WHERE offer_id = 'pinhome:34'"), [(True,)])
 
@@ -238,7 +265,7 @@ class WarehouseTests(unittest.TestCase):
         asked = len(calls)
         second = client.post('/api/search', json=body).json()
         self.assertEqual((len(calls), second['telemetry']['cache_hit_rate']), (asked, 1.0))
-        page = client.get('/?kantor_nama=Kantor&kantor_lat=-6.291&kantor_lon=106.801&radius_km=3')
+        page = client.get('/?kantor_nama=Kantor&kantor_lat=-6.291&kantor_lon=106.801&radius_km=3&tampil=40')
         self.assertEqual(page.status_code, 200)
         self.assertIn('Rumah Contoh', page.text)
 
