@@ -6,7 +6,8 @@ import json
 def flight(data):
     """Next.js App Router: JSON split over script pushes, long text kept apart as ``$50``."""
     about = 'Kost tenang. Hubungi 0812-3456-7890.'
-    stream = f'7:{json.dumps(data, separators=(',', ':'))}\n50:T{len(about.encode()):x},{about}'
+    packed = json.dumps(data, separators=(',', ':'))
+    stream = f'7:{packed}\n50:T{len(about.encode()):x},{about}'
     half = len(stream) // 2
     return '<html>' + ''.join(f'<script>self.__next_f.push([1,{json.dumps(part)}])</script>'
                               for part in (stream[:half], stream[half:])) + '</html>'
