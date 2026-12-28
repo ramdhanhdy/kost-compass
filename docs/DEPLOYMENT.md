@@ -1,10 +1,10 @@
 # Deployment and deletion
 
-The package runs on one computer. A read-only copy with real listings is hosted at <https://kost-compass.vercel.app>.
+The pipeline runs on one computer. The public app is hosted at <https://kost-compass.vercel.app>.
 
 ## Run
 
-Install from a checkout as in the [README](../README.md#quick-start). Keep the checkout: the demo reads `examples/demo` from it.
+Install from a checkout as in the [README](../README.md#run-it). Keep the checkout: the demo reads `examples/demo` from it.
 
 ```
 kost-compass demo --offline --port 8000
@@ -65,17 +65,23 @@ pnpm preview
 - `pnpm single` writes one HTML file that works without a server, for trying it on a phone.
 - After changing a site reader, run `kost-compass warehouse reread` to read the stored pages again without visiting the sites.
 
-## Hosted copy (v0.1 snapshot vs. production spatial target)
+## The live site
 
-> [!IMPORTANT]
-> **Architectural Transition ([ADR 0002](decisions/0002-exact-coordinates-and-postgis-spatial-serving.md)):** The v0.1 live prototype described below strips map coordinates via `ingest.listings.shareable` and uses ten hardcoded landmarks. Under the production blueprint ([`design/00-platform-hld.md`](design/00-platform-hld.md) and [`design/03-enrichment-and-spatial-search-lld.md`](design/03-enrichment-and-spatial-search-lld.md)), the serving layer transitions to **PostgreSQL + PostGIS**, retaining validated exact building coordinates (`location_confidence`) for arbitrary user office pins and precomputed transit/amenity proximity while continuing to redact owner PII and keep raw HTML/full prose in private storage.
+<https://kost-compass.vercel.app> serves the built app as static files. After `kost-compass publish`:
 
-The current v0.1 live app is a Vercel Python function around `create_app(offline=False, token=None, hosts=None, listings=...)`. The folder it is deployed from is built by a script outside this repository.
+```
+cd app
+pnpm build
+pnpm pack-site
+cd site
+vercel link --yes --project kost-compass
+vercel deploy --prod --yes
+```
 
-- Rows pass through `ingest.listings.shareable`, which drops the ad text and map point and keeps the short phrases and rounded distances. The build stops if any room's costs change.
-- With no token, import and review answer 403.
-- Only a `public` folder is served as files. Without it, Vercel serves the code and the listing file as downloads.
+- `pack-site` puts `dist/` into `app/site/public` beside a `vercel.json`. Only `public` is served.
+- The published files hold names, map points, prices, facilities, photo links, ratings and a link to each ad. They hold no ad text, address, contact or review text; a phone number in an ad's link is cut out.
 - Pages ask search engines not to index them.
+- The site changes only with a new deploy. `vercel rollback` returns to the previous one.
 
 ## Keys and private files
 

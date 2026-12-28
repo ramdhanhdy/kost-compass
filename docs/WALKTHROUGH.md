@@ -1,6 +1,6 @@
 # Walkthrough
 
-Start `kost-compass demo --offline` and open <http://127.0.0.1:8000/>. The rooms and prices are invented. The [live app](https://kost-compass.vercel.app) has the same screens with real ads, plus filters, and shows travel only after you choose a destination.
+Start `kost-compass demo --offline` and open <http://127.0.0.1:8000/>. The rooms and prices are invented. These are the screens of the cost comparison. The [live app](https://kost-compass.vercel.app) is a separate, newer interface on real ads.
 
 ## 1. Compare
 

@@ -1,12 +1,34 @@
 # Kost Compass
 
-Kost Compass compares Indonesian boarding-room (*kost*) offers by move-in cash, true stay-horizon monthly cost, commute time/fares to your office or project site, and walking proximity to transit and daily amenities—surfacing the exact unanswered questions (such as unknown electricity) that could flip the best choice.
+Kost Compass helps people find a boarding room (*kost*) in Jakarta. Say where you go every day, what you can pay and who the room is for; the map then shows the kosts that fit, how far each one is, and whether it is worth its price.
+
+**Live:** <https://kost-compass.vercel.app> (in Indonesian)
+
+- **Search** by campus, office area, station or district, across all five cities of Jakarta.
+- **Kost value**, 0 to 100, from the rent against similar kosts nearby, the facilities and the Google rating. When an ad says too little, the page says so and gives no number.
+- **What to check on a visit**, taken from recent reviews, and a ready message with the questions the ad leaves open.
+- **Shortlist** that compares saved kosts side by side and can be shared as a link.
+
+Every kost links to its original ad. The site holds a dated copy: ask the owner whether a room is still free.
+
+## How it works
+
+1. **Collect.** Public ads from Rukita, Cove, Pinhome, Infokost, SewaKost and Mamikos, one page at a time with each site's delay. Every page is kept, so a changed reader needs no second visit.
+2. **Clean and check.** dbt models in PostgreSQL + PostGIS hold back outdated ads, impossible prices and pins that contradict the written address, and join ads for one house across sites.
+3. **Add context.** Distance to stations, shops and clinics from OpenStreetMap; ratings and reviews from Google Maps.
+4. **Publish.** Checked offers become static files for a small Svelte app. The site needs no database or server.
+
+The public app is in [`app/`](app), the pipeline in [`src/kost_compass`](src/kost_compass) and [`transform/`](transform). [Deployment](docs/DEPLOYMENT.md) has the commands. Collected ads are not in this repository.
+
+## Cost comparison on invented data
+
+An earlier part of the project compares offers by monthly cost, move-in cash and travel over a whole stay. It runs offline on three invented offers.
 
 ![Comparison screen: room B costs Rp200.000 less per month than room A at 20 travel days; room C is held for review until its electricity cost is known](docs/screenshots/bandingkan-1440.png)
 
 More screens: [UI walkthrough](docs/WALKTHROUGH.md).
 
-## Quick start (offline local demo)
+### Run it
 
 Requires Python 3.11+. The offline demo runs with zero API keys, database servers, or network calls.
 
@@ -39,7 +61,7 @@ kost-compass compare --input examples/demo/offers.jsonl --scenario examples/demo
 kost-compass compare --input examples/demo/offers.jsonl --scenario examples/demo/office04.json --output var/results04.json
 ```
 
-## Example decision reversal
+### Example: travel days change the answer
 
 Three offers, a six-month stay, a Rp2.700.000 monthly budget. Each office day costs one round trip:
 
@@ -52,7 +74,7 @@ Three offers, a six-month stay, a Rp2.700.000 monthly budget. Each office day co
 - At 20 travel days **B** is cheapest; at 4 days **A** is. Their monthly costs tie at 10 days.
 - **C** stays visible in `review`: it fits the budget if electricity is at most Rp360.000/month at 20 days. Entering Rp150.000 as a renter assumption makes C the cheapest at Rp2.490.000 without mutating the stored observation.
 
-## Architecture & Documentation
+## Documentation
 
 Money, lease commitments (`beyond_stay_idr`), gates, thresholds, and Pareto dominance are computed deterministically in Python (`kost_compass.decision`) from integer rupiah—no LLM ever takes part in financial comparison.
 

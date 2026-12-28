@@ -8,7 +8,8 @@
     "check": "svelte-check --fail-on-warnings",
     "test": "node --test tests/*.test.ts",
     "preview": "node scripts/serve.mjs",
-    "single": "node scripts/single.mjs"
+    "single": "node scripts/single.mjs",
+    "pack-site": "node scripts/pack.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/plus-jakarta-sans": "6.0.0",
