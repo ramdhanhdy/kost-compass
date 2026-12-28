@@ -52,6 +52,11 @@ class ValueTests(unittest.TestCase):
     def test_an_ad_that_says_nothing_has_no_value(self):
         self.assertIsNone(value(home(has={}, shared={})))
 
+    def test_too_few_facilities_named_is_no_value_even_with_a_rating(self):
+        others = [home(has={'ac': ''}) for _ in range(5)]
+        self.assertIsNone(value(home(has={'ac': '', 'tv': ''}, shared={'wifi': '', 'moto': ''}, rating=4.8, reviews=40), others))
+        self.assertIsNotNone(value(home(has={'ac': ''}, shared={'wifi': '', 'moto': '', 'cctv': ''}), others))
+
 
 if __name__ == '__main__':
     unittest.main()

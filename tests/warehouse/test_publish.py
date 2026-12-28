@@ -53,7 +53,7 @@ class PublishTests(unittest.TestCase):
     def test_details_follow_the_order_of_the_rooms(self):
         first = offer(source='rukita', text='Listrik token\nDeposit sebesar 50% dari biaya sewa bulanan', deposit=None, min_months=None,
                       rail_name='Tebet', minimarket_m=2600,
-                      building_details={'shared': {'wifi': ''}, 'rules': {'open': ''}, 'photos': [{'u': 'lobby'}]},
+                      building_details={'shared': {'wifi': '', 'cctv': ''}, 'rules': {'open': ''}, 'photos': [{'u': 'lobby'}]},
                       room_details={'has': {'ac': ''}, 'size': '9\u00a0m²', 'photos': [{'u': 'bed'}]})
         second = first | {'label': 'B', 'bath': False, 'text': '', 'deposit': 300_000, 'min_months': 3,
                           'building_details': {'shared': {}, 'rules': {'curfew': ''}, 'photos': [{'u': 'lobby'}]},

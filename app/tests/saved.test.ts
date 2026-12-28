@@ -95,3 +95,10 @@ test('a shared list survives the address, and nonsense does not', () => {
   assert.deepEqual(unpack(pack([saved('prop-1'), saved('prop-2', { rent: 1_850_000 })])), [{ id: 'prop-1', rent: 2_000_000 }, { id: 'prop-2', rent: 1_850_000 }])
   assert.deepEqual(unpack('x,.5,y.-1,z.abc'), [])
 })
+
+test('a kost without a value says so, is never beaten or called poor, and comes after the ones that are worth a visit', () => {
+  const thin = saved('thin', { value: undefined, rent: 1e6 }), good = saved('good', { value: 80 }), poor = saved('poor', { value: 40 })
+  assert.deepEqual(names(inOrder([poor, thin, good])), ['good', 'thin', 'poor'])
+  assert.equal(study([thin, good]), null)
+  assert.deepEqual(compare([thin, good], null).rows.find((r) => r.label === 'Nilai kost')!.cells, ['Info belum cukup', '80'])
+})

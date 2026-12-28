@@ -131,6 +131,7 @@ One block, right under the room choice: a value out of 100, then the reasons in 
 - **Rating.** It counts as if five more people had given 4.5, so a 5.0 from one person moves the value less than a 4.7 from eighty. An unknown number of reviews is read as one.
 - **Harga.** The score is best at 25% below comparable kosts and slides back to neutral at 40% below: far below is not a plus by itself. It adds a question to the message for the owner.
 - **A missing part is left out** and the other weights are scaled up. Without a rating the value still works. Price is the exception: with fewer than five comparable kosts it counts as neutral, so that facilities alone cannot reach 100.
+- **Too little said.** When an ad names fewer than four of the twelve main facilities there is no value: the page says "Info belum cukup", keeps the Google rating, and the message asks the owner what the kost has. A low number would judge the ad, not the kost. Approved 28 December 2026.
 - **A rating below 3 from at least three people caps the value at 50.** Good facilities must not hide what guests warn about; one or two people are not enough to condemn a kost.
 - **Words.** 75 and up "Layak disurvei", 55 to 74 "Cukup layak", below 55 "Pikir dua kali".
 - **Comparable** means the same private bathroom and AC. Room size and kitchens are not compared yet, so a studio looks expensive beside plain rooms.

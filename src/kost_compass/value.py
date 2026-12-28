@@ -14,6 +14,7 @@ ELECTRICITY_IDR = 250_000  # never shown: it only makes rents with and without e
 WEIGHTS = {'price': 40, 'room': 20, 'shared': 20, 'rating': 20}
 ROOM_BASICS = ('ac', 'bath', 'hot', 'bed', 'wardrobe', 'desk')
 SHARED_BASICS = ('wifi', 'kitchen', 'laundry', 'cleaning', 'moto', 'cctv')
+FEWEST_FACTS = 4  # of the twelve above. A shorter ad says too little: a low value would judge the ad, not the kost
 NEARBY_KM, WIDER_KM, FEWEST_PEERS = 2.5, 5, 5
 FAIR = 60  # the score of a price equal to the median
 USUAL_RATING, LEAN = 4.5, 5  # a rating counts as if five more people had given the usual one, so few reviews move it little
@@ -61,7 +62,12 @@ def leaning_rating(rating: float, reviews: int | None) -> float:
 
 
 def room_value(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
-    """``home`` needs lat, lon, shared, rating, reviews and rooms; a room needs rent, electricity and has."""
+    """``home`` needs lat, lon, shared, rating, reviews and rooms; a room needs rent, electricity and has.
+
+    None when the ad names too few facilities to judge the room, or to know which rooms its price compares with.
+    """
+    if sum(key in room['has'] for key in ROOM_BASICS) + sum(key in home['shared'] for key in SHARED_BASICS) < FEWEST_FACTS:
+        return None
     parts: dict[str, dict[str, Any]] = {}
     if room['has']:
         have = sum(key in room['has'] for key in ROOM_BASICS)
@@ -76,8 +82,6 @@ def room_value(home: Mapping[str, Any], room: Mapping[str, Any], homes: Sequence
     if len(peers) >= FEWEST_PEERS:
         gap = monthly_cost(room) / median(peers) - 1
         parts['price'] = {'score': price_score(gap), 'gap': round(gap * 100), 'peers': len(peers)}
-    if not parts:
-        return None
     # Without comparable prices the price is neutral, so facilities alone cannot reach 100. It is not shown.
     scores = {'price': FAIR} | {key: part['score'] for key, part in parts.items()}
     total = sum(WEIGHTS[key] * score for key, score in scores.items()) / sum(WEIGHTS[key] for key in scores)

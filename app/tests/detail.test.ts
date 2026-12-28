@@ -16,8 +16,14 @@ test('the message asks only what the ad leaves open', () => {
   assert.doesNotMatch(open, /masih tersedia/)
   assert.doesNotMatch(open, /listrik/i)
   const known = room()
-  const closed = message(kost('a', [known]), known, page({ rules: { open: '' } }), more({ deposit: 500_000, min_months: 3 }))
+  const closed = message(kost('a', [known]), known, page({ rules: { open: '' } }), more({ deposit: 500_000, min_months: 3, value: { total: 70 } }))
   assert.equal(closed, 'Halo, saya tertarik dengan Kost a. Boleh minta video singkat kamar mandi dengan keran menyala, jendela, lorong, dan jalan di depannya? Terima kasih.')
+})
+
+test('an ad too thin for a value makes the message ask for the facilities', () => {
+  const r = room()
+  assert.match(message(kost('a', [r]), r, page(), more()), /Fasilitas kamar dan fasilitas umumnya apa saja\?/)
+  assert.doesNotMatch(message(kost('a', [r]), r, page(), more({ value: { total: 70 } })), /Fasilitas/)
 })
 
 test('an unclear room asks for availability first, and a very low price asks what it covers', () => {

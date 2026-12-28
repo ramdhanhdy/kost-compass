@@ -1,5 +1,5 @@
 // What the Simpanan page says about the kosts someone kept. No browser code, so it is tested on its own.
-import { NEAR, ROOM, SHARED, level, metres, type Detail, type RoomDetail } from './detail.ts'
+import { NEAR, ROOM, SHARED, UNSURE, level, metres, type Detail, type RoomDetail } from './detail.ts'
 import { GENDERS, away, distance, fit, rp, type Building, type Choice, type Place, type Room, type State } from './fit.ts'
 
 /** Enough to still show a kost after its ad is gone, and to see what changed. */
@@ -187,7 +187,7 @@ export function compare(items: Item[], goal: Place | null): { rows: Row[]; same:
 
   add('Per bulan', (x) => rp(x.rent), { best: 'rent', always: true })
   add('Termasuk listrik', (x) => x.room.electricity || null)
-  add('Nilai kost', (x) => x.value?.toString(), { best: 'value', bad: isLow, always: true })
+  add('Nilai kost', (x) => x.value?.toString() ?? UNSURE, { best: 'value', bad: isLow, always: true })
   add('Ketersediaan', (x) => STATES[x.room.state], { bad: (x) => x.room.state === 'full' })
   if (goal) add(goal.name === 'Tujuanmu' ? 'Ke tujuanmu' : `Ke ${goal.name}`, (x) => distance(x.away!), { best: 'away', always: true })
   add('Catatan', (x) => x.kept.note, { always: true })

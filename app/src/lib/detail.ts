@@ -56,11 +56,17 @@ export const checks = (found: Check[] = []) => found.filter((c) => c.topic in CH
 export const SOURCES: Record<string, string> = { rukita: 'Rukita', infokost: 'Infokost', cove: 'Cove', pinhome: 'Pinhome', sewakost: 'SewaKost', mamikos: 'Mamikos' }
 export const VERDICT: Record<Level, string> = { good: 'Layak disurvei', mid: 'Cukup layak', low: 'Pikir dua kali' }
 
+/** In place of a value when the ad names too few facilities. */
+export const UNSURE = 'Info belum cukup'
+
 export const level = (total: number): Level => (total >= 75 ? 'good' : total >= 55 ? 'mid' : 'low')
 /** A part is judged against a fair price, which scores 60. */
 export const partLevel = (score: number): Level => (score >= 60 ? 'good' : score >= 30 ? 'mid' : 'low')
 
 const LOW_RATING = 3
+
+export const rated = (rating: number, reviews?: number) =>
+  `${rating.toLocaleString('id-ID', { minimumFractionDigits: 1 })} di Google Maps${reviews ? `, ${reviews.toLocaleString('id-ID')} ulasan` : ''}`
 
 /** Why the value is what it is, the part that moved it most first. */
 export function reasons(value: Value, rating?: number, reviews?: number): Reason[] {
@@ -74,7 +80,7 @@ export function reasons(value: Value, rating?: number, reviews?: number): Reason
   if (room) out.push({ title: 'Fasilitas kamar', score: room.score, text: `${room.have} dari ${room.of} fasilitas utama`, weight: 20 })
   if (shared) out.push({ title: 'Fasilitas umum', score: shared.score, text: `${shared.have} dari ${shared.of} fasilitas utama`, weight: 20 })
   if (value.rating && rating !== undefined)
-    out.push({ title: 'Rating Google', score: value.rating.score, text: `${rating.toLocaleString('id-ID', { minimumFractionDigits: 1 })} di Google Maps${reviews ? `, ${reviews.toLocaleString('id-ID')} ulasan` : ''}`, map: true, weight: rating < LOW_RATING && (reviews ?? 0) >= 3 ? 100 : 20 })
+    out.push({ title: 'Rating Google', score: value.rating.score, text: rated(rating, reviews), map: true, weight: rating < LOW_RATING && (reviews ?? 0) >= 3 ? 100 : 20 })
   const pull = (r: { score: number; weight: number }) => Math.abs(r.score - 60) * r.weight
   return out.sort((a, b) => pull(b) - pull(a)).map(({ weight: _, ...reason }) => reason)
 }
@@ -88,6 +94,7 @@ export function message(b: Building, room: Room, detail: Detail | null, more: Ro
   const asks: string[] = []
   if (!free) asks.push(`${room.name ? `Kamar ${room.name}` : 'Kamarnya'} masih tersedia?`)
   if (detail && more) {
+    if (!more.value) asks.push('Fasilitas kamar dan fasilitas umumnya apa saja?')
     const money: string[] = []
     if (more.deposit === undefined) money.push('depositnya berapa')
     if (!more.min_months) money.push('minimal sewa berapa bulan')

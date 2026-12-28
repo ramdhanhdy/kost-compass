@@ -2,7 +2,7 @@
   import { onMount, tick } from 'svelte'
   import Ask from './Ask.svelte'
   import Glyph from './Glyph.svelte'
-  import { VERDICT, level, reasons } from './lib/detail.ts'
+  import { UNSURE, VERDICT, level, reasons } from './lib/detail.ts'
   import { distance, rp } from './lib/fit.ts'
   import { STATES, brief, candidates, changes, compare, groups, inOrder, isLow, item, keep, pack, roomOf, study, suggestion, tags, unpack, type Item, type Measure } from './lib/saved.ts'
   import { store } from './lib/store.svelte.ts'
@@ -175,7 +175,8 @@
                     </span>
                   </button>
                   {@render heart(x)}
-                  {#if x.value !== null}<div class={['why', level(x.value)]}><output>{x.value}</output><span><strong>{VERDICT[level(x.value)]}.</strong> {reason(x)}</span></div>{/if}
+                  {#if x.value !== null}<div class={['why', level(x.value)]}><output>{x.value}</output><span><strong>{VERDICT[level(x.value)]}.</strong> {reason(x)}</span></div>
+                  {:else}<div class="why"><span><strong>{UNSURE}.</strong> Iklannya hanya menyebut sedikit fasilitas</span></div>{/if}
                   {#if !sent && x.kept.contacted}
                     <label class="note"><Glyph name="notebook-pen" /><input value={x.kept.note ?? ''} maxlength="200" placeholder="Catatan: deposit, jadwal survei" aria-label="Catatan untuk {x.b.name}"
                       onchange={(e) => store.mark(x.b.id, { note: e.currentTarget.value.trim() || undefined })} /></label>

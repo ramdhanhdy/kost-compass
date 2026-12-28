@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import Ask from './Ask.svelte'
-  import { NEAR, ROOM, RULES, SHARED, VERDICT, checks, gallery, level, metres, partLevel, reasons, similar, type Facts } from './lib/detail.ts'
+  import { NEAR, ROOM, RULES, SHARED, UNSURE, VERDICT, checks, gallery, level, metres, partLevel, rated, reasons, similar, type Facts } from './lib/detail.ts'
   import { GENDERS, distance, fit, km, rp, type Building, type Room, type State } from './lib/fit.ts'
   import { ICONS, type DetailIcon } from './lib/icons.ts'
   import { STATES, roomOf } from './lib/saved.ts'
@@ -185,6 +185,12 @@
               {/each}
             </ul>
           </section>
+        {:else if more}
+          <section>
+            <h2>Nilai kost</h2>
+            <p class="unsure"><b>{UNSURE}</b><span>Iklannya hanya menyebut sedikit fasilitas. Tanyakan ke pemilik sebelum survei.</span></p>
+            {#if detail?.rating !== undefined}<ul class="why"><li><b>Rating Google</b><span><a href={mapLink} target="_blank" rel="noopener noreferrer">{rated(detail.rating, detail.reviews)}</a></span></li></ul>{/if}
+          </section>
         {/if}
 
         {#if look.length}
@@ -297,6 +303,9 @@
   .score output { font-size: 60px; line-height: 1; font-weight: 800; letter-spacing: -0.05em; color: var(--c); }
   .score b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
   .score small { font-size: 13px; color: var(--soft); }
+  .unsure b { display: block; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; }
+  .unsure span { color: var(--soft); text-wrap: pretty; }
+  .unsure + .why { margin-top: 14px; }
   .why { display: grid; gap: 14px; list-style: none; max-width: 500px; }
   .why li { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 1px 14px; align-items: center; }
   .why span { grid-column: 1; font-size: 14px; color: var(--soft); }
