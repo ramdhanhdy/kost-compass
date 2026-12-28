@@ -1,9 +1,10 @@
 """Reading stored search answers, and deciding whether a place is the kost. Invented places only."""
 
+import os
 import unittest
 from unittest.mock import patch
 
-from kost_compass.places import SlowDown, is_same, read_answer, search
+from kost_compass.places import PARALLEL_USD, SlowDown, is_same, read_answer, search
 
 TEXT = ('Kost Mawar\n\nName: Kost Mawar\nCategory: Boarding house\nAddress: Jl. Kenanga No.5, RT.1/RW.2, Tebet\nPhone: +62 812-0000-0000\n'
         'Rating: 4.5 out of 5 from 1,022 reviews\nCoordinates: -6.2300, 106.8500\nData as of: 2026-11-04\n\n'
@@ -67,6 +68,12 @@ class SameTests(unittest.TestCase):
 
 
 class SearchTests(unittest.TestCase):
+    def setUp(self):
+        clean = patch.dict('os.environ')
+        clean.start()
+        self.addCleanup(clean.stop)
+        os.environ.pop('PARALLEL_API_KEY', None)
+
     def answer(self, reply):
         with patch('kost_compass.places.post_json', return_value=(reply, '')):
             return search('parallel', 'review Kost Mawar')
@@ -79,6 +86,13 @@ class SearchTests(unittest.TestCase):
         content = [{'text': '{"results": []}'}]
         self.assertEqual(self.answer({'result': {'content': content, '_meta': {'parallel/usage': [{'name': 's', 'count': 1, 'cost_usd': 0.001}]}}}), ({'results': []}, 0.001))
         self.assertEqual(self.answer({'result': {'content': content}})[1], 0)
+
+    def test_free_credit_still_counts_toward_the_spending_cap(self):
+        content = [{'text': '{"results": []}'}]
+        with patch.dict('os.environ', {'PARALLEL_API_KEY': 'k'}):
+            for told in (0.0, 0.02):
+                reply = {'result': {'content': content, '_meta': {'parallel/usage': [{'name': 's', 'count': 1, 'cost_usd': told}]}}}
+                self.assertEqual(self.answer(reply)[1], max(told, PARALLEL_USD))
 
 
 if __name__ == '__main__':

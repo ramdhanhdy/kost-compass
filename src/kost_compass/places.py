@@ -25,7 +25,8 @@ from .ingest.streets import AREAS, house_number, street_keys
 from .value import distance_km
 
 USER_AGENT = 'KostCompass/0.2 (kost comparison; low volume)'
-ASK_AGAIN_DAYS = {'parallel': 30, 'exa': 180}  # Parallel is free; Exa costs about USD 0.007 a search
+ASK_AGAIN_DAYS = {'parallel': 30, 'exa': 180}  # Exa costs about USD 0.007 a search
+PARALLEL_USD = 0.005  # its dearest search. It reports 0 while free credit lasts, which would never reach a spending cap
 LONGEST_WAIT = 3700  # seconds
 PATIENCE = 12  # waits per search; without an account Parallel's limit varies
 MODEL = 'jev-1.14.0'
@@ -71,7 +72,8 @@ def search(provider: str, query: str) -> tuple[dict[str, Any], float]:
         problem = str(answer.get('error') or result)
         raise (SlowDown if 'rate limit' in problem.lower() else OSError)(f'parallel: {problem[:200]}')
     usage = (result.get('_meta') or {}).get('parallel/usage') or ()
-    return json.loads(result['content'][0]['text']), sum(float(item.get('cost_usd') or 0) for item in usage)
+    cost = sum(float(item.get('cost_usd') or 0) for item in usage)
+    return json.loads(result['content'][0]['text']), max(cost, PARALLEL_USD) if key else cost
 
 
 _REVIEW = re.compile(r'Review \((\d) out of 5, (\d{4}-\d\d-\d\d)\): (.*?)(?=\nReview \(|\n\n<script|\n\n\.\.\.\n\n|\Z)', re.S)
